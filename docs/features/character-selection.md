@@ -7,6 +7,7 @@ Abschnitt 16.1 listet lokale Offline-Charaktere anhand regulärer `*.d2s`-Dateie
 ## Ort im Code
 
 - **Katalog:** `internal/app/character_catalog.go`
+- **Save-Verzeichnis-Auflösung:** `internal/app/save_directory.go`, `internal/process/process.go` (`ModArgument`)
 - **D2S-Präfixleser:** `internal/app/character_save.go`
 - **Windows Saved Games:** `internal/app/saved_games_windows.go`
 - **Selector:** `internal/app/character_selector.go`
@@ -14,6 +15,7 @@ Abschnitt 16.1 listet lokale Offline-Charaktere anhand regulärer `*.d2s`-Dateie
 - **API-Projektion:** `internal/api/bootstrap_backend.go`, `internal/api/live_backend.go`
 - **Dashboard:** `web/src/app/App.tsx`
 - **Anker:** `configs/ui/characters/`, `configs/ui/character-play.png`, `configs/ui/difficulty-dialog.png`
+- **Config:** `character_setup.save_directory` in `configs/config.example.yaml`
 
 ## Funktionalität
 
@@ -21,9 +23,11 @@ Abschnitt 16.1 listet lokale Offline-Charaktere anhand regulärer `*.d2s`-Dateie
 
 Unter Windows ermittelt der Core zuerst `FOLDERID_SavedGames` über `SHGetKnownFolderPath` und betrachtet darunter `Diablo II Resurrected`. Liefert Windows für diesen Known Folder `FILE_NOT_FOUND`, obwohl das lokale Profil den physischen Standardordner besitzt, wird ausschließlich `FOLDERID_Profile\Saved Games` als validiertes reguläres, reparse-freies Fallback verwendet. Ein registrierter oder umgeleiteter Saved-Games-Pfad behält immer Vorrang.
 
+Mod-Manager wie D2RMM starten D2R mit `-mod <Slot>`; die Offline-Saves liegen dann unter `…\Diablo II Resurrected\mods\<Slot>\` statt im Standardordner. Das tatsächlich gescannte Verzeichnis wird pro Katalog-Reload über `SaveDirectoryResolverFor` bestimmt: `character_setup.save_directory` (Config, absolut aufgelöst) gewinnt immer; ist der Schlüssel leer, liest der Core das `-mod`-Argument des laufenden attached D2R-Prozesses über `NtQueryInformationProcess(ProcessCommandLineInformation)` und scannt den zugehörigen `mods\<Slot>`-Unterordner. Unsichere Mod-Werte (leer, `.`, `..`, Pfadtrenner) werden abgelehnt, Fehler beim Kommandozeilenlesen bewusst ignoriert und führen fail-safe auf den Standardordner zurück. Ein einzelnes mods-Verzeichnis wird gescannt, niemals alle Slots rekursiv, weil derselbe Charaktername in mehreren Slots sonst den gesamten Reload mit `character_save_name_conflict` sperren würde. Da der Mod-Slot nur über den laufenden Prozess bekannt ist, löst jeder Attach-/Detach-Übergang des D2R-Prozesses in `LiveBackend` einen synchronen Katalog-Reload aus.
+
 Der Core betrachtet nur direkte reguläre Dateien mit case-insensitiver Erweiterung `.d2s`. Symlinks, Reparse Points, Verzeichnisse und ungültige Namen bleiben unsichtbar. Case-insensitive Namenskollisionen lehnen den gesamten Reload mit `character_save_name_conflict` ab. Nach dem read-only Öffnen werden Handle und Pfad erneut als dieselbe reguläre, reparse-freie Datei bestätigt.
 
-Der Reader verwendet genau ein begrenztes `io.ReadFull` über 315 Byte. Für die allein erlaubte Save-Version 105 gelten Magic `0xAA55AA55`, Klasse bei `0x18` und der erste NUL-terminierte Namensslot ab `0x12B`. Dateiname und Headername müssen case-insensitiv übereinstimmen. Checksumme, deklarierte Größe, Status, Progression und der restliche Save werden nicht ausgewertet. Die acht IDs `0…7` verwenden direkt `world.CharacterClass`; ID 7 ist `warlock`. Auch die Memory-Projektion akzeptiert diese kanonische Obergrenze, während ID 8 fail-closed bleibt.
+Der Reader verwendet genau ein begrenztes `io.ReadFull` über 315 Byte. Für die allein erlaubte Save-Version 105 gelten Magic `0xAA55AA55`, Klasse bei `0x18` und der erste NUL-terminierte Namensslot ab `0x12B`. Dateiname und Headername müssen case-insensitiv übereinstimmen; gültige Namen bestehen aus Unicode-Buchstaben (`\p{L}`), Ziffern, `_` und `-`, sodass etwa chinesische Client-Namen wie `琴啸` (im Header UTF-8-kodiert) akzeptiert werden. Checksumme, deklarierte Größe, Status, Progression und der restliche Save werden nicht ausgewertet. Die acht IDs `0…7` verwenden direkt `world.CharacterClass`; ID 7 ist `warlock`. Auch die Memory-Projektion akzeptiert diese kanonische Obergrenze, während ID 8 fail-closed bleibt.
 
 Ein Fehler eines einzelnen gültig benannten Saves sperrt nur diesen sichtbaren Eintrag. Die Präzedenz unterscheidet fehlend, nicht lesbar, ungültiger Header, nicht unterstützte Version, Namensabweichung und unbekannte Klasse. Ein bekannter Paladin oder Warlock bleibt mit `character_class_unsupported` sichtbar. Ein unterstützter Charakter ohne gespeichertes Profil erhält `character_profile_missing`; ein nicht mehr zur Klasse oder Config passendes gespeichertes Profil erhält `character_profile_incompatible`. Kein Eintrag erbt Klasse oder Profil aus `session.run`.
 
@@ -88,4 +92,4 @@ D2R muss bereits auf dem Offline-Charakterbildschirm bei 1280×720 stehen, und d
 - [Phase-16-Core-Vertrag](phase-16-core-contract.md)
 
 ---
-*Zuletzt aktualisiert: 17. August 2026*
+*Zuletzt aktualisiert: 11. September 2026*

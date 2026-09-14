@@ -51,6 +51,35 @@ func TestCharacterCatalogUsesOnlyRegularSaveNamesAndAvailability(t *testing.T) {
 	}
 }
 
+// TestCharacterCatalogAcceptsUnicodeSaveNames hält fest, dass offline zulässige
+// Nicht-ASCII-Charakternamen (z. B. chinesische D2R-Saves) katalogisiert werden statt
+// stillschweigend übersprungen zu werden.
+func TestCharacterCatalogAcceptsUnicodeSaveNames(t *testing.T) {
+	root := t.TempDir()
+	saves := filepath.Join(root, "saves")
+	if err := os.MkdirAll(saves, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeCharacterSaveTestFile(t, filepath.Join(saves, "琴啸.d2s"), "琴啸", 105, 2)
+	writeCatalogPNG(t, filepath.Join(root, "ui", "character-play.png"), 203, 47)
+	writeCatalogPNG(t, filepath.Join(root, "ui", "difficulty-dialog.png"), 180, 175)
+	writeCatalogPNG(t, filepath.Join(root, "ui", "characters", "琴啸-selected.png"), 210, 60)
+	cfg := catalogTestConfig(filepath.Join(root, "config.yaml"))
+	cfg.Session.Character = ""
+
+	catalog, err := resolveCharacterCatalogAt(cfg, saves)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(catalog.Characters) != 1 {
+		t.Fatalf("characters = %+v", catalog.Characters)
+	}
+	if got := catalog.Characters[0]; got.Name != "琴啸" || got.Slug != "琴啸" || got.ExpectedClass != "necromancer" ||
+		!equalStrings(got.Reasons, []string{CharacterReasonProfileMissing}) {
+		t.Fatalf("unicode character = %+v", got)
+	}
+}
+
 func TestCharacterCatalogAllowsAnchoredSaveWithEmptySessionDefault(t *testing.T) {
 	root := t.TempDir()
 	saves := filepath.Join(root, "saves")

@@ -6,7 +6,7 @@ export function renderRecovery(targetDocument: Document, search: string): void {
   const title = parameters.get("title");
   const body = parameters.get("body");
 
-  if (language === "de" || language === "en") targetDocument.documentElement.lang = language;
+  if (language === "de" || language === "en" || language === "zh") targetDocument.documentElement.lang = language;
   if (reason) targetDocument.body.dataset.reason = reason;
   if (restarts) targetDocument.body.dataset.restarts = restarts;
   if (title) {

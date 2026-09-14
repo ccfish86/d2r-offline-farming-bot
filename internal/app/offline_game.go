@@ -24,7 +24,10 @@ const (
 	offlinePlayY                  = 648
 )
 
-var offlineCharacterNamePattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+// offlineCharacterNamePattern erlaubt Unicode-Buchstaben und -Ziffern, weil D2R offline
+// auch nicht-ASCII Charakternamen (z. B. chinesische Saves) schreibt; Sonderzeichen bleiben
+// ausgeschlossen, damit Save-Dateinamen, Slugs und Ankerpfade dateisystemsicher bleiben.
+var offlineCharacterNamePattern = regexp.MustCompile(`^[\p{L}\p{N}_-]+$`)
 
 type offlineDifficulty string
 
@@ -158,7 +161,7 @@ func parseOfflineDifficulty(raw string) (offlineDifficulty, error) {
 func validateOfflineCharacter(raw string) (string, error) {
 	name := strings.TrimSpace(raw)
 	if !offlineCharacterNamePattern.MatchString(name) {
-		return "", fmt.Errorf("offline character must contain only letters, digits, underscore, or hyphen, got %q", raw)
+		return "", fmt.Errorf("offline character must contain only letters, digits, underscore, or hyphen (unicode letters allowed), got %q", raw)
 	}
 	return name, nil
 }

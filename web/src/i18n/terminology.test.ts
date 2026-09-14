@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import de from "./locales/de.json";
 import en from "./locales/en.json";
+import zh from "./locales/zh.json";
 
 describe("sichtbares Fachvokabular", () => {
   it.each([
     ["de", de],
     ["en", en],
+    ["zh", zh],
   ] as const)("verwendet in %s kein alleinstehendes Run oder runs", (_language, translations) => {
     const violations = collectStrings(translations)
       .filter(({ value }) => /\bruns?\b/i.test(value.replace(/\{\{[^}]+\}\}/g, "")))

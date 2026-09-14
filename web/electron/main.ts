@@ -10,7 +10,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { DesktopCoreController } from "./core-controller.js";
 import { provisionDataRoot } from "./core-process.js";
 import { isAllowedIPCSender, isAllowedNavigation, secureWebPreferences, type CoreHandshake, type DesktopCoreReason } from "./core-contract.js";
-import { DesktopSettingsStore, desktopSettingsDefaults, parseDesktopSettingsUpdate, resolveDesktopLanguage, type DesktopSettings } from "./desktop-settings.js";
+import { DesktopSettingsStore, desktopSettingsDefaults, parseDesktopSettingsUpdate, resolveDesktopLanguage, type DesktopLanguage, type DesktopSettings } from "./desktop-settings.js";
 import { desktopLifecyclePolicy, desktopNotificationTarget, notificationForTransition, shouldShowDesktopNotification, type DesktopNotificationKind, type StableAppTarget } from "./desktop-lifecycle.js";
 import { desktopDialogText, desktopNotificationText, desktopRecoveryText, desktopTrayText, loadDesktopTranslators, type DesktopTranslator } from "./i18n.js";
 import { clampWindowBounds, clampZoomFactor, DEFAULT_ZOOM_FACTOR, nextZoomFactor, parseZoomDirection, zoomDirectionFromInput, type ZoomDirection } from "./desktop-window.js";
@@ -44,7 +44,7 @@ let zoomTimer: ReturnType<typeof setTimeout> | undefined;
 let desktopSettings = desktopSettingsDefaults();
 let desktopSettingsStore: DesktopSettingsStore;
 let desktopSettingsSave = Promise.resolve(desktopSettings);
-let desktopTranslators: Record<"de" | "en", DesktopTranslator>;
+let desktopTranslators: Record<DesktopLanguage, DesktopTranslator>;
 let updateStatus: DesktopUpdateStatus = { status: "unavailable", current_version: app.getVersion(), reason: "update_check_unavailable" };
 let updateCheckPending: Promise<DesktopUpdateStatus> | undefined;
 const portalIcon = nativeImage.createFromPath(portalMarkPath()).resize({ width: 32, height: 32 });
@@ -129,13 +129,15 @@ async function loadRecoveryWindow(reason: DesktopCoreReason, restartCount: numbe
   const recoveryFile = join(moduleDirectory, "recovery.html");
   recoveryURL = pathToFileURL(recoveryFile).toString();
   const recovery = desktopRecoveryText(currentDesktopTranslator(), reason, restartCount);
-  await window.loadFile(recoveryFile, { query: {
-    language: desktopSettings.language,
-    reason,
-    restarts: String(restartCount),
-    title: recovery.title,
-    body: recovery.body,
-  } });
+  await window.loadFile(recoveryFile, {
+    query: {
+      language: desktopSettings.language,
+      reason,
+      restarts: String(restartCount),
+      title: recovery.title,
+      body: recovery.body,
+    }
+  });
   window.show();
 }
 

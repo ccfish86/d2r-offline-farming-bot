@@ -20,4 +20,6 @@ type processAPI interface {
 	IsAlive(handle nativeHandle) bool
 	Close(handle nativeHandle) error
 	ReadMemory(handle nativeHandle, addr uintptr, buf []byte) error
+	// ProcessCommandLine liefert die rohe Startkommandozeile des Prozesses.
+	ProcessCommandLine(handle nativeHandle) (string, error)
 }

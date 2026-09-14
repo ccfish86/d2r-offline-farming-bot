@@ -16,6 +16,12 @@ describe("generierte D2R-Namen", () => {
     expect(gameHistoryItemName({ item_key: "base:r16:normal", item_name: "old name" }, "de")).toBe("Io-Rune");
   });
 
+  it("lässt Chinesisch mangels CASC-Daten auf die englischen Namen zurückfallen", () => {
+    expect(gameAreaName(1, "technical area", "zh")).toBe("Rogue Encampment");
+    expect(gameBaseItemName("r16", "technical rune", "zh")).toBe("Io Rune");
+    expect(gameSkillName("bone_spear", "technical skill", "zh")).toBe("Bone Spear");
+  });
+
   it("behält alte technische Namen neutral, wenn kein stabiler Schlüssel auflösbar ist", () => {
     expect(gameHistoryItemName({ item_key: "legacy:unknown", item_name: "Legacy Name" }, "de")).toBe("Legacy Name");
   });

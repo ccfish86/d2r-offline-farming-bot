@@ -82,9 +82,14 @@ type ProfileSetupConfig struct {
 	Default bool `yaml:"default"`
 }
 
-// CharacterSetupConfig enthält die festen Pickit-Defaultketten für neue Charakterzuordnungen.
+// CharacterSetupConfig enthält die festen Pickit-Defaultketten für neue Charakterzuordnungen
+// sowie das optional explizit konfigurierte Offline-Saveverzeichnis.
 type CharacterSetupConfig struct {
 	PickitDefaults map[string][]string `yaml:"pickit_defaults"`
+	// SaveDirectory ist der optionale explizite Pfad zum Offline-Saveverzeichnis.
+	// Leer bedeutet automatische Auflösung: `-mod`-Argument des laufenden D2R-Prozesses
+	// (Mod-Manager legen Saves unter mods\<mod> ab), sonst Saved-Games-Standardpfad.
+	SaveDirectory string `yaml:"save_directory"`
 }
 
 // ProfileHooksConfig groups semantic hook actions by lifecycle event.

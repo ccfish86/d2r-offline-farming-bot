@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"unicode"
 )
 
 // State describes the lifecycle state of the process service.
@@ -200,6 +201,78 @@ func (s *Service) ModuleSize() uint32 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.status.ModuleSize
+}
+
+// ModArgument returns the value of the `-mod` launch argument of the attached process, or
+// an empty string when the process was started without one. Mod-Manager wie D2RMM starten
+// D2R mit `-mod <slot>` und legen Offline-Saves unter mods\<slot> ab; deshalb ist dieses
+// Argument die autoritative Quelle für das aktive Saveverzeichnis. Unsichere Werte
+// (Pfad-Separatoren, ".", "..") werden verworfen, weil das Ergebnis als einzelnes
+// Unterverzeichnis des Saved-Games-Roots joined wird.
+func (s *Service) ModArgument() (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.state != StateAttached || s.handle == 0 {
+		return "", fmt.Errorf("mod argument: %w", ErrNotAttached)
+	}
+	commandLine, err := s.api.ProcessCommandLine(s.handle)
+	if err != nil {
+		return "", fmt.Errorf("read process command line: %w", err)
+	}
+	return modArgumentFromCommandLine(commandLine), nil
+}
+
+// modArgumentFromCommandLine extrahiert das Token auf das `-mod` (case-insensitive) folgt.
+func modArgumentFromCommandLine(commandLine string) string {
+	tokens := splitCommandLine(commandLine)
+	for index, token := range tokens {
+		if !strings.EqualFold(token, "-mod") || index+1 >= len(tokens) {
+			continue
+		}
+		return safeModArgument(tokens[index+1])
+	}
+	return ""
+}
+
+func safeModArgument(value string) string {
+	if value == "" || value == "." || value == ".." {
+		return ""
+	}
+	if strings.ContainsAny(value, `/\:`) {
+		return ""
+	}
+	return value
+}
+
+// splitCommandLine tokenisiert eine Windows-Kommandozeile unter Respektierung von
+// doppelten Anführungszeichen (Executable-Pfad mit Leerzeichen).
+func splitCommandLine(commandLine string) []string {
+	var tokens []string
+	var current strings.Builder
+	quoted := false
+	inToken := false
+	flush := func() {
+		if inToken {
+			tokens = append(tokens, current.String())
+			current.Reset()
+			inToken = false
+		}
+	}
+	for _, r := range commandLine {
+		switch {
+		case r == '"':
+			quoted = !quoted
+			inToken = true
+		case unicode.IsSpace(r) && !quoted:
+			flush()
+		default:
+			current.WriteRune(r)
+			inToken = true
+		}
+	}
+	flush()
+	return tokens
 }
 
 // ReadAt reads raw bytes from the attached process at the given virtual address.

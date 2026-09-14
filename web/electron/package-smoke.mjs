@@ -14,6 +14,7 @@ const packageEntries = new Set(listPackage(archive).map((entry) => entry.replace
 for (const required of [
   "dist-electron/locales/de.json",
   "dist-electron/locales/en.json",
+  "dist-electron/locales/zh.json",
   "dist-electron/recovery.html",
   "dist-electron/recovery.js",
   "dist-electron/ui/index.html",

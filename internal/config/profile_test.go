@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/memory"
 )
 
@@ -265,6 +267,19 @@ func TestCharacterSetupDefaultsAndStructuralValidation(t *testing.T) {
 	setup.PickitDefaults["countess"] = []string{"gems", "gems"}
 	if err := setup.validate(); err == nil {
 		t.Fatal("duplicate default profile was accepted")
+	}
+}
+
+func TestCharacterSetupSaveDirectoryParsesFromYAML(t *testing.T) {
+	var setup CharacterSetupConfig
+	if err := yaml.Unmarshal([]byte("save_directory: C:\\saves\\mods\\D2RMM\npickit_defaults:\n  countess: [gems]\n"), &setup); err != nil {
+		t.Fatal(err)
+	}
+	if setup.SaveDirectory != `C:\saves\mods\D2RMM` {
+		t.Fatalf("save_directory = %q", setup.SaveDirectory)
+	}
+	if got := setup.PickitDefaults["countess"]; strings.Join(got, ",") != "gems" {
+		t.Fatalf("countess=%v", got)
 	}
 }
 

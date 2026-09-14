@@ -29,7 +29,7 @@ export function LanguageSwitcher() {
   return <div className="language-switcher-shell">
     <div className="language-switcher" role="group" aria-label={t("language.label")}>
       {supportedLanguages.map((language) => {
-        const languageName = t(language === "de" ? "language.german" : "language.english");
+        const languageName = t(language === "de" ? "language.german" : language === "zh" ? "language.chinese" : "language.english");
         return <button
           key={language}
           type="button"

@@ -3,6 +3,7 @@
 package process
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -265,6 +266,37 @@ func (w *windowsAPI) ReadMemory(handle nativeHandle, addr uintptr, buf []byte) e
 			addr, bytesRead, len(buf), ErrPartialRead)
 	}
 	return nil
+}
+
+// ProcessCommandLine liest die Startkommandozeile über `ProcessCommandLineInformation`
+// (Windows 10 1803+); der zurückgegebene Puffer beginnt mit einer UNICODE_STRING, deren
+// Zeiger in denselben Puffer zeigt.
+func (w *windowsAPI) ProcessCommandLine(handle nativeHandle) (string, error) {
+	var required uint32
+	// Der erste Aufruf meldet nur die benötigte Puffergröße (STATUS_INFO_LENGTH_MISMATCH).
+	if err := windows.NtQueryInformationProcess(windows.Handle(handle), windows.ProcessCommandLineInformation, nil, 0, &required); err != nil && required == 0 {
+		return "", fmt.Errorf("query process command line size: %w", mapWindowsError(err))
+	}
+	headerSize := uint32(unsafe.Sizeof(windows.NTUnicodeString{}))
+	if required < headerSize {
+		return "", fmt.Errorf("query process command line size: unexpected %d bytes", required)
+	}
+	buffer := make([]byte, required)
+	if err := windows.NtQueryInformationProcess(windows.Handle(handle), windows.ProcessCommandLineInformation, unsafe.Pointer(&buffer[0]), required, &required); err != nil {
+		return "", fmt.Errorf("query process command line: %w", mapWindowsError(err))
+	}
+	length := uint64(binary.LittleEndian.Uint16(buffer[0:2]))
+	base := uint64(uintptr(unsafe.Pointer(&buffer[0])))
+	bufferPtr := binary.LittleEndian.Uint64(buffer[8:16])
+	offset := uint64(headerSize)
+	if bufferPtr >= base && bufferPtr-base+length <= uint64(len(buffer)) {
+		offset = bufferPtr - base
+	}
+	if offset+length > uint64(len(buffer)) {
+		return "", fmt.Errorf("query process command line: string range exceeds buffer")
+	}
+	raw := unsafe.Slice((*uint16)(unsafe.Pointer(&buffer[offset])), length/2)
+	return windows.UTF16ToString(raw), nil
 }
 
 func classifyReadError(err error) error {

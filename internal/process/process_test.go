@@ -31,6 +31,7 @@ type mockAPI struct {
 	boundPIDs    map[nativeHandle]uint32
 	imagePaths   map[nativeHandle]string
 	versions     map[string]string
+	commandLines map[nativeHandle]string
 	boundPIDErr  error
 	imagePathErr error
 	versionErr   error
@@ -57,6 +58,7 @@ func newMockAPI() *mockAPI {
 		boundPIDs:   make(map[nativeHandle]uint32),
 		imagePaths:  make(map[nativeHandle]string),
 		versions:    make(map[string]string),
+		commandLines: make(map[nativeHandle]string),
 	}
 }
 
@@ -238,6 +240,16 @@ func (m *mockAPI) setMemory(addr uintptr, data []byte) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.memory[addr] = append([]byte(nil), data...)
+}
+
+func (m *mockAPI) ProcessCommandLine(handle nativeHandle) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	commandLine, ok := m.commandLines[handle]
+	if !ok {
+		return "", fmt.Errorf("command line for handle %d missing", handle)
+	}
+	return commandLine, nil
 }
 
 func (m *mockAPI) ReadMemory(handle nativeHandle, addr uintptr, buf []byte) error {
@@ -751,4 +763,47 @@ func TestConcurrentReadAtAndDetach(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+}
+
+func TestModArgumentFromCommandLine(t *testing.T) {
+	tests := []struct {
+		name        string
+		commandLine string
+		want        string
+	}{
+		{name: "d2rmm launch", commandLine: `"E:\game\Diablo II Resurrected\D2R\D2R.exe" -mod D2RMM -txt -w`, want: "D2RMM"},
+		{name: "no mod argument", commandLine: `"C:\Games\D2R.exe" -w`, want: ""},
+		{name: "case insensitive", commandLine: `D2R.exe -MOD EJ`, want: "EJ"},
+		{name: "dangling mod", commandLine: `D2R.exe -mod`, want: ""},
+		{name: "unsafe path value", commandLine: `D2R.exe -mod ..\evil`, want: ""},
+		{name: "quoted value", commandLine: `D2R.exe -mod "My Slot"`, want: "My Slot"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := modArgumentFromCommandLine(test.commandLine); got != test.want {
+				t.Fatalf("modArgumentFromCommandLine(%q) = %q, want %q", test.commandLine, got, test.want)
+			}
+		})
+	}
+}
+
+func TestServiceModArgumentUsesAttachedCommandLine(t *testing.T) {
+	api := newMockAPI()
+	handle := api.addProcess("D2R.exe", 4242, 0x140000000)
+	api.commandLines[handle] = `"E:\game\D2R.exe" -mod D2RMM -txt -w`
+	svc := newWithAPI(testLogger(), "D2R.exe", api)
+
+	if _, err := svc.ModArgument(); !errors.Is(err, ErrNotAttached) {
+		t.Fatalf("detached ModArgument error = %v, want ErrNotAttached", err)
+	}
+	if err := svc.Attach(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	argument, err := svc.ModArgument()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if argument != "D2RMM" {
+		t.Fatalf("ModArgument() = %q, want D2RMM", argument)
+	}
 }

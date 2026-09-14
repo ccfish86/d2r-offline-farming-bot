@@ -365,6 +365,11 @@ func runDesktopAPI(cfg *config.Config, rt *app.Runtime, operatorSettings *app.Op
 	if settingsBindErr := backend.SetOperatorSettingsStore(operatorSettings); settingsBindErr != nil {
 		return settingsBindErr
 	}
+	// Mod-Manager wie D2RMM legen Offline-Saves unter mods\<-mod-Slot> ab; die Commandline
+	// des laufenden Spiels ist deshalb Teil der autoritativen Saveverzeichnis-Auflösung.
+	if modSource, ok := rt.Process.(app.ModArgumentSource); ok {
+		backend.SetSaveDirectoryResolver(app.SaveDirectoryResolverFor(cfg, modSource))
+	}
 	backend.SetLoadoutResolver(loadoutResolver)
 	backend.Update(rt.CurrentUIStatus(""), app.SupervisorSnapshot{State: app.SupervisorStateIdle})
 	server, err := api.New(api.Config{Backend: backend, Assets: assets, Logger: rt.Log, Events: publisher})

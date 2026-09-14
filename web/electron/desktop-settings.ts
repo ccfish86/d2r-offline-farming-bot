@@ -4,7 +4,7 @@ import { dirname, isAbsolute } from "node:path";
 
 export const DESKTOP_SETTINGS_SCHEMA_VERSION = 3;
 
-export type DesktopLanguage = "de" | "en";
+export type DesktopLanguage = "de" | "en" | "zh";
 
 export interface WindowBounds {
   x: number;
@@ -170,11 +170,13 @@ function parseKnownDesktopSettings(value: Record<string, unknown>, language: Des
 }
 
 export function resolveDesktopLanguage(value: string | null | undefined): DesktopLanguage {
-  return value?.trim().toLowerCase().replace("_", "-").split("-")[0] === "de" ? "de" : "en";
+  const language = value?.trim().toLowerCase().replace("_", "-").split("-")[0];
+  if (language === "de" || language === "zh") return language;
+  return "en";
 }
 
 function parseDesktopLanguage(value: unknown): DesktopLanguage {
-  if (value !== "de" && value !== "en") throw new Error("Desktop-Sprache muss de oder en sein.");
+  if (value !== "de" && value !== "en" && value !== "zh") throw new Error("Desktop-Sprache muss de, en oder zh sein.");
   return value;
 }
 

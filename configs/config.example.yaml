@@ -228,6 +228,11 @@ combat_profiles:
       verify_timeout_ms: 1500
 
 character_setup:
+  # Optionaler expliziter Pfad zum Offline-Saveverzeichnis, z. B. ein Mod-Manager-Layout wie
+  # "C:\Users\<Name>\Saved Games\Diablo II Resurrected\mods\D2RMM".
+  # Leer = automatische Erkennung: `-mod`-Argument des laufenden D2R-Prozesses (Mods legen
+  # Offline-Saves unter mods\<mod> ab), sonst der Saved-Games-Standardpfad ohne mods-Unterordner.
+  save_directory: ""
   pickit_defaults:
     countess: [gems, keys, countess-standard]
     mephisto: [gems, mephisto-standard]

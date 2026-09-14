@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { changeAppLanguage, i18n, initializeI18n } from "./index";
 
 describe("i18n-Grundmodul", () => {
-  it("rendert denselben Schlüssel auf Deutsch und Englisch", async () => {
+  it("rendert denselben Schlüssel auf Deutsch, Englisch und Chinesisch", async () => {
     await initializeI18n("de");
     expect(i18n.t("common.save")).toBe("Speichern");
     expect(i18n.t("common.runsCompleted", { count: 1 })).toBe("1 Routenausführung abgeschlossen");
@@ -12,6 +12,10 @@ describe("i18n-Grundmodul", () => {
     await changeAppLanguage("en");
     expect(i18n.t("common.save")).toBe("Save");
     expect(i18n.t("common.runsCompleted", { count: 2 })).toBe("2 route executions completed");
+
+    await changeAppLanguage("zh");
+    expect(i18n.t("common.save")).toBe("保存");
+    expect(i18n.t("common.runsCompleted", { count: 2 })).toBe("已完成 2 次路线执行");
   });
 
   it("bricht im Testbetrieb bei unbekannten Schlüsseln ab", async () => {

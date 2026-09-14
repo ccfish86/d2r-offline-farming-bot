@@ -45,3 +45,7 @@ func (s *stubAPI) Close(handle nativeHandle) error {
 func (s *stubAPI) ReadMemory(handle nativeHandle, addr uintptr, buf []byte) error {
 	return fmt.Errorf("read memory at %#x: %w", addr, ErrReadFailed)
 }
+
+func (s *stubAPI) ProcessCommandLine(handle nativeHandle) (string, error) {
+	return "", fmt.Errorf("process command line: not supported on this platform")
+}

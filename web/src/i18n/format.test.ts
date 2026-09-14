@@ -10,14 +10,18 @@ describe("Locale-Auflösung", () => {
     ["de-DE", "de"],
     ["en-GB", "en"],
     ["en-US", "en"],
+    ["zh-CN", "zh"],
+    ["zh-TW", "zh"],
+    ["zh_CN", "zh"],
     ["fr-FR", "en"],
   ] as const)("reduziert %s auf %s", (input, expected) => {
     expect(resolveSupportedLanguage(input)).toBe(expected);
   });
 
-  it("ordnet nur die zwei Produkt-Locale-Codes zu", () => {
+  it("ordnet nur die drei Produkt-Locale-Codes zu", () => {
     expect(localeForLanguage("de")).toBe("de-DE");
     expect(localeForLanguage("en")).toBe("en-US");
+    expect(localeForLanguage("zh")).toBe("zh-CN");
   });
 });
 
@@ -41,5 +45,14 @@ describe("lokale Formatierung", () => {
     expect(formatPercent(0.125)).toBe("12.5%");
     expect(formatBytes(1536)).toBe("1.5 KB");
     expect(formatDuration(65_000)).toBe("1 min 5 sec");
+  });
+
+  it("formatiert Datum, Zahl, Prozent, Byte und Dauer auf Chinesisch", async () => {
+    await changeAppLanguage("zh");
+    expect(formatDate("2026-08-22T12:00:00Z", { dateStyle: "medium", timeZone: "UTC" })).toBe("2026年8月22日");
+    expect(formatNumber(1234.5)).toBe("1,234.5");
+    expect(formatPercent(0.125)).toBe("12.5%");
+    expect(formatBytes(1536)).toBe("1.5 KB");
+    expect(formatDuration(65_000)).toBe("1分钟 5秒");
   });
 });

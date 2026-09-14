@@ -85,16 +85,33 @@ func (e *CharacterCatalogError) Unwrap() error {
 	return e.Err
 }
 
-// ResolveCharacterCatalog liest den begrenzten Header direkter regulärer lokaler Offline-Saves.
+// ResolveCharacterCatalog liest den begrenzten Header direkter regulärer lokaler Offline-Saves
+// aus dem konfigurierten oder standardmäßigen Saveverzeichnis ohne Prozess-Mod-Erkennung.
 func ResolveCharacterCatalog(cfg *config.Config) (CharacterCatalog, error) {
+	return ResolveCharacterCatalogIn(cfg, "")
+}
+
+// ResolveCharacterCatalogIn liest den Katalog aus saveDirectory; ein leerer Pfad nutzt die
+// statische Auflösung aus `character_setup.save_directory` bzw. den Saved-Games-Standardpfad.
+func ResolveCharacterCatalogIn(cfg *config.Config, saveDirectory string) (CharacterCatalog, error) {
 	if cfg == nil {
 		return CharacterCatalog{}, fmt.Errorf("character catalog requires config")
 	}
-	root, err := savedGamesDirectory()
-	if err != nil {
-		return CharacterCatalog{}, fmt.Errorf("resolve Windows Saved Games directory: %w", err)
+	if strings.TrimSpace(saveDirectory) == "" {
+		configured, err := SaveDirectoryResolverFor(cfg, nil)()
+		if err != nil {
+			return CharacterCatalog{}, err
+		}
+		saveDirectory = configured
 	}
-	return resolveCharacterCatalogAt(cfg, filepath.Join(root, "Diablo II Resurrected"))
+	if strings.TrimSpace(saveDirectory) == "" {
+		root, err := savedGamesDirectory()
+		if err != nil {
+			return CharacterCatalog{}, fmt.Errorf("resolve Windows Saved Games directory: %w", err)
+		}
+		saveDirectory = filepath.Join(root, "Diablo II Resurrected")
+	}
+	return resolveCharacterCatalogAt(cfg, saveDirectory)
 }
 
 func resolveCharacterCatalogAt(cfg *config.Config, saveDirectory string) (CharacterCatalog, error) {
@@ -240,20 +257,55 @@ type CharacterCatalogStore struct {
 	cfg      *config.Config
 	settings *OperatorSettingsStore
 	current  CharacterCatalog
+	// saveDir ist der austauschbare dynamische Saveverzeichnis-Resolver; nil-Resolver
+	// bedeutet statische Config-/Standardauflösung.
+	saveDir *saveDirectoryHolder
 }
 
-// NewCharacterCatalogStore baut die erste Katalogprojektion mit Revision 1 auf.
+// saveDirectoryHolder hält den Saveverzeichnis-Resolver thread-safe austauschbar, weil er
+// erst nach der ersten Katalogprojektion vom Desktop-Wiring gebunden wird.
+type saveDirectoryHolder struct {
+	mu       sync.RWMutex
+	resolver SaveDirectoryResolver
+}
+
+func (h *saveDirectoryHolder) set(resolver SaveDirectoryResolver) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.resolver = resolver
+}
+
+func (h *saveDirectoryHolder) directory() (string, error) {
+	h.mu.RLock()
+	resolver := h.resolver
+	h.mu.RUnlock()
+	if resolver == nil {
+		return "", nil
+	}
+	return resolver()
+}
+
+// NewCharacterCatalogStore baut die erste Katalogprojektion mit Revision 1 auf und bindet
+// die statische Saveverzeichnis-Auflösung; das Desktop-Wiring kann später über
+// [CharacterCatalogStore.SetSaveDirectoryResolver] die dynamische Mod-Erkennung nachbinden.
 func NewCharacterCatalogStore(cfg *config.Config) (*CharacterCatalogStore, error) {
 	if cfg == nil {
 		return nil, fmt.Errorf("character catalog store requires config")
 	}
+	holder := &saveDirectoryHolder{}
+	holder.set(SaveDirectoryResolverFor(cfg, nil))
 	store, err := newCharacterCatalogStore(func() (CharacterCatalog, error) {
-		return ResolveCharacterCatalog(cfg)
+		directory, dirErr := holder.directory()
+		if dirErr != nil {
+			return CharacterCatalog{}, dirErr
+		}
+		return ResolveCharacterCatalogIn(cfg, directory)
 	})
 	if err != nil {
 		return nil, err
 	}
 	store.cfg = cfg
+	store.saveDir = holder
 	return store, nil
 }
 
@@ -266,7 +318,20 @@ func newCharacterCatalogStore(resolve func() (CharacterCatalog, error)) (*Charac
 		return nil, err
 	}
 	initial.Revision = 1
-	return &CharacterCatalogStore{resolve: resolve, current: cloneCharacterCatalog(initial)}, nil
+	return &CharacterCatalogStore{resolve: resolve, current: cloneCharacterCatalog(initial), saveDir: &saveDirectoryHolder{}}, nil
+}
+
+// SetSaveDirectoryResolver bindet die dynamische Saveverzeichnis-Auflösung (z. B. mit
+// Prozess-Mod-Erkennung) für alle folgenden Reloads; nil stellt die statische
+// Config-/Standardauflösung wieder her.
+func (s *CharacterCatalogStore) SetSaveDirectoryResolver(resolver SaveDirectoryResolver) {
+	s.mu.RLock()
+	holder := s.saveDir
+	s.mu.RUnlock()
+	if holder == nil {
+		return
+	}
+	holder.set(resolver)
 }
 
 // Snapshot liefert eine defensive Kopie der letzten erfolgreichen Projektion.

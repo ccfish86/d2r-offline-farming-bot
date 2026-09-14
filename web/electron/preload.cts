@@ -11,7 +11,7 @@ export interface DesktopAppInfo {
 
 export interface DesktopSettingsView {
   schema_version: number;
-  language: "de" | "en";
+  language: "de" | "en" | "zh";
   autostart: boolean;
   onboarding_completed: boolean;
   selected_character?: string;
@@ -19,7 +19,7 @@ export interface DesktopSettingsView {
 }
 
 export interface DesktopSettingsUpdate {
-  language?: "de" | "en";
+  language?: "de" | "en" | "zh";
   autostart?: boolean;
   onboarding_completed?: boolean;
   selected_character?: string;

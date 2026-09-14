@@ -3,12 +3,14 @@ import { initReactI18next } from "react-i18next";
 
 import de from "./locales/de.json";
 import en from "./locales/en.json";
+import zh from "./locales/zh.json";
 import { supportedLanguages, type SupportedLanguage } from "./types";
 
 export const defaultNS = "translation" as const;
 export const resources = {
   de: { translation: de },
   en: { translation: en },
+  zh: { translation: zh },
 } as const;
 
 export const i18n = createInstance();
@@ -37,8 +39,8 @@ export async function initializeI18n(
     saveMissing: failOnMissingKey,
     missingKeyHandler: failOnMissingKey
       ? (_languages, _namespace, key) => {
-          throw new Error(`Fehlender Übersetzungsschlüssel: ${key}`);
-        }
+        throw new Error(`Fehlender Übersetzungsschlüssel: ${key}`);
+      }
       : undefined,
     interpolation: { escapeValue: false },
     react: { useSuspense: false },

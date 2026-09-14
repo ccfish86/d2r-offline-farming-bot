@@ -5,7 +5,7 @@ function activeLanguage(): SupportedLanguage {
   return isSupportedLanguage(i18n.resolvedLanguage) ? i18n.resolvedLanguage : "de";
 }
 
-function activeLocale(): "de-DE" | "en-US" {
+function activeLocale(): "de-DE" | "en-US" | "zh-CN" {
   return localeForLanguage(activeLanguage());
 }
 

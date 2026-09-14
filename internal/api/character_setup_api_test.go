@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"testing"
@@ -250,4 +251,33 @@ func newUnstartedCharacterSetupServer(t *testing.T, backend Backend) *Server {
 		_ = server.Shutdown(ctx)
 	})
 	return server
+}
+
+// TestCharacterSetupPreviewDTOEmptyArraysNonNull hält den Setup-Vertrag fest: `reasons` und
+// `profile_names` sind erforderliche Arrays ohne `omitempty` und müssen bei leerem Inhalt als `[]`
+// serialisiert werden und nie als `null`, weil die Desktop-UI sonst beim `.map`/`.join`-Zugriff
+// mit einem Renderfehler abstürzt.
+func TestCharacterSetupPreviewDTOEmptyArraysNonNull(t *testing.T) {
+	dto := characterSetupPreviewDTO(app.CharacterSetupPreview{
+		PickitDefaults: []app.CharacterSetupPickitDefault{{RunID: "countess", State: "missing"}},
+	})
+	payload, err := json.Marshal(dto)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded struct {
+		Reasons        json.RawMessage `json:"reasons"`
+		PickitDefaults []struct {
+			ProfileNames json.RawMessage `json:"profile_names"`
+		} `json:"pickit_defaults"`
+	}
+	if err := json.Unmarshal(payload, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if string(decoded.Reasons) != "[]" {
+		t.Fatalf("reasons = %s, want []", decoded.Reasons)
+	}
+	if len(decoded.PickitDefaults) != 1 || string(decoded.PickitDefaults[0].ProfileNames) != "[]" {
+		t.Fatalf("profile_names = %s, want [[]]", payload)
+	}
 }

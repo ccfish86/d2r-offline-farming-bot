@@ -85,7 +85,7 @@
       "runAfterFinish": false,
       "differentialPackage": false,
       "include": "build/installer.nsh",
-      "installerLanguages": ["de_DE", "en_US"],
+      "installerLanguages": ["de_DE", "en_US", "zh_CN"],
       "displayLanguageSelector": true,
       "warningsAsErrors": true
     }

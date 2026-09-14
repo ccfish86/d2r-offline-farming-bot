@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { AppErrorBoundary } from "./app/ErrorBoundary";
 import { App } from "./app/App";
 import { initializeI18n } from "./i18n";
 import { resolveSupportedLanguage } from "./i18n/types";
@@ -15,7 +16,7 @@ async function startRenderer(): Promise<void> {
     }
   }
   await initializeI18n(language);
-  createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
+  createRoot(document.getElementById("root")!).render(<StrictMode><AppErrorBoundary><App /></AppErrorBoundary></StrictMode>);
 }
 
 void startRenderer();

@@ -67,11 +67,12 @@ describe("DesktopSettingsStore", () => {
   it("validiert IPC-Teilaktualisierungen feldgenau", () => {
     expect(parseDesktopSettingsUpdate({ selected_character: "MrBones", selected_difficulty: "nightmare" })).toEqual({ selected_character: "MrBones", selected_difficulty: "nightmare" });
     expect(parseDesktopSettingsUpdate({ language: "en" })).toEqual({ language: "en" });
+    expect(parseDesktopSettingsUpdate({ language: "zh" })).toEqual({ language: "zh" });
     expect(parseDesktopSettingsUpdate({ autostart: true })).toEqual({ autostart: true });
     expect(() => parseDesktopSettingsUpdate({})).toThrow("keine Änderung");
     expect(() => parseDesktopSettingsUpdate({ selected_character: undefined })).toThrow("ungültig");
     expect(() => parseDesktopSettingsUpdate({ selected_character: "MrBones", input_enabled: true })).toThrow("Unbekanntes");
-    expect(() => parseDesktopSettingsUpdate({ language: "fr" })).toThrow("de oder en");
+    expect(() => parseDesktopSettingsUpdate({ language: "fr" })).toThrow("de, en oder zh");
   });
 
   it("behält bei einem Fehler vor dem Replace die alte Datei bytegleich", async () => {
@@ -106,7 +107,7 @@ describe("DesktopSettingsStore", () => {
     });
   });
 
-  it.each([["de-AT", "de"], ["de_DE", "de"], ["en-GB", "en"], ["fr-FR", "en"]] as const)("löst die Systemsprache %s als %s auf", (input, expected) => {
+  it.each([["de-AT", "de"], ["de_DE", "de"], ["en-GB", "en"], ["zh-CN", "zh"], ["zh_TW", "zh"], ["fr-FR", "en"]] as const)("löst die Systemsprache %s als %s auf", (input, expected) => {
     expect(resolveDesktopLanguage(input)).toBe(expected);
   });
 });

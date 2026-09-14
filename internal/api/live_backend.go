@@ -276,6 +276,7 @@ func (b *LiveBackend) UpdateRuntime(runtime app.UIStatusSnapshot) {
 	status.Queue.Entries = append(make([]string, 0, len(b.status.Queue.Entries)), b.status.Queue.Entries...)
 	status.Queue.DefaultEntries = append(make([]string, 0, len(b.status.Queue.DefaultEntries)), b.status.Queue.DefaultEntries...)
 	b.mu.Unlock()
+	b.refreshCharacterCatalogOnProcessTransition(previous.D2R.State, runtime.ProcessState)
 	b.publishStatusDeltas(previous, status)
 }
 
@@ -355,7 +356,35 @@ func (b *LiveBackend) Update(runtime app.UIStatusSnapshot, supervisor app.Superv
 	}
 	b.status = status
 	b.mu.Unlock()
+	b.refreshCharacterCatalogOnProcessTransition(previous.D2R.State, runtime.ProcessState)
 	b.publishStatusDeltas(previous, status)
+}
+
+// d2rProcessStateAttached ist der Prozesszustand, ab dem die Commandline des laufenden
+// Spiels und damit dessen aktives Mod-Saveverzeichnis lesbar ist.
+const d2rProcessStateAttached = "attached"
+
+// refreshCharacterCatalogOnProcessTransition liest den Charakterkatalog synchron neu, sobald
+// der D2R-Prozess zwischen attached und nicht-attached wechselt: Mod-verwaltete Clients
+// (z. B. D2RMM) verraten ihr aktives Saveverzeichnis erst über das `-mod`-Argument des
+// laufenden Prozesses, also ist der Attach-Zustand der einzige zuverlässige Reload-Anlass.
+// Reload-Fehler werden bewusst nicht propagiert: Der Store behält die letzte erfolgreiche
+// Projektion, und der nächste Übergang oder UI-Reload versucht es erneut.
+func (b *LiveBackend) refreshCharacterCatalogOnProcessTransition(previous, next string) {
+	if (previous == d2rProcessStateAttached) == (next == d2rProcessStateAttached) {
+		return
+	}
+	_, _ = b.reloadCharacterCatalog()
+}
+
+// SetSaveDirectoryResolver bindet die dynamische Saveverzeichnis-Auflösung (Config vor
+// `-mod`-Erkennung vor Standardpfad) an den Charakterkatalog und liest ihn einmal sofort neu.
+func (b *LiveBackend) SetSaveDirectoryResolver(resolver app.SaveDirectoryResolver) {
+	if b.characterCatalog == nil {
+		return
+	}
+	b.characterCatalog.SetSaveDirectoryResolver(resolver)
+	_, _ = b.reloadCharacterCatalog()
 }
 
 func projectSupervisorRecoveryStep(status *StatusDTO, supervisor app.SupervisorSnapshot) {
@@ -1039,18 +1068,29 @@ func lifecycleErrorCode(_ error) string {
 
 func cloneCatalogDTO(source CatalogDTO) CatalogDTO {
 	catalog := source
-	catalog.Characters = append([]CharacterCatalogEntry(nil), source.Characters...)
+	catalog.Characters = cloneSliceNonNil(source.Characters)
 	for i := range catalog.Characters {
-		catalog.Characters[i].Reasons = append([]string(nil), catalog.Characters[i].Reasons...)
-		catalog.Characters[i].FarmReadyReasons = append([]string(nil), catalog.Characters[i].FarmReadyReasons...)
+		catalog.Characters[i].Reasons = cloneSliceNonNil(catalog.Characters[i].Reasons)
+		catalog.Characters[i].FarmReadyReasons = cloneSliceNonNil(catalog.Characters[i].FarmReadyReasons)
 	}
-	catalog.Difficulties = append([]DifficultyCatalogEntry(nil), source.Difficulties...)
-	catalog.Profiles = append([]ProfileCatalogEntry(nil), source.Profiles...)
-	catalog.Runs = append([]RunCatalogEntry(nil), source.Runs...)
+	catalog.Difficulties = cloneSliceNonNil(source.Difficulties)
+	catalog.Profiles = cloneSliceNonNil(source.Profiles)
+	catalog.Runs = cloneSliceNonNil(source.Runs)
 	for i := range catalog.Runs {
-		catalog.Runs[i].Reasons = append([]string(nil), catalog.Runs[i].Reasons...)
+		catalog.Runs[i].Reasons = cloneSliceNonNil(catalog.Runs[i].Reasons)
 	}
 	return catalog
+}
+
+// cloneSliceNonNil kopiert eine DTO-Slice und liefert für eine leere Eingabe stets eine
+// nicht-nil-leere Slice zurück. `encoding/json` serialisiert eine nil-Slice als `null` und bricht
+// damit den veröffentlichten Array-Vertrag von DTO-Feldern ohne `omitempty`, woran die Desktop-UI
+// beim Zugriff auf das vermeintliche Array abstürzt; leere Listen müssen deshalb als `[]` und nie
+// als `null` über die Loopback-API gehen.
+func cloneSliceNonNil[T any](source []T) []T {
+	clone := make([]T, len(source))
+	copy(clone, source)
+	return clone
 }
 
 func queueStatusDTO(snapshot app.SupervisorSnapshot) QueueStatusDTO {

@@ -91,11 +91,12 @@ const requiredDesktopKeys = [
 ] as const;
 
 export async function loadDesktopTranslators(directory: string): Promise<Record<DesktopLanguage, DesktopTranslator>> {
-  const [de, en] = await Promise.all([
+  const [de, en, zh] = await Promise.all([
     loadDesktopTranslator(join(directory, "de.json")),
     loadDesktopTranslator(join(directory, "en.json")),
+    loadDesktopTranslator(join(directory, "zh.json")),
   ]);
-  return { de, en };
+  return { de, en, zh };
 }
 
 export function createDesktopTranslator(catalog: unknown, requiredKeys: readonly string[] = []): DesktopTranslator {

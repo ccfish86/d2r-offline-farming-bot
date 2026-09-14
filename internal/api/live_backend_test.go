@@ -1682,3 +1682,62 @@ func TestCompatibilityBlocksInputCommandsAndPublishesStableReason(t *testing.T) 
 		t.Fatalf("compatibility SSE event missing: %+v", replay)
 	}
 }
+
+// TestCloneCatalogDTOSerializesEmptyArraysNonNull hält den CatalogDTO-Vertrag fest: Die
+// erforderlichen Array-Felder ohne `omitempty` müssen auch bei einem leeren Charakterkatalog als
+// `[]` serialisiert werden und nie als `null`, weil die Desktop-UI sonst beim `.find`-Zugriff
+// auf `catalog.characters` mit einem Renderfehler abstürzt.
+func TestCloneCatalogDTOSerializesEmptyArraysNonNull(t *testing.T) {
+	payload, err := json.Marshal(cloneCatalogDTO(CatalogDTO{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded map[string]json.RawMessage
+	if err := json.Unmarshal(payload, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"characters", "difficulties", "profiles", "runs"} {
+		if string(decoded[field]) != "[]" {
+			t.Fatalf("%s = %s, want []", field, decoded[field])
+		}
+	}
+}
+
+// TestProcessAttachTransitionReloadsCharacterCatalog hält fest, dass der Charakterkatalog genau
+// bei den attached↔detached-Übergängen des D2R-Prozesses synchron neu gelesen wird: Mod-verwaltete
+// Clients verraten ihr aktives Saveverzeichnis erst über die Commandline des laufenden Prozesses.
+func TestProcessAttachTransitionReloadsCharacterCatalog(t *testing.T) {
+	cfg, err := config.Load("../../configs/config.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Routes.LifecycleFile = filepath.Join(t.TempDir(), "route-lifecycle.local.yaml")
+	backend, err := NewLiveBackend(cfg, telemetry.NewLivePublisher(8, 2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reloads := 0
+	backend.mu.Lock()
+	backend.characterCatalogReload = func() (app.CharacterCatalog, error) {
+		reloads++
+		return app.CharacterCatalog{Revision: 1}, nil
+	}
+	backend.mu.Unlock()
+
+	backend.UpdateRuntime(app.UIStatusSnapshot{ProcessState: "detached"})
+	if reloads != 0 {
+		t.Fatalf("steady detached reloads = %d, want 0", reloads)
+	}
+	backend.UpdateRuntime(app.UIStatusSnapshot{ProcessState: "attached"})
+	if reloads != 1 {
+		t.Fatalf("attach transition reloads = %d, want 1", reloads)
+	}
+	backend.UpdateRuntime(app.UIStatusSnapshot{ProcessState: "attached"})
+	if reloads != 1 {
+		t.Fatalf("steady attached reloads = %d, want 1", reloads)
+	}
+	backend.Update(app.UIStatusSnapshot{ProcessState: "detached"}, app.SupervisorSnapshot{State: app.SupervisorStateIdle})
+	if reloads != 2 {
+		t.Fatalf("detach transition reloads = %d, want 2", reloads)
+	}
+}

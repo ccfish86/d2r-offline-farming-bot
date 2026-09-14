@@ -122,13 +122,13 @@ func characterSetupPreviewDTO(value app.CharacterSetupPreview) CharacterSetupPre
 	}
 	defaults := make([]CharacterSetupPickitDefaultDTO, len(value.PickitDefaults))
 	for index, item := range value.PickitDefaults {
-		defaults[index] = CharacterSetupPickitDefaultDTO{RunID: string(item.RunID), ProfileNames: append([]string(nil), item.ProfileNames...), State: item.State}
+		defaults[index] = CharacterSetupPickitDefaultDTO{RunID: string(item.RunID), ProfileNames: cloneSliceNonNil(item.ProfileNames), State: item.State}
 	}
 	return CharacterSetupPreviewDTO{
 		SchemaVersion: schemaVersion, CatalogRevision: value.CatalogRevision,
 		OperatorSettingsRevision: value.OperatorSettingsRevision, PickitAssignmentRevision: value.PickitAssignmentRevision,
 		Character: CharacterSetupCharacterDTO{Name: value.CharacterName, Slug: value.CharacterSlug, CharacterClass: value.CharacterClass},
 		Supported: value.Supported, Profiles: profiles, SelectedProfileID: value.SelectedProfileID, DefaultProfileID: value.DefaultProfileID,
-		PickitDefaults: defaults, AnchorState: string(value.AnchorState), SetupState: string(value.SetupState), Reasons: append([]string(nil), value.Reasons...),
+		PickitDefaults: defaults, AnchorState: string(value.AnchorState), SetupState: string(value.SetupState), Reasons: cloneSliceNonNil(value.Reasons),
 	}
 }

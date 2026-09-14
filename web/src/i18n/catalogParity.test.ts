@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import de from "./locales/de.json";
 import en from "./locales/en.json";
+import zh from "./locales/zh.json";
 
 type CatalogLeaf = { path: string; type: string };
 
@@ -18,9 +19,13 @@ function catalogDifference(left: unknown, right: unknown): CatalogLeaf[] {
 }
 
 describe("Sprachkatalogvertrag", () => {
-  it("hält Blattpfade und Blatttypen in Deutsch und Englisch identisch", () => {
+  it("hält Blattpfade und Blatttypen in Deutsch, Englisch und Chinesisch identisch", () => {
     expect(catalogDifference(de, en)).toEqual([]);
     expect(catalogDifference(en, de)).toEqual([]);
+    expect(catalogDifference(de, zh)).toEqual([]);
+    expect(catalogDifference(zh, de)).toEqual([]);
+    expect(catalogDifference(en, zh)).toEqual([]);
+    expect(catalogDifference(zh, en)).toEqual([]);
   });
 
   it("erkennt fehlende, zusätzliche und typfalsche Blätter", () => {
