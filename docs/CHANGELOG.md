@@ -12,12 +12,15 @@ Versionierung nach [Semantic Versioning](https://semver.org/).
 - Add interval equipment repair at Charsi during post-run town handoff
 
 ### Changed
+- Retry a Hammerdin CTA confirmation flake once in place, then Save & Exit and consume the session retry budget instead of stopping the session
+- Show only stashed or sold identities in the session summary item lists so cow trash no longer pushes kept gems off the first page
 - Verify the committed embedded UI bundle and a clean working tree before building release artifacts
 
 ### Removed
 - Remove unused durability-gated `PlanRepair` so interval Charsi repair stays the only repair path
 
 ### Fixed
+- Retry a Wirt body hover miss with Save & Exit instead of failing the session
 - Retry a Cow portal hover miss after transmute with Save & Exit instead of failing the session
 - Identify unmatched Cow town-dump items at Cain before selling them so unidentified junk is cleared without selling a later keep-match
 - Build the history index after the Core handshake path so a cold start with accumulated telemetry does not enter desktop recovery
