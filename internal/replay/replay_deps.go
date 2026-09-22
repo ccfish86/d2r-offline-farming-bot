@@ -104,7 +104,7 @@ func (n replayNavigator) Tick(ctx context.Context, state world.State) pathing.Na
 func (n replayNavigator) Active() bool { return n.deps.Active() }
 func (n replayNavigator) Reset()       {}
 
-func (r replayRoute) Start(routeID string, state world.State) error {
+func (r replayRoute) Start(routeID string, state world.State, _ time.Time) error {
 	return replayCallError(r.deps.consume("route.start"))
 }
 func (r replayRoute) Progress(state world.State) (tasks.RouteProgress, bool) {
@@ -319,11 +319,14 @@ type replayTown struct{ deps *replayDependencies }
 func (t replayTown) Tick(ctx context.Context, state world.State) tasks.TownPreparationResult {
 	return t.deps.TickTown(ctx, state)
 }
-func (t replayTown) Reset()                    {}
+func (t replayTown) Reset()                   {}
 func (t replayTown) AllowIntervalRepair(bool) {}
 
 func (d *replayDependencies) TickWirt(context.Context, world.State) tasks.CowSetupActionResult {
 	return decodeCowResult(d.consume("cow.tick_wirt"))
+}
+func (d *replayDependencies) TickDropLeftoverLeg(context.Context, world.State) tasks.CowSetupActionResult {
+	return decodeCowResult(d.consume("cow.tick_drop_leftover_leg"))
 }
 func (d *replayDependencies) TickTome(context.Context, world.State) tasks.CowSetupActionResult {
 	return decodeCowResult(d.consume("cow.tick_tome"))

@@ -69,11 +69,12 @@ type ChestOperateResult struct {
 	BlockerUnitID uint32
 }
 
-// CowSetupActions owns only the Wirt interaction and the Akara single-tome
-// transaction. Route travel, pickup, and Town Portal actions keep using the
-// established shared dependencies.
+// CowSetupActions owns the Wirt interaction, leftover-inventory-leg drop, and
+// the Akara single-tome transaction. Route travel, pickup, and Town Portal
+// actions keep using the established shared dependencies.
 type CowSetupActions interface {
 	TickWirt(context.Context, world.State) CowSetupActionResult
+	TickDropLeftoverLeg(context.Context, world.State) CowSetupActionResult
 	TickTome(context.Context, world.State) CowSetupActionResult
 	Reset()
 }
@@ -136,7 +137,9 @@ type CowRouteClearExecutor interface {
 
 // RoutePlayback is the generic full-route surface used by run adapters.
 type RoutePlayback interface {
-	Start(routeID string, state world.State) error
+	// Start beginnt die Wiedergabe. now ist die Tick-Uhr und steht auf
+	// `route_playback_started`, damit ein späteres Ereignis desselben Ticks nicht davor sortiert.
+	Start(routeID string, state world.State, now time.Time) error
 	Progress(state world.State) (RouteProgress, bool)
 	Hold(state world.State) error
 	Tick(context.Context, world.State) (bool, error)
