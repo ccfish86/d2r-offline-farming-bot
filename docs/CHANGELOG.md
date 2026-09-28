@@ -8,6 +8,7 @@ Versionierung nach [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- Add the missing German and English translations for the crash screen and the Chinese language name, and complete the Chinese catalog with the Blizzard profile, character-unlock, route-conflict, and Cow recovery texts, so all three locales stay key-identical and the UI never renders raw keys
 - Preserve the complete run configuration and external stop decisions in diagnostic traces so Cow preflight and mercenary aborts can be replayed correctly
 - Apply session mercenary-death protection and controlled failure return to standalone diagnostic runs, saving traces after recovery instead of blocking in combat
 - Prevent Blizzard Sorceress attacks from interrupting recovery teleport selection or delaying it with Blizzard's cooldown

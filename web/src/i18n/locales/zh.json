@@ -55,7 +55,8 @@
     },
     "profiles": {
       "necro_bone_spear": "骨系死灵法师",
-      "paladin_hammerdin": "锤骑"
+      "paladin_hammerdin": "锤骑",
+      "sorceress_blizzard": "暴风雪法师"
     }
   },
   "common": {
@@ -375,6 +376,18 @@
       "bindingsIncomplete": "此战斗配置缺少按键绑定。",
       "unavailable": "此角色当前不可用。"
     },
+    "unlockTitle": "解锁角色",
+    "unlockCharacter": "新角色",
+    "unlockStart": "开始配置",
+    "unlockResume": "继续配置",
+    "unlockSearch": "重新搜索角色",
+    "unlockPaused": "配置功能当前不可用",
+    "unlockSession": "请先结束正在运行的会话或路线录制。",
+    "unlockUnsaved": "请先保存或放弃你未提交的更改。",
+    "unlockInput": "请启动 D2R，并在设置中释放输入控制权。",
+    "unlockSettings": "打开角色设置",
+    "unlockReady": "角色已解锁。请补充按键绑定，随后在角色设置中检查库存保护。当前激活的选择不受影响。",
+    "unlockClose": "关闭",
     "wizardLoadFailed": "无法加载角色状态。",
     "wizardStepFailed": "无法完成此步骤。",
     "wizardMissingSettings": "设置中尚无此角色。",
@@ -1456,7 +1469,14 @@
     "cow_tome_shop_close_failed": "购买书卷后无法安全关闭商店窗口。",
     "cow_akara_interaction_failed": "Akara 太远，无法购买配方书卷。",
     "cow_akara_approach_failed": "走向 Akara 购买书卷的过程失败。",
+    "akara_not_in_snapshot": "Akara 未出现在营地中，因此没有点击她。",
+    "akara_approach_failed": "走向可见 Akara 的路径失败。",
     "cow_portal_hover_not_found": "无法安全点击奶牛关卡传送门。会话将保存并退出游戏，然后重试同一条路线。",
+    "cow_return_portal_failed": "崔斯特姆的返回传送门没有通往城镇。会话将保存、退出游戏，然后重试同一次尝试。",
+    "cow_existing_leg": "物品库中还留着旧的维特腿。请先取出，再开始奶牛路线。",
+    "cow_leg_drop_failed": "无法将旧的维特腿从背包中放下。",
+    "cow_wirt_hover_failed": "无法安全点击维尔特的遗体。会话将保存、退出游戏，然后重试同一次尝试。",
+    "cow_leg_pickup_failed": "无法安全拾取维特腿。会话将保存、退出游戏，然后重试同一次尝试。",
     "queue_runtime_failed": "由于内部运行时错误，路线无法继续。",
     "route_file_invalid": "路线文件无效，无法使用。",
     "route_file_unreadable": "无法安全读取路线文件。",
@@ -1516,6 +1536,8 @@
     "unsupportedResolution": "D2R 正以 {{actual_width}} × {{actual_height}} 运行。请将窗口模式设为 {{expected_width}} × {{expected_height}}。",
     "runCatalogRefreshFailed": "无法加载路线可用性。",
     "routeUnavailable": "路线管理当前不可用。",
+    "routeRecordingContext": "录制选定的角色是 {{character}}，但 D2R 中确认的仍是 {{selected_character}}。请在仪表盘选择正确的角色和实际难度，点击“在 D2R 中使用”，然后重新开始录制。",
+    "routeCandidateContext": "此草案属于 {{candidate_character}} 的 {{candidate_difficulty}} 难度，当前确认的是 {{selected_character}} 的 {{selected_difficulty}}。请在仪表盘选择匹配的角色和难度，并点击“在 D2R 中使用”。若草案难度与录制时不符，请勿用它进行本次测试。",
     "routeConflict": "路线操作已过期。请重试。",
     "routeManifestCorrupt": "路线状态已损坏，无法安全使用。",
     "routeManifestWriteFailed": "无法安全保存路线状态。",
