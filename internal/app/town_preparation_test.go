@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -163,6 +164,98 @@ func TestTownPreparationAkaraHandoffRequiresNearbyLiveNPC(t *testing.T) {
 	if townPreparationHandoffReady(state, town.AnchorAkara, 15) {
 		t.Fatal("missing Akara must revoke the handoff")
 	}
+}
+
+func TestTownPreparationWalksVisibleAkaraBeyondHandoff(t *testing.T) {
+	in := &preparationInputMock{}
+	now := time.Now()
+	state := preparationState(world.Position{X: 100, Y: 100}, now, false)
+	for i := range state.Monsters {
+		if state.Monsters[i].NPCID == world.Akara {
+			state.Monsters[i].Position = world.Position{X: 130, Y: 100}
+		}
+	}
+	adapter := &townPreparationAdapter{
+		log: config.NewLogger("error"), driver: in, controller: in, pathCfg: pathing.DefaultConfig(),
+		layoutPin: &townLayoutPin{}, started: true, targetAnchor: town.AnchorAkara,
+	}
+	result := adapter.Tick(context.Background(), state)
+	if result.Done || result.Status != "pending" || in.moves != 1 || in.keys != 1 {
+		t.Fatalf("far Akara tick=%+v moves=%d keys=%d", result, in.moves, in.keys)
+	}
+	state.At = now.Add(time.Second)
+	state.Player.Position = world.Position{X: 120, Y: 100}
+	result = adapter.Tick(context.Background(), state)
+	if !result.Done || result.Status != "complete" || result.Reason != "" {
+		t.Fatalf("closed Akara tick=%+v", result)
+	}
+}
+
+func TestTownPreparationMissingAkaraFailsWithoutMoving(t *testing.T) {
+	in := &preparationInputMock{}
+	state := preparationState(world.Position{X: 100, Y: 100}, time.Now(), false)
+	state.Monsters = withoutNPC(state.Monsters, world.Akara)
+	adapter := &townPreparationAdapter{
+		log: config.NewLogger("error"), driver: in, controller: in, pathCfg: pathing.DefaultConfig(),
+		layoutPin: &townLayoutPin{}, started: true, targetAnchor: town.AnchorAkara,
+	}
+	result := adapter.Tick(context.Background(), state)
+	if !result.Done || result.Status != "failed" || result.Reason != akaraNotInSnapshotReason || in.keys != 0 {
+		t.Fatalf("missing Akara tick=%+v keys=%d", result, in.keys)
+	}
+}
+
+func TestTownPreparationWaypointHandoffStaysStrict(t *testing.T) {
+	in := &preparationInputMock{}
+	state := preparationState(world.Position{X: 100, Y: 100}, time.Now(), false)
+	adapter := &townPreparationAdapter{
+		log: config.NewLogger("error"), driver: in, controller: in, pathCfg: pathing.DefaultConfig(),
+		layoutPin: &townLayoutPin{}, started: true, targetAnchor: town.AnchorWaypoint,
+	}
+	result := adapter.Tick(context.Background(), state)
+	if !result.Done || result.Reason != "waypoint_handoff_unconfirmed" || in.keys != 0 {
+		t.Fatalf("waypoint tick=%+v keys=%d", result, in.keys)
+	}
+}
+
+func TestTownServiceWalkApproachesDistantAkaraOnly(t *testing.T) {
+	in := &preparationInputMock{}
+	now := time.Now()
+	state := preparationState(world.Position{X: 100, Y: 100}, now, false)
+	for i := range state.Monsters {
+		if state.Monsters[i].NPCID == world.Akara {
+			state.Monsters[i].Position = world.Position{X: 130, Y: 100}
+		}
+	}
+	adapter := &townPreparationAdapter{
+		log: config.NewLogger("error"), driver: in, controller: in, pathCfg: pathing.DefaultConfig(),
+	}
+	handler := &townPreparationStepHandler{adapter: adapter, anchor: town.AnchorAkara, stage: "walk"}
+	result := handler.tickWalk(context.Background(), state, town.AnchorAkara)
+	if result.Done || result.Status != town.InteractionPending || in.keys != 1 {
+		t.Fatalf("service approach=%+v keys=%d", result, in.keys)
+	}
+	state.At = now.Add(time.Second)
+	state.Player.Position = world.Position{X: 120, Y: 100}
+	result = handler.tickWalk(context.Background(), state, town.AnchorAkara)
+	if !result.Done || result.Status != town.InteractionComplete {
+		t.Fatalf("service arrival=%+v", result)
+	}
+	cain := &townPreparationStepHandler{adapter: adapter, anchor: town.AnchorCain, stage: "walk"}
+	result = cain.tickWalk(context.Background(), state, town.AnchorCain)
+	if !result.Done || result.Status != town.InteractionComplete || in.keys != 1 {
+		t.Fatalf("Cain walk=%+v keys=%d", result, in.keys)
+	}
+}
+
+func withoutNPC(monsters []world.Monster, npcID uint32) []world.Monster {
+	kept := make([]world.Monster, 0, len(monsters))
+	for _, monster := range monsters {
+		if monster.NPCID != npcID {
+			kept = append(kept, monster)
+		}
+	}
+	return kept
 }
 
 func TestTownPreparationNoServiceFromWaypointCompletesWithoutStashEdge(t *testing.T) {
@@ -731,5 +824,115 @@ func TestTickRepairRejectsWrongResolution(t *testing.T) {
 	got := h.Tick(context.Background(), town.PlanStep{Kind: town.StepService, Service: town.ServiceRepair}, state)
 	if got.Reason != "charsi_repair_resolution_invalid" || !got.Done {
 		t.Fatalf("got=%+v", got)
+	}
+}
+
+func TestTownPreparationRestocksEmptyTownPortalTome(t *testing.T) {
+	for _, services := range []bool{false, true} {
+		t.Run(fmt.Sprint(services), func(t *testing.T) {
+			cfg, err := config.Load("../../configs/config.example.yaml")
+			if err != nil {
+				t.Fatal(err)
+			}
+			a, err := newTownPreparationAdapter(config.NewLogger("error"), &preparationInputMock{}, pathing.DefaultConfig(), cfg, "countess", &townLayoutPin{}, &preparationTelemetryMock{}, services)
+			if err != nil {
+				t.Fatal(err)
+			}
+			a.layout = "911703945495707c9e6578c2db467e76ed70cf0548f119ac1b397368a8af5a53"
+			a.layoutOrigin = world.Position{X: 5466, Y: 4709}
+			state := preparationState(a.layoutOrigin, time.Now(), true)
+			for i := range state.Items {
+				if state.Items[i].Type == "mpot" {
+					state.Items[i].GridX = 1 + i%2
+				}
+			}
+			state.Player.Gold, state.Player.GoldKnown = 5000, true
+			state.Items = append(state.Items, world.Item{UnitID: 99, Code: "tbk", Location: world.ItemLocationInventory, PlayerOwned: true, QuantityKnown: true, Quantity: 0})
+			if reason := a.start(state); reason != "" {
+				t.Fatal(reason)
+			}
+			if a.handler == nil || len(a.handler.orders) != 1 {
+				t.Fatalf("empty tome did not produce one restock order: %+v", a.handler)
+			}
+			order := a.handler.orders[0]
+			if order.Resource != town.RestockTownPortalScroll || order.Target != 20 || order.Mode != town.BuyModeBulk {
+				t.Fatalf("order=%+v", order)
+			}
+		})
+	}
+}
+
+func TestTownPortalRestockBuysOnceAndRequiresKnownTarget(t *testing.T) {
+	for _, loseQuantity := range []bool{false, true} {
+		t.Run(fmt.Sprint(loseQuantity), func(t *testing.T) {
+			in := &preparationInputMock{}
+			a := &townPreparationAdapter{log: config.NewLogger("error"), driver: in, controller: in, thresholds: town.Thresholds{TownPortalScrolls: 5}}
+			h := &townPreparationStepHandler{adapter: a, stage: "orders", orders: []town.RestockOrder{{Resource: town.RestockTownPortalScroll, Mode: town.BuyModeBulk, Target: 20, Clicks: 1}}}
+			state := world.State{Valid: true, UI: world.UIState{NPCShopOpen: true}, Player: world.Player{Gold: 2000, GoldKnown: true}, Items: []world.Item{
+				{UnitID: 1, Code: "tbk", Location: world.ItemLocationInventory, PlayerOwned: true, QuantityKnown: true},
+				{UnitID: 2, Code: "tsc", Location: world.ItemLocationVendor, GridX: 1, GridY: 2},
+			}}
+			for _, action := range []string{"", "vendor_move", "vendor_buy_bulk"} {
+				got := h.Tick(context.Background(), town.PlanStep{Kind: town.StepService, Service: town.ServiceScrolls}, state)
+				if got.Action != action || got.Status == town.InteractionFailed {
+					t.Fatalf("action %q: %+v", action, got)
+				}
+			}
+			if in.modified != 1 {
+				t.Fatalf("bulk clicks=%d", in.modified)
+			}
+			h.settleUntil = time.Time{}
+			_ = h.Tick(context.Background(), town.PlanStep{Kind: town.StepService, Service: town.ServiceScrolls}, state)
+			for i := 0; i < 3; i++ {
+				_ = h.Tick(context.Background(), town.PlanStep{Kind: town.StepService, Service: town.ServiceScrolls}, state)
+			}
+			if h.order != 0 || in.modified != 1 {
+				t.Fatal("delayed quantity repeated purchase or completed early")
+			}
+			state.Items[0].Quantity = 20
+			state.Items[0].QuantityKnown = !loseQuantity
+			got := h.Tick(context.Background(), town.PlanStep{Kind: town.StepService, Service: town.ServiceScrolls}, state)
+			if loseQuantity {
+				if got.Status != town.InteractionFailed || h.order != 0 {
+					t.Fatalf("unknown quantity accepted: %+v", got)
+				}
+			} else if h.order != 1 || got.VerifiedFinal != 20 {
+				t.Fatalf("target not verified: %+v", got)
+			}
+		})
+	}
+}
+
+func TestTownPortalRestockDemandUsesOneKnownLowTome(t *testing.T) {
+	a := &townPreparationAdapter{thresholds: town.Thresholds{TownPortalScrolls: 5}}
+	for _, tc := range []struct {
+		name     string
+		quantity int
+		known    bool
+		copies   int
+		want     bool
+	}{
+		{"empty", 0, true, 1, true}, {"low", 4, true, 1, true}, {"threshold", 5, true, 1, false},
+		{"full", 20, true, 1, false}, {"unknown", 0, false, 1, false}, {"missing", 0, true, 0, false}, {"recipe tome", 0, true, 2, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			state := world.State{}
+			for i := 0; i < tc.copies; i++ {
+				state.Items = append(state.Items, world.Item{UnitID: uint32(i + 1), Code: "tbk", Location: world.ItemLocationInventory, PlayerOwned: true, Quantity: tc.quantity, QuantityKnown: tc.known})
+			}
+			if got := a.townPortalRestockNeeded(state); got != tc.want {
+				t.Fatalf("demand=%v want=%v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestLayoutTownWaypointWalkerDoesNotSkipEmptyTome(t *testing.T) {
+	a := &townPreparationAdapter{log: config.NewLogger("error"), driver: &preparationInputMock{}, pathCfg: pathing.DefaultConfig(), thresholds: town.Thresholds{TownPortalScrolls: 5}}
+	state := preparationState(world.Position{X: 80, Y: 70}, time.Now(), true)
+	state.Items = append(state.Items, world.Item{UnitID: 99, Code: "tbk", Location: world.ItemLocationInventory, PlayerOwned: true, QuantityKnown: true})
+	got := (&layoutTownWaypointWalker{adapter: a}).TickAct1Waypoint(context.Background(), state)
+	if got.Status == pathing.TownWalkWaypointVisible {
+		t.Fatal("waypoint proximity bypassed empty tome restock")
 	}
 }

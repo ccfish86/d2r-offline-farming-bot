@@ -1410,8 +1410,12 @@ func TestCandidateTestRejectsConflictingConfirmedSelection(t *testing.T) {
 	backend.mu.Unlock()
 
 	_, err = backend.StartRouteWorkflow(RouteWorkflowRequest{ExpectedGeneration: 1, Operation: "test", CandidateID: candidate.CandidateID})
-	if err == nil || !strings.Contains(err.Error(), "live candidate context changed") {
+	if err == nil {
 		t.Fatalf("err = %v, want live candidate context changed", err)
+	}
+	var conflict *commandError
+	if !errors.As(err, &conflict) || conflict.code != "route_candidate_context_mismatch" || conflict.params["candidate_character"] != "MrHammer" || conflict.params["selected_character"] != "MrBones" {
+		t.Fatalf("missing actionable candidate conflict: %v", err)
 	}
 }
 
@@ -1739,5 +1743,38 @@ func TestProcessAttachTransitionReloadsCharacterCatalog(t *testing.T) {
 	backend.Update(app.UIStatusSnapshot{ProcessState: "detached"}, app.SupervisorSnapshot{State: app.SupervisorStateIdle})
 	if reloads != 2 {
 		t.Fatalf("detach transition reloads = %d, want 2", reloads)
+	}
+}
+
+func TestCandidateDeleteIgnoresConfirmedDifficulty(t *testing.T) {
+	cfg, err := config.Load("../../configs/config.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Input.Enabled = true
+	root := t.TempDir()
+	cfg.Routes.FarmingRoot = filepath.Join(root, "farming")
+	cfg.Routes.CandidateRoot = filepath.Join(root, "candidates")
+	cfg.Routes.LifecycleFile = filepath.Join(root, "lifecycle.yaml")
+	cfg.Routes.AssignmentsFile = filepath.Join(root, "assignments.yaml")
+	cfg.Routes.RecoveryFile = filepath.Join(root, "recovery.yaml")
+	backend, err := NewLiveBackend(cfg, telemetry.NewLivePublisher(16, 4))
+	if err != nil {
+		t.Fatal(err)
+	}
+	configureHammerdinRecordingContext(t, backend, cfg)
+	candidate := freezeHammerdinMephistoCandidate(t, backend, cfg)
+	markBackendCompatible(backend)
+	backend.status.State = string(app.SupervisorStateIdle)
+	backend.status.Selection = SelectionStatusDTO{Character: "MrHammer", Difficulty: "normal"}
+	preview, err := backend.PreviewRouteMutation(RouteMutationPreviewRequest{CandidateID: candidate.CandidateID, Operation: string(app.RouteMutationDeleteCandidate)})
+	if err != nil {
+		t.Fatalf("delete another difficulty: %v", err)
+	}
+	if err := backend.ConfirmRouteMutation(RouteMutationConfirmRequest{ConfirmationToken: preview.ConfirmationToken, ConfirmRouteID: candidate.CandidateID}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := backend.routeCandidates.Load(candidate.CandidateID); err == nil {
+		t.Fatal("candidate still exists after deletion")
 	}
 }
