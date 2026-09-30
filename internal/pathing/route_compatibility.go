@@ -49,7 +49,22 @@ func ValidateRoutePrecheck(route Route, input RoutePrecheckInput) error {
 		return ErrRouteLayoutUnverified
 	}
 	expected := route.Binding.LayoutFingerprint
-	if input.Layout.Version != expected.Version || input.Layout.AreaID != expected.AreaID || input.Layout.Hash != expected.Hash {
+	if len(expected.Anchors) > 0 {
+		// Structural-anchor path: map_seed is the authoritative same-world key (the
+		// whole layout derives deterministically from it), so we no longer require the
+		// load-timing-sensitive whole-snapshot Hash to match byte-for-byte. We still
+		// fail closed on a different seed/area and on a missing waypoint at the pad.
+		if route.Binding.MapSeed == nil || input.Identity.MapSeed == 0 || *route.Binding.MapSeed != input.Identity.MapSeed {
+			return fmt.Errorf("%w: map_seed route=%v active=%d", ErrRouteLayoutMismatch, route.Binding.MapSeed, input.Identity.MapSeed)
+		}
+		if input.Layout.Version != expected.Version || input.Layout.AreaID != expected.AreaID {
+			return fmt.Errorf("%w: version/area active=%d/%d route=%d/%d", ErrRouteLayoutMismatch, input.Layout.Version, input.Layout.AreaID, expected.Version, expected.AreaID)
+		}
+		if err := MatchRouteStructuralAnchors(input.Layout.Anchors, expected.Anchors, FieldRouteAnchorToleranceTiles); err != nil {
+			return fmt.Errorf("%w: %v", ErrRouteLayoutMismatch, err)
+		}
+	} else if input.Layout.Version != expected.Version || input.Layout.AreaID != expected.AreaID || input.Layout.Hash != expected.Hash {
+		// Legacy bindings recorded without structural anchors keep exact whole-snapshot hash equality.
 		return fmt.Errorf("%w: active=%s route=%s", ErrRouteLayoutMismatch, input.Layout.Hash, expected.Hash)
 	}
 	if !input.World.Valid || input.World.Phase != world.GamePhaseInGame || input.World.Area.ID != route.Segments[0].FromAreaID {

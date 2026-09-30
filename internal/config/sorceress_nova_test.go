@@ -14,8 +14,32 @@ func TestSorceressNovaDefaultsAndExample(t *testing.T) {
 			t.Fatal(err)
 		}
 		p := profiles["sorceress_nova"]
-		if !p.Setup.Enabled || p.Setup.Default || p.Combat.AttackIntervalMs != 1000 || p.Combat.StandardAttack != "nova" || len(p.Hooks.BossEngage) != 3 || p.Hooks.TownReady[0].OncePerGame {
+		if !p.Setup.Enabled || p.Setup.Default || p.Combat.AttackIntervalMs != 1000 || p.Combat.StandardAttack != "nova" || len(p.Hooks.BossEngage) != 3 {
 			t.Fatalf("profile=%+v", p)
+		}
+		// Nova verzichtet auf statische Town-Ready-Buffs: Frozen Armor und Energy
+		// Shield laufen über den Field-Ready-Prebuff.
+		if len(p.Hooks.TownReady) != 0 {
+			t.Fatalf("Nova must not declare a town_ready buff: %+v", p.Hooks.TownReady)
+		}
+		// Sechs Pflicht-Skills, Kettenblitz raus, Energieschild rein.
+		slots := map[string]string{}
+		for _, s := range p.RequiredSkills {
+			slots[s.Skill] = s.Slot
+		}
+		if len(slots) != 6 || slots["energy_shield"] != "right" {
+			t.Fatalf("Nova requires six duty skills with energy_shield on right: %+v", slots)
+		}
+		if _, hasChain := slots["chain_lightning"]; hasChain {
+			t.Fatalf("Nova must not require chain_lightning: %+v", slots)
+		}
+		// Optionale BC/BO-Paarung für das CTA-Skillorn.
+		if len(p.OptionalSkillPairs) != 1 || len(p.OptionalSkillPairs[0].Skills) != 2 {
+			t.Fatalf("Nova must declare one optional BC/BO pair: %+v", p.OptionalSkillPairs)
+		}
+		pair := p.OptionalSkillPairs[0].Skills
+		if pair[0].Skill != "battle_command" || pair[1].Skill != "battle_orders" {
+			t.Fatalf("Nova optional pair must be battle_command/battle_orders: %+v", pair)
 		}
 	}
 	// Nova kennt keine aus skills.txt abgeleitete Mindestangriffspause: eine
@@ -32,11 +56,16 @@ func TestSorceressNovaDefaultsAndExample(t *testing.T) {
 		func(p *ProfileConfig) { p.CharacterClass = "necromancer" },
 		func(p *ProfileConfig) {
 			for i := range p.RequiredSkills {
-				if p.RequiredSkills[i].Skill == "chain_lightning" {
+				if p.RequiredSkills[i].Skill == "energy_shield" {
 					p.RequiredSkills[i].Slot = "left"
 				}
 			}
 		},
+		func(p *ProfileConfig) {
+			// Ein statischer Town-Ready-Buff verstößt gegen den Prebuff-Vertrag.
+			p.Hooks.TownReady = []ProfileActionConfig{{Skill: "frozen_armor", Target: "self"}}
+		},
+		func(p *ProfileConfig) { p.OptionalSkillPairs = nil },
 	} {
 		p := defaults["sorceress_nova"]
 		mutate(&p)

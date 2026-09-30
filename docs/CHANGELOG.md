@@ -9,6 +9,13 @@ Versionierung nach [Semantic Versioning](https://semver.org/).
 
 ### Added
 - Add an item-quality filter to the Pickit rule builder, including normal unsocketed bases, and show the selected quality in saved rules
+- Persist structural layout anchors (waypoint and entrances) in newly recorded route bindings, so field-route playback can match the live layout tolerantly instead of by an exact whole-snapshot hash
+- Buff the Nova Sorceress with Energy Shield alongside Frozen Armor, cast through a field-ready prebuff on entering the first outdoor area, and support an optional Call to Arms offhand (Battle Command/Battle Orders) for the +1 skill window
+
+### Changed
+- Verify a field-route start layout against `map_seed` plus structural anchors (waypoint required, entrances checked only when loaded, chests and portals ignored) instead of requiring the exact whole-snapshot SHA-256, so re-teleporting into the same game no longer fails with `route_layout_mismatch` just because lootable chests or far entrances were loaded differently; legacy bindings without anchors keep exact hash matching
+- Generalize the Hammerdin weapon-swap CTA prebuff into a class-agnostic plan (tail buffs and combat-slot restore) and attach it to the Nova Sorceress, so both classes share one BC → BO → BC → buff → restore state machine that skips the swap when CTA bindings are absent
+- Drop the Chain Lightning bridge from Nova combat: Nova has no real cast delay, so the attack simply waits for the next `attack_interval_ms` instead of weaving an unspent left-click skill
 
 ### Fixed
 - Add the missing German and English translations for the crash screen and the Chinese language name, and complete the Chinese catalog with the Blizzard profile, character-unlock, route-conflict, and Cow recovery texts, so all three locales stay key-identical and the UI never renders raw keys
@@ -18,6 +25,10 @@ Versionierung nach [Semantic Versioning](https://semver.org/).
 - Apply session mercenary-death protection and controlled failure return to standalone diagnostic runs, saving traces after recovery instead of blocking in combat
 - Prevent Blizzard Sorceress attacks from interrupting recovery teleport selection or delaying it with Blizzard's cooldown
 - Prefer aimable living route-clear targets and recover after two seconds without Sorceress attacks, independently of mercenary kills, with bounded retargeting and safe repositioning
+- Fix idle deadlock after town-portal arrival when the waypoint tile is not yet activated: a bounded force-move probe marches toward the personal stash (which sits right beside the waypoint in Rogue Encampment) to force the engine to instantiate the waypoint cell, while the full layout and hash gate still must pass before any interaction, and it fails closed on budget expiry instead of hanging silently
+- Scale the world-to-screen projection tile size linearly with the live window so 1080p aim and Force-Move distances reach their targets instead of landing short of center: the tile pixel scale was calibrated for 1280×720 and applied unchanged at 1920×1080, which made waypoint clicks, town-portal placement, and town walking all move the cursor a too-small range; 1280×720 keeps an identical factor of 1.0
+- Stop the town route from replaying the far landing-portal-to-waypoint edge after the cold-start activation nudge: once the nudge has marched the character, the graph origin no longer prefers the still-in-range town portal, and when the waypoint is visible but still outside click range the preparation marches straight to the live waypoint object and hands off there instead of walking the recorded portal→cain→akara→waypoint route; this also overrides the route test's forced portal-arrival origin so the run goes directly to the waypoint
+- Fix the dashboard "use in D2R" character selection and its difficulty-entry follow-up failing with "input window not bound": the offline window/profile gate ran before the selector and difficulty loops, but stopping the passive monitor releases the input binding first, so resolve the resolution profile inside each loop after the window is rebound instead of up front
 
 ## [0.27.0] - 2026-09-28
 

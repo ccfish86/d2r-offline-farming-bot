@@ -203,6 +203,48 @@ func TestRecordingCoordinatorFreezeValidateReturnAndIdempotentFinish(t *testing.
 	}
 }
 
+func TestRecordingCoordinatorPersistsOnlyStructuralAnchors(t *testing.T) {
+	store, _ := newRecordingTestStore(t)
+	coordinator, _ := NewRecordingCoordinator(store, tasks.DefaultRunRegistry())
+	start := recordingState(world.BlackMarsh, 100, 100)
+	// A cast permanent portal sits at the recorded start. It is a volatile member
+	// whose presence changes between runs, so it must not enter the persisted
+	// structural anchors used for the tolerant field-route layout gate.
+	start.Objects = append(start.Objects, world.Object{ID: world.PermanentPortalID, Kind: world.ObjectKindPermanentPortal, Position: world.Position{X: 105, Y: 105}})
+	if err := coordinator.Start(validRecordingPreflight(), start); err != nil {
+		t.Fatal(err)
+	}
+	terminal := recordCountessPath(t, coordinator)
+	boss := world.Monster{NPCID: world.DarkStalker, MonsterTypeFlag: world.SuperUniqueMonsterFlag, Position: terminal.Player.Position}
+	candidate, err := coordinator.Finish(RecordingTerminalEvidence{World: terminal, Boss: &boss})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if returnErr := coordinator.CompleteSafetyReturn(nil); returnErr != nil {
+		t.Fatal(returnErr)
+	}
+	_, route, err := store.Load(candidate.CandidateID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	anchors := route.Binding.LayoutFingerprint.Anchors
+	if len(anchors) == 0 {
+		t.Fatal("expected structural anchors persisted")
+	}
+	waypointFound := false
+	for _, anchor := range anchors {
+		if strings.HasPrefix(anchor, "o:") && !strings.HasPrefix(anchor, "o:119:") {
+			t.Fatalf("volatile object anchor persisted: %s", anchor)
+		}
+		if strings.HasPrefix(anchor, "o:119:") {
+			waypointFound = true
+		}
+	}
+	if !waypointFound {
+		t.Fatalf("waypoint anchor missing: %v", anchors)
+	}
+}
+
 func TestRecordingCoordinatorTerminalDiagnosticsAndDistanceBoundary(t *testing.T) {
 	tests := []struct {
 		name     string

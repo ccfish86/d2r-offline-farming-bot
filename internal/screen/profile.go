@@ -9,7 +9,10 @@
 // Die 1080p-Werte sind aus 720p mit Faktor 1,5 abgeleitete Ausgangswerte und
 // müssen live am 1080p-Client kalibriert werden; D2R skaliert die UI nicht
 // streng linear. Projection (tile_width/tile_height) bleibt konfigurierbar
-// (pathing.projection) und ist bewusst nicht Teil dieses Profils.
+// (pathing.projection) und ist bewusst nicht Teil dieses Profils; der
+// RelativeProjector skaliert die isometrische Kachelgröße jedoch linear mit der
+// echten Client-Breite (Faktor = Breite / 1280), damit tile_width/tile_height auf
+// dem 720p-Referenzwert verbleiben und die Projektierung auflösungsunabhängig wird.
 package screen
 
 import (

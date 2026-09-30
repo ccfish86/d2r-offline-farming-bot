@@ -35,6 +35,10 @@ Die produktive Queue ruft dieselbe Maschine nach der Wegpunkt-Ankunft auf, unmit
 
 Ein nicht bestätigtes Waffenset oder eine nicht bestätigte CTA-/Holy-Shield-/Kampfslot-Auswahl beendet die Sequenz nicht mehr beim ersten Fehlschlag. Der Bot stellt zuerst das Primärset wieder her, wartet mit verdoppelten Settle- und Bestätigungsfristen und startet denselben Ablauf genau einmal neu. Scheitert auch dieser Versuch, endet der Run mit `hammerdin_cta_skill_unconfirmed`. Frische und unveränderte Default-Retry-Listen machen daraus Save & Exit und denselben Queue-Index, nicht das Sessionende.
 
+### Klassenneutrale Prebuff-Maschine und Nova-Anschluss
+
+Die Maschine in `internal/app/hammerdin_prebuff.go` ist nicht mehr an den Paladin gebunden. Die BC→BO→BC-Hauptkette, das Siedeln, der Flake-Einmalwiederholpfad und der 150-Sekunden-Anker sind gemeinsam; nur die klassenspezifischen Abschnitte beschreibt ein `prebuffPlan` mit `class`, einer Tail-Liste (Abschluss-Buffs) und einer Restore-Liste (Kampfslots). Der Hammerdin-Plan wirkt Holy Shield und stellt Gesegneter Hammer (LMB) sowie Konzentration (RMB) wieder her; der Nova-Plan wirkt Eistrüstung und Energieschild und stellt Nova (RMB) wieder her. `internal/app/hammerdin_town_ready.go` verdrahtet beide: der Hammerdin über `attachHammerdinTownReady`, die Nova-Zauberin über `attachSorceressFieldReadyPrebuff`, das die Begegnungs-Executor umhüllt und alle anderen Hooks (insbesondere `boss_engage`) unverändert durchreicht. CTA bleibt rein bindungsgetrieben: ohne vollständiges BC/BO-Paar wird nicht umgeschaltet, direkt im Primärset gebufft; eine Teilbelegung lehnt der Core fail-closed ab. Das Verhalten des Hammerdin bleibt dabei sequenz- und begründetreu unverändert.
+
 ### Standardangriff
 
 Nach dem Wegpunkt wartet die Pipeline auf eine gesetzte Ankunft im Kampfgebiet (InGame, drei frische Snapshots, drei Sekunden Settle), bevor CTA/Holy Shield startet. Sticky `WaypointOpen` blockiert diese Ankunft nicht. Eine nur gemeldete Ziel-Area während des Ladebildschirms reicht nicht.

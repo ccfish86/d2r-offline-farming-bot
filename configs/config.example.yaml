@@ -273,7 +273,8 @@ combat_profiles:
     combat:
       standard_attack: nova
       # Allgemeine, in-game abstimmbare Angriffspause. Kein aus skills.txt
-      # abgeleiteter Mindestwert; Nova überbrückt die Pause mit Kettenblitz.
+      # abgeleiteter Mindestwert; Nova hat keine echte Zauberverzögerung und
+      # keine Brücke – die Pause wird ohne Kettenblitz abgewartet.
       attack_interval_ms: 1000
       engage_distance_tiles: 15
       reposition_distance_tiles: 22
@@ -282,12 +283,20 @@ combat_profiles:
       - {skill: teleport, display_name: Teleport, slot: right}
       - {skill: town_portal, display_name: Stadtportal, slot: right}
       - {skill: nova, display_name: Nova, slot: right}
-      - {skill: chain_lightning, display_name: Kettenblitz, slot: right}
       - {skill: static_field, display_name: Statikfeld, slot: right}
       - {skill: frozen_armor, display_name: Eisrüstung, slot: right}
+      - {skill: energy_shield, display_name: Energieschild, slot: right}
+    # Optionale CTA-Offhand-Paarung (wie Hammerdin). Beide gebunden → der Field-Ready-
+    # Prebuff schaltet die Waffe und wirkt Battle Command/Battle Orders vor
+    # Eisrüstung/Energieschild. Unvollständig gebunden → Prebuff bufft direkt.
+    optional_skill_pairs:
+      - skills:
+          - {skill: battle_command, slot: right}
+          - {skill: battle_orders, slot: right}
     hooks:
-      town_ready:
-        - {skill: frozen_armor, target: self, once_per_game: false, delay_ms: 5000, settle_ms: 1500}
+      # Kein statischer Town-Ready-Buff: Eisrüstung und Energieschild laufen
+      # über den Field-Ready-Prebuff (mit CTA, +1 Skill) beim Betreten des Felds.
+      town_ready: []
       # Nur gegen Mephisto, nach bestätigter Annäherung. Zwei oder drei Casts.
       boss_engage:
         - {skill: static_field, target: self, once_per_encounter: true, settle_ms: 500}
@@ -398,10 +407,13 @@ pathing:
   projection:
     # Spieler-zentrierte Isometrie (Koolo-Modell). Der Bot unterstützt die
     # Fenstermoden 1280×720 und 1920×1080; playable_center_x/y sind normalisiert
-    # und damit auflösungsunabhängig, tile_width/tile_height sind Pixelwerte und
-    # müssen je Auflösung gesetzt werden:
-    #   1280×720  -> tile_width: 19.8, tile_height: 9.9   (Kalibrierung Koolo)
-    #   1920×1080 -> tile_width: 29.7, tile_height: 14.85 (720p ×1,5, am 1080p-Client nachkalibrieren)
+    # und damit auflösungsunabhängig. tile_width/tile_height werden am 1280er
+    # Referenzfenster kalibriert und zur Laufzeit linear mit der echten
+    # Client-Breite skaliert (Faktor = ClientBreite / 1280), daher NICHT je
+    # Auflösung von Hand umrechnen:
+    #   1280×720  -> Faktor 1,0 -> effektive 19,8 / 9,9
+    #   1920×1080 -> Faktor 1,5 -> effektive 29,7 / 14,85 (automatisch)
+    # Werte also auf dem 720p-Referenzwert belassen; am 1080p-Client nachkalibrieren
     # Kalibrierung: --pathing-test teleport:TX,TY
     playable_center_x: 0.5
     playable_center_y: 0.52

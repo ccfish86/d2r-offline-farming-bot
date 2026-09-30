@@ -13,6 +13,10 @@ import (
 
 const hammerdinProfileID = "paladin_hammerdin"
 
+// sorceressNovaProfileID ist der stabile Profilbezeichner der Nova-Zauberin. Sie
+// nutzt denselben Field-Ready-Prebuff wie Hammerdin, nur mit Sorceress-Plan.
+const sorceressNovaProfileID = "sorceress_nova"
+
 // hammerdinTownReadyProfile intercepts HookFieldReady for paladin_hammerdin so
 // CTA and Holy Shield run after waypoint arrival, before recorded-route playback.
 // Town-ready and other hooks stay on the embedded Executor. Boss combat uses the
@@ -100,4 +104,79 @@ func hammerdinPrebuffReason(err error) string {
 		}
 	}
 	return msg
+}
+
+// fieldReadyPrebuffProfile wrapper einen bestehenden ProfileActions-Träger (z. B. die
+// Sorceress-Begegnung) und lässt HookFieldReady den CTA-Prebuff laufen. Alle anderen
+// Hooks, Ressourcen und Reset bleiben beim eingebetteten Basisträger.
+type fieldReadyPrebuffProfile struct {
+	tasks.ProfileActions
+	prebuff *hammerdinPrebuff
+	class   world.CharacterClass
+}
+
+// attachSorceressFieldReadyPrebuff verpackt nur das Nova-Profil mit dem CTA-Prebuff;
+// andere Profile geben base unverändert zurück. base ist die Sorceress-Begegnung,
+// damit die Mephisto-Statikfeld-Annäherung über TickHook durchgereicht bleibt.
+func attachSorceressFieldReadyPrebuff(profileID string, base tasks.ProfileActions, bindings configBindingSource, in inputController) (tasks.ProfileActions, error) {
+	if strings.TrimSpace(profileID) != sorceressNovaProfileID {
+		return base, nil
+	}
+	ctrl, ok := in.(hammerdinPrebuffInput)
+	if !ok {
+		return nil, fmt.Errorf("sorceress field-ready prebuff: verified input not wired")
+	}
+	prebuff, err := newSorceressPrebuff(bindings, ctrl)
+	if err != nil {
+		return nil, err
+	}
+	return &fieldReadyPrebuffProfile{ProfileActions: base, prebuff: prebuff, class: world.CharacterClassSorceress}, nil
+}
+
+func (f *fieldReadyPrebuffProfile) TickHook(ctx context.Context, hook profile.Hook, state world.State, target profile.EncounterTarget, now time.Time) profile.Result {
+	if hook != profile.HookFieldReady {
+		return f.ProfileActions.TickHook(ctx, hook, state, target, now)
+	}
+	if ctx.Err() != nil {
+		return profile.Result{Status: profile.StatusFailed, Hook: hook, Reason: "profile_cancelled"}
+	}
+	if f == nil || f.prebuff == nil {
+		return profile.Result{Status: profile.StatusFailed, Hook: hook, Reason: "profile_not_wired"}
+	}
+	if state.Phase == world.GamePhaseMenu || state.Phase == world.GamePhaseLoading {
+		f.prebuff.reset()
+		return profile.Result{Status: profile.StatusPending, Hook: hook}
+	}
+	if !state.Valid || state.Phase != world.GamePhaseInGame || !state.Identity.Valid {
+		return profile.Result{Status: profile.StatusPending, Hook: hook}
+	}
+	if state.Identity.Class != f.class {
+		return profile.Result{Status: profile.StatusFailed, Hook: hook, Reason: "profile_class_mismatch"}
+	}
+	if state.Area.IsTown() {
+		return profile.Result{Status: profile.StatusFailed, Hook: hook, Reason: reasonPrebuffRequiresField}
+	}
+	result, err := f.prebuff.tick(state, now)
+	if err != nil {
+		return profile.Result{Status: profile.StatusFailed, Hook: hook, Reason: hammerdinPrebuffReason(err)}
+	}
+	if result.Done {
+		return profile.Result{Status: profile.StatusComplete, Hook: hook}
+	}
+	if result.Action != "" {
+		return profile.Result{Status: profile.StatusAction, Hook: hook}
+	}
+	return profile.Result{Status: profile.StatusPending, Hook: hook}
+}
+
+func (f *fieldReadyPrebuffProfile) Reset() {
+	if f == nil {
+		return
+	}
+	if f.ProfileActions != nil {
+		f.ProfileActions.Reset()
+	}
+	if f.prebuff != nil {
+		f.prebuff.reset()
+	}
 }

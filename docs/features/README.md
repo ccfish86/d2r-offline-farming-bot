@@ -32,7 +32,7 @@ Spätere Ideen (noch nicht umgesetzt): [`docs/backlog.md`](../backlog.md).
 | [Character Loadouts](character-loadouts.md) | Phase 21: Skillkatalog, Strategy Registry, SkillsKnown, Schema-3-Bindings, Inventarschutz, Setup-Wizard |
 | [Paladin „Hammerdin“](hammerdin.md) | CTA-/Holy-Shield-Prebuff vor der Route, gemeinsamer Blessed-Hammer-LMB-Hold für Countess, Mephisto, Nihlathak, Summoner-Route und Cow-Sweep, verpflichtender Mercenary-Preflight |
 | [Zauberin mit Blizzard](sorceress-blizzard.md) | Alle sechs Routen, Blizzard als Standardangriff, drei Statikfeld-Casts gegen Mephisto und Eisrüstung in der Stadt |
-| [Zauberin mit Nova](sorceress-nova.md) | Alle sechs Routen, selbstzentrierter Nova-Angriff mit Kettenblitz-Brücke, geteilter Mephisto-Statikfeld-Opener und allgemeine, abstimmbare Angriffspause |
+| [Zauberin mit Nova](sorceress-nova.md) | Alle sechs Routen, selbstzentrierter Nova-Angriff ohne Brücke, geteilter Mephisto-Statikfeld-Opener, allgemeine abstimmbare Angriffspause sowie Eisrüstung/Energieschild über den Field-Ready-Prebuff mit optionalem CTA-Skillorn |
 | [Mercenary Support](mercenary-support.md) | Phase 18: fail-closed Merc-State, Combat-Heal, Akara-Heal, Kashya-Revive und `waypoint-kashya` |
 | [Route-Threat-Combat](route-threat-combat.md) | Gemeinsames Summoner-/Cow-Route-Hold mit stationärem Profil-Clear, Coverage, Ressourcen, Recovery-Guard und Cow-CE-Strategie |
 | [Cow Level / Moo Moo Farm](cow-level-run.md) | Phase 20.0–20.6: CASC-/Leichen-Grundlagen, zwei Routenrollen, Setup, Cow-Portal-Rezept, Cow-Hold-Sweep und gemeinsamer Town-Handoff |
@@ -49,7 +49,7 @@ Spätere Ideen (noch nicht umgesetzt): [`docs/backlog.md`](../backlog.md).
 | [Geführte Farming-Routenaufnahme](guided-route-recording.md) | Exklusiver Recorder-Core mit Wegpunkt-/Portalstart, Boss-/Objekt-/Endpunktprüfung, immutable Kandidaten und TP-Sicherheitsrückweg |
 | [Kandidaten-Playback und Routenverwaltung](route-management.md) | Abschnitt 12.4: isolierter Navigationstest sowie revisions- und Recovery-gesicherte Publish/Replace/Archive/Restore/Delete-Transaktionen |
 | [Routenoberfläche](route-dashboard.md) | Aufgabenorientierte Bibliothek, Einzelaufnahme mit Beutezweck und Pickit-Verweis, Kuhlevel-Zweischritt, Unteres-Kurast-Fotos und sichere Entwurfsverwaltung |
-| [Town Services](town-services.md) | Phase 9: fail-closed Bedarfsermittlung, zentraler Act-1-Hub und minimales Fremdakt-Egress-Format |
+| [Town Services](town-services.md) | Phase 9: fail-closed Bedarfsermittlung, zentraler Act-1-Hub, minimales Fremdakt-Egress-Format und Kaltstart-Aktivierungsnudge für die nicht instanziierte Wegpunkt-Zelle |
 | [Globaler System-Egress](system-egress.md) | Abschnitt 12.2: aktgenerische globale Portal-zum-Wegpunkt-Routen für Akt 2–5 ohne Character-/Difficulty-Bindung |
 
 ## Loot, Inventar und Pickit

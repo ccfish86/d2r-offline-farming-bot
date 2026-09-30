@@ -118,10 +118,6 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 	if !ok {
 		return image.Rectangle{}, fmt.Errorf("character selection: controller lacks click or screenshot support")
 	}
-	profile, profileErr := validateOfflineExitWindow(ctrl)
-	if profileErr != nil {
-		return image.Rectangle{}, profileErr
-	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	hotkeys, err := rt.startHotkeys(ctx)
@@ -136,14 +132,13 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 		rt.Input.Unbind()
 		_ = rt.Process.Detach()
 	}()
-	target := screenAnchor{
-		name: "selected_character", path: resolveCharacterAnchorPath(rt.Config, profile, anchorPath), rect: profile.Menu.CharacterAnchorRect,
-		comparisonRegion: profile.Menu.CharacterNameRegion, maxMeanDifference: characterNameAnchorMaxDifference,
-		brightThreshold: characterNameAnchorBrightThreshold, brightShiftRadius: characterNameAnchorShiftRadius,
-	}
-	play := screenAnchor{name: "active_play", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "character-play.png")), rect: profile.Menu.PlayAnchorRect}
-	dialog := screenAnchor{name: "difficulty_dialog", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "difficulty-dialog.png")), rect: profile.Menu.DiaglogRect}
-	// Config.ResolvePath uses paths.config_dir, matching the production anchor root.
+	// target, play und dialog hängen vom Auflösungsprofil ab. Das Profil darf erst
+	// nach dem ersten erfolgreichen Fenster-Bind im Loop aufgelöst werden:
+	// ApplyCharacterSelection läuft ausschließlich direkt nach stopMonitor(), das
+	// Input.Unbind und Process.Detach abgeschlossen hat – ein Profil-Gate vor dem
+	// Loop würde daher in jedem Fall mit "input window not bound" fehlschlagen,
+	// bevor runTick und ensureVisibleInputWindow im Loop das Fenster neu binden.
+	var target, play, dialog screenAnchor
 	machine := &characterNavigationMachine{characterCount: characterCount}
 	nextCapture := time.Time{}
 	startedAt := time.Now()
@@ -171,9 +166,18 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 			if current.Phase != world.GamePhaseMenu || current.Valid || !rt.Input.Bound() || time.Now().Before(nextCapture) {
 				continue
 			}
-			if _, err := validateOfflineExitWindow(ctrl); err != nil {
+			profile, err := validateOfflineExitWindow(ctrl)
+			if err != nil {
 				return image.Rectangle{}, fmt.Errorf("character selection: %w", err)
 			}
+			// Config.ResolvePath uses paths.config_dir, matching the production anchor root.
+			target = screenAnchor{
+				name: "selected_character", path: resolveCharacterAnchorPath(rt.Config, profile, anchorPath), rect: profile.Menu.CharacterAnchorRect,
+				comparisonRegion: profile.Menu.CharacterNameRegion, maxMeanDifference: characterNameAnchorMaxDifference,
+				brightThreshold: characterNameAnchorBrightThreshold, brightShiftRadius: characterNameAnchorShiftRadius,
+			}
+			play = screenAnchor{name: "active_play", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "character-play.png")), rect: profile.Menu.PlayAnchorRect}
+			dialog = screenAnchor{name: "difficulty_dialog", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "difficulty-dialog.png")), rect: profile.Menu.DiaglogRect}
 			status := ctrl.Status()
 			if !status.Enabled || status.Paused || status.Stopped {
 				return image.Rectangle{}, fmt.Errorf("character selection requires enabled, unpaused input")

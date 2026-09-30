@@ -141,10 +141,10 @@ Die Beispielkoordinaten sind nicht produktiv. Numerische Area-IDs sind die persi
 | `binding.character_name` | Erforderlich und muss exakt dem Memory-bestätigten aktiven Offline-Charakter entsprechen. |
 | `binding.character_class` | Erforderlicher Plausibilitätswert; ersetzt den Charakternamen nicht. |
 | `binding.difficulty` | Erforderliches Operator-/GUI-Label: `normal`, `nightmare` oder `hell`. Es ist keine alleinige Sicherheitsquelle. |
-| `binding.map_seed` | Optionaler Diagnosewert. Die 6.1a-Live-Matrix zeigte denselben Wert über Charaktere und Difficulties hinweg; er besitzt keine Sicherheitswirkung. |
+| `binding.map_seed` | Diagnosewert und Same-World-Nachweis für Field-Route-Bindings mit `anchors` (Area-Geometrie folgt deterministisch aus dem Seed). Er unterscheidet weder Charakter noch Difficulty und ersetzt deshalb keinen Identitätsnachweis. |
 | `binding.game_version` | Erforderlich und muss standardmäßig exakt `memory.game_version` entsprechen. |
 | `binding.profile_id` | Optionales Organisationsfeld für CLI/GUI; besitzt keine Sicherheitswirkung. |
-| `binding.layout_fingerprint` | Verpflichtender autoritativer Startlayout-Nachweis aus Phase 6.1d; Version, Area, Ankerzahl und SHA-256 werden validiert. |
+| `binding.layout_fingerprint` | Verpflichtender autoritativer Startlayout-Nachweis aus Phase 6.1d; Version, Area, Ankerzahl und SHA-256 werden validiert. Neuaufnahmen persistieren zusätzlich die strukturelle Ankerliste `anchors` (Waypoint und Entrances, ohne Truhen/Portale) für die tolerante Prüfung gegen `map_seed`. |
 | `recording.recorded_at` | Erforderlicher RFC-3339-Zeitpunkt in UTC. |
 | `recording.sample_distance_tiles` | Dokumentiert den Recorder-Schwellwert; `> 0` und höchstens `20`. |
 | `playback.*` | Positive, konservative Sicherheitslimits. `max_drift_tiles` muss größer als `waypoint_tolerance_tiles` sein. |
@@ -178,10 +178,10 @@ Phase 6.1 führt vor Recorder und Playback eine read-only `GameIdentity` ein. Co
 
 1. Character Name und Character Class werden aus dem aktiven Prozesszustand gelesen und über mehrere Snapshots bestätigt.
 2. Registry und Run-Adapter verlangen exakte Übereinstimmung von `character_name`, `character_class` und `game_version`.
-3. Vor dem ersten Input muss der gespeicherte Layout-Fingerprint aus Area und stabilen World-Ankern exakt reproduziert werden; aktuelle Area und Distanz zum ersten Routenpunkt bleiben zusätzliche Plausibilitätsgrenzen.
+3. Vor dem ersten Input wird das Startlayout gegen die Aufnahme geprüft. Neue Field-Route-Bindings mit `anchors` verlangen denselben `map_seed` (identische, deterministisch aus dem Seed abgeleitete Welt), Area und Spielversion sowie die strukturellen Anker: der Waypoint am Startpunkt muss innerhalb von `FieldRouteAnchorToleranceTiles` wiederfindbar sein, aufgenommene Entrances werden nur geprüft, wenn der aktuelle Snapshot sie geladen hat, und zusätzlich geladene Truhen oder Portale werden ignoriert. Legacy-Bindings ohne `anchors` behalten die exakte SHA-256-Übereinstimmung des gesamten Snapshots. Aktuelle Area und Distanz zum ersten Routenpunkt bleiben zusätzliche Plausibilitätsgrenzen.
 4. Jedes weitere Segment wird durch Area-Kette, Position und Transition bestätigt.
 
-`difficulty` ist ein erforderliches Operator-/GUI-Label und wird bei automatischem Spielstart durch den eigenen Menü-Klick kontrolliert. Es ist trotzdem kein Sicherheitsnachweis. Der gelesene `map_seed` ist ebenfalls kein Ersatz: Er blieb in den Live-Tests über Charakter- und Difficulty-Wechsel konstant. Autoritativ ist der reproduzierte Layout-Fingerprint; ein fehlender oder abweichender Fingerprint sperrt Playback vor dem ersten Input. Es gibt keinen persistenten Cache der zuletzt gewählten Difficulty. `profile_id` dient nur der Organisation.
+`difficulty` ist ein erforderliches Operator-/GUI-Label und wird bei automatischem Spielstart durch den eigenen Menü-Klick kontrolliert. Es ist trotzdem kein Sicherheitsnachweis. `map_seed` unterscheidet weder Charakter noch Difficulty (er blieb in den Live-Tests darüber konstant) und ist deshalb kein Identitätsnachweis; für Field-Route-Bindings mit `anchors` dient er jedoch als konsistenter Same-World-Nachweis, weil jede Area-Geometrie deterministisch aus ihm folgt. Identität bleibt über `character_name`, `character_class` und `game_version` abgesichert. Autoritativ für die Wiedergabe ist bei solchen Bindings die Kombination aus Seed, Area, reproduzierbaren strukturellen Ankern und Startdistanz; weicht sie ab oder fehlt sie, wird der Playback vor dem ersten Input gesperrt. Legacy-Bindings ohne `anchors` verlangen weiterhin den exakt reproduzierten Layout-Fingerprint; der ganze Snapshot-Hash ist für field layouts ungeeignet, weil lootbare Truhen und ferne Entrances je nach Ladestatus der aktiven Zellen zwischen Läufen schwanken. Es gibt keinen persistenten Cache der zuletzt gewählten Difficulty. `profile_id` dient nur der Organisation.
 
 ## Sampling-Vertrag
 

@@ -88,6 +88,12 @@ type RouteLayoutFingerprint struct {
 	AreaID      world.AreaID `yaml:"area_id"`
 	AnchorCount int          `yaml:"anchor_count"`
 	Hash        string       `yaml:"hash"`
+	// Anchors stores the recorded structural layout anchors (waypoint required,
+	// entrances optional-verify) used for tolerant same-world matching against
+	// map_seed. Legacy bindings leave it empty and fall back to exact Hash
+	// equality, because the whole-snapshot Hash is sensitive to which lootable
+	// chests and far entrances happened to be loaded at the sampling frame.
+	Anchors []string `yaml:"anchors,omitempty"`
 }
 
 // RouteRecording describes how and when samples were captured.

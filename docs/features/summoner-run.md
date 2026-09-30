@@ -26,7 +26,7 @@ Im Full Run folgt danach und vor dem Teleport zur Bossleiche der opt-in Step `cl
 
 `sorceress_blizzard` verwendet für Routenblocker, den Boss und den anschließenden Cleanup den Standardangriff Blizzard ohne Fluch-Opener. Die bestehenden Mana-Holds, Abdeckungsprüfungen und Fortschrittsfristen bleiben aktiv. Wie beim Totenbeschwörer endet der Cleanup nach drei freien Snapshots oder höchstens 20 Angriffen innerhalb von 18 Tiles. Die Sonderregel für einen bereits während der vollständigen Route getöteten Beschwörer gilt ebenfalls. Das räumt lokale Bedrohungen und das Bossumfeld, nicht die gesamte Karte. Details und Tests stehen unter [Zauberin mit Blizzard](sorceress-blizzard.md). Während Blizzards Cooldown verwendet die Zauberin Eisstoß gegen das aktuell gewählte lebende Ziel; Blizzard erhält nach Ablauf seiner Frist wieder Vorrang.
 
-[`sorceress_nova`](sorceress-nova.md) verhält sich im Beschwörer-Run identisch, greift jedoch mit dem selbstzentrierten Nova an und überbrückt dessen Cooldown mit Kettenblitz gegen dasselbe lebende Ziel.
+[`sorceress_nova`](sorceress-nova.md) verhält sich im Beschwörer-Run identisch, greift jedoch mit dem selbstzentrierten Nova an; ohne Brückenskill wartet der Angriff auf die eigene Angriffspause gegen dasselbe lebende Ziel.
 
 ### Loot und Rückkehr
 

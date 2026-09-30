@@ -30,16 +30,19 @@ const (
 )
 
 const (
-	reasonCTABindingsIncomplete     = "hammerdin_cta_bindings_incomplete"
-	reasonWeaponSetUnavailable      = "weapon_set_read_unavailable"
-	reasonWeaponSetUnconfirmed      = "weapon_set_switch_unconfirmed"
-	reasonCTASkillUnconfirmed       = "hammerdin_cta_skill_unconfirmed"
-	reasonHolyShieldUnconfirmed     = "hammerdin_holy_shield_unconfirmed"
-	reasonPrimaryRestoreFailed      = "hammerdin_primary_set_restore_failed"
-	reasonBlessedHammerUnconfirmed  = "hammerdin_blessed_hammer_unconfirmed"
-	reasonConcentrationUnconfirmed  = "hammerdin_concentration_unconfirmed"
-	reasonPrebuffRequiresField      = "hammerdin_prebuff_requires_field"
-	hammerdinCTAPairRequiredMessage = "Für Call to Arms müssen Battle Command und Battle Orders beide belegt sein."
+	reasonCTABindingsIncomplete            = "hammerdin_cta_bindings_incomplete"
+	reasonWeaponSetUnavailable             = "weapon_set_read_unavailable"
+	reasonWeaponSetUnconfirmed             = "weapon_set_switch_unconfirmed"
+	reasonCTASkillUnconfirmed              = "hammerdin_cta_skill_unconfirmed"
+	reasonHolyShieldUnconfirmed            = "hammerdin_holy_shield_unconfirmed"
+	reasonPrimaryRestoreFailed             = "hammerdin_primary_set_restore_failed"
+	reasonBlessedHammerUnconfirmed         = "hammerdin_blessed_hammer_unconfirmed"
+	reasonConcentrationUnconfirmed         = "hammerdin_concentration_unconfirmed"
+	reasonPrebuffRequiresField             = "hammerdin_prebuff_requires_field"
+	reasonSorceressFrozenArmorUnconfirmed  = "sorceress_frozen_armor_unconfirmed"
+	reasonSorceressEnergyShieldUnconfirmed = "sorceress_energy_shield_unconfirmed"
+	reasonSorceressNovaUnconfirmed         = "sorceress_nova_unconfirmed"
+	hammerdinCTAPairRequiredMessage        = "Für Call to Arms müssen Battle Command und Battle Orders beide belegt sein."
 )
 
 type weaponSetInput interface {
@@ -134,10 +137,13 @@ const (
 	prebuffBattleCommandFirst
 	prebuffBattleOrders
 	prebuffBattleCommandSecond
-	prebuffHolyShield
+	// prebuffTailCasts spielt die klassenspezifischen Abschluss-Buffs der Plan-Tail-
+	// Liste nacheinander (Hammerdin: Holy Shield; Nova: Frozen Armor, Energy Shield).
+	prebuffTailCasts
 	prebuffRestorePrimary
-	prebuffRestoreHammer
-	prebuffRestoreConcentration
+	// prebuffRestoreSelections wählt die Wiederherstellungs-Skills der Plan-Restore-
+	// Liste (Hammerdin: Blessed Hammer/Concentration; Nova: Nova) slotsweise aus.
+	prebuffRestoreSelections
 	prebuffComplete
 	prebuffRecoverPrimary
 )
@@ -155,12 +161,84 @@ type hammerdinPrebuff struct {
 	bindings     configBindingSource
 	selector     *SkillSelector
 	weapon       *weaponSetSelector
+	plan         prebuffPlan
 	cta          bool
 	state        hammerdinPrebuffState
+	tailIndex    int
+	restoreIndex int
 	settleUntil  time.Time
 	ctaAnchor    timedCastAnchor
 	flakeRetried bool
 	slowSettle   bool
+}
+
+// prebuffTailStep ist ein klassenspezifischer Abschluss-Buff, der nach der CTA-
+// Sequenz selbst gewirkt wird (mit CTA auf dem Sekundär-Set, sonst Primär-Set).
+// reason ist der stabile Fallback-Grund bei fehlender Bestätigung.
+type prebuffTailStep struct {
+	skillID uint16
+	reason  string
+}
+
+// prebuffRestoreStep wählt nach dem Zurückwechseln auf das Primär-Set einen
+// Kampf-Slot wieder aus. slot ist SkillSlotLeft/Right, skillID der gebundene Skill.
+type prebuffRestoreStep struct {
+	slot    SkillSlot
+	skillID uint16
+	reason  string
+}
+
+// prebuffPlan beschreibt die klassenspezifischen Abschnitte des Field-Ready-Prebuffs.
+// Die BC->BO->BC-CTA-Hauptkette ist für alle Klassen identisch; nur Tail und
+// Restore unterscheiden sich. class wird von der wrapper-Schicht zur Gate-Prüfung genutzt.
+type prebuffPlan struct {
+	class   world.CharacterClass
+	tail    []prebuffTailStep
+	restore []prebuffRestoreStep
+}
+
+// hammerdinPrebuffPlan bildet die bisherige Hammerdin-Sequenz exakt ab:
+// Holy Shield als Tail, danach Blessed Hammer (links) und Concentration (rechts).
+func hammerdinPrebuffPlan() prebuffPlan {
+	return prebuffPlan{
+		class: world.CharacterClassPaladin,
+		tail:  []prebuffTailStep{{skillID: memory.MustSkillID("holy_shield"), reason: reasonHolyShieldUnconfirmed}},
+		restore: []prebuffRestoreStep{
+			{slot: SkillSlotLeft, skillID: memory.MustSkillID("blessed_hammer"), reason: reasonBlessedHammerUnconfirmed},
+			{slot: SkillSlotRight, skillID: memory.MustSkillID("concentration"), reason: reasonConcentrationUnconfirmed},
+		},
+	}
+}
+
+// sorceressPrebuffPlan lässt nach der CTA-Kette erst Frozen Armor, dann Energy
+// Shield wirken und stellt danach Nova als Rechtskampf-Skill wieder her.
+func sorceressPrebuffPlan() prebuffPlan {
+	return prebuffPlan{
+		class: world.CharacterClassSorceress,
+		tail: []prebuffTailStep{
+			{skillID: memory.MustSkillID("frozen_armor"), reason: reasonSorceressFrozenArmorUnconfirmed},
+			{skillID: memory.MustSkillID("energy_shield"), reason: reasonSorceressEnergyShieldUnconfirmed},
+		},
+		restore: []prebuffRestoreStep{
+			{slot: SkillSlotRight, skillID: memory.MustSkillID("nova"), reason: reasonSorceressNovaUnconfirmed},
+		},
+	}
+}
+
+// newPrebuff baut den klassenneutralen Field-Ready-Prebuff mit dem übergebenen Plan.
+// CTA wird über die Battle-Command/Battle-Orders-Bindung erkannt (paarweise).
+func newPrebuff(bindings configBindingSource, in hammerdinPrebuffInput, plan prebuffPlan) (*hammerdinPrebuff, error) {
+	if in == nil {
+		return nil, fmt.Errorf("field-ready prebuff input not wired")
+	}
+	cta, err := hammerdinCTAEnabled(bindings)
+	if err != nil {
+		return nil, err
+	}
+	return &hammerdinPrebuff{
+		input: in, bindings: bindings, selector: NewSkillSelector(bindings, in),
+		weapon: newWeaponSetSelector(in), plan: plan, cta: cta,
+	}, nil
 }
 
 func newHammerdinPrebuff(bindings configBindingSource, in hammerdinPrebuffInput, expectCTA bool) (*hammerdinPrebuff, error) {
@@ -175,17 +253,12 @@ func newHammerdinPrebuff(bindings configBindingSource, in hammerdinPrebuffInput,
 }
 
 func newInferredHammerdinPrebuff(bindings configBindingSource, in hammerdinPrebuffInput) (*hammerdinPrebuff, error) {
-	if in == nil {
-		return nil, fmt.Errorf("hammerdin prebuff input not wired")
-	}
-	cta, err := hammerdinCTAEnabled(bindings)
-	if err != nil {
-		return nil, err
-	}
-	return &hammerdinPrebuff{
-		input: in, bindings: bindings, selector: NewSkillSelector(bindings, in),
-		weapon: newWeaponSetSelector(in), cta: cta,
-	}, nil
+	return newPrebuff(bindings, in, hammerdinPrebuffPlan())
+}
+
+// newSorceressPrebuff baut den Field-Ready-Prebuff für die Nova-Zauberin.
+func newSorceressPrebuff(bindings configBindingSource, in hammerdinPrebuffInput) (*hammerdinPrebuff, error) {
+	return newPrebuff(bindings, in, sorceressPrebuffPlan())
 }
 
 func hammerdinCTAEnabled(bindings configBindingSource) (bool, error) {
@@ -248,6 +321,8 @@ func (p *hammerdinPrebuff) restartSequence() {
 	p.selector.Reset()
 	p.weapon.reset()
 	p.state = prebuffConfirmPrimary
+	p.tailIndex = 0
+	p.restoreIndex = 0
 	p.settleUntil = time.Time{}
 }
 
@@ -307,7 +382,7 @@ func (p *hammerdinPrebuff) step(state world.State, now time.Time) (hammerdinPreb
 		if p.cta {
 			p.state = prebuffSwitchSecondary
 		} else {
-			p.state = prebuffHolyShield
+			p.state = prebuffTailCasts
 		}
 		return hammerdinPrebuffResult{}, nil
 	case prebuffSwitchSecondary:
@@ -320,52 +395,63 @@ func (p *hammerdinPrebuff) step(state world.State, now time.Time) (hammerdinPreb
 		}
 		return hammerdinPrebuffResult{Action: actionName(action, "weapon_set_secondary")}, nil
 	case prebuffBattleCommandFirst:
-		return p.castRight(state, now, memory.MustSkillID("battle_command"), prebuffBattleOrders, reasonCTASkillUnconfirmed, false)
+		res, _, err := p.castRight(state, now, memory.MustSkillID("battle_command"), prebuffBattleOrders, reasonCTASkillUnconfirmed, false)
+		return res, err
 	case prebuffBattleOrders:
-		return p.castRight(state, now, memory.MustSkillID("battle_orders"), prebuffBattleCommandSecond, reasonCTASkillUnconfirmed, false)
+		res, _, err := p.castRight(state, now, memory.MustSkillID("battle_orders"), prebuffBattleCommandSecond, reasonCTASkillUnconfirmed, false)
+		return res, err
 	case prebuffBattleCommandSecond:
-		return p.castRight(state, now, memory.MustSkillID("battle_command"), prebuffHolyShield, reasonCTASkillUnconfirmed, true)
-	case prebuffHolyShield:
-		expected := world.WeaponSetPrimary
-		if p.cta {
-			expected = world.WeaponSetSecondary
+		res, _, err := p.castRight(state, now, memory.MustSkillID("battle_command"), prebuffTailCasts, reasonCTASkillUnconfirmed, true)
+		return res, err
+	case prebuffTailCasts:
+		// Tail gliedert die klassenspezifischen Abschluss-Buffs; castRight prüft
+		// das erwartete Waffenset (Sekundär bei CTA, sonst Primär) selbst.
+		step := p.plan.tail[p.tailIndex]
+		last := p.tailIndex == len(p.plan.tail)-1
+		next := prebuffTailCasts
+		if last {
+			if p.cta {
+				next = prebuffRestorePrimary
+			} else {
+				next = prebuffRestoreSelections
+			}
 		}
-		if err := requireWeaponSet(state.Player.ActiveWeaponSet, expected, reasonHolyShieldUnconfirmed); err != nil {
-			return hammerdinPrebuffResult{}, err
+		res, sent, err := p.castRight(state, now, step.skillID, next, step.reason, false)
+		if err != nil {
+			return res, err
 		}
-		next := prebuffRestoreHammer
-		if p.cta {
-			next = prebuffRestorePrimary
+		if sent && next == prebuffTailCasts {
+			p.tailIndex++
 		}
-		return p.castRight(state, now, memory.MustSkillID("holy_shield"), next, reasonHolyShieldUnconfirmed, false)
+		return res, nil
 	case prebuffRestorePrimary:
 		confirmed, action, err := p.weapon.ensure(world.WeaponSetPrimary, state.Player.ActiveWeaponSet, state.Generation, now)
 		if err != nil {
 			return hammerdinPrebuffResult{}, fmt.Errorf("%s: %v", reasonPrimaryRestoreFailed, err)
 		}
 		if confirmed {
-			p.state = prebuffRestoreHammer
+			p.restoreIndex = 0
+			p.state = prebuffRestoreSelections
 		}
 		return hammerdinPrebuffResult{Action: actionName(action, "weapon_set_primary")}, nil
-	case prebuffRestoreHammer:
-		confirmed, err := p.selector.EnsureSelected(SkillSlotLeft, memory.MustSkillID("blessed_hammer"), state.Player.LeftSkillID, state.Player.RightSkillID, now)
-		if err != nil {
-			return hammerdinPrebuffResult{}, fmt.Errorf("%s: %w", reasonBlessedHammerUnconfirmed, err)
-		}
-		if confirmed {
-			p.state = prebuffRestoreConcentration
-		}
-		return hammerdinPrebuffResult{Action: selectionAction(p.selector, SkillSlotLeft)}, nil
-	case prebuffRestoreConcentration:
-		confirmed, err := p.selector.EnsureSelected(SkillSlotRight, memory.MustSkillID("concentration"), state.Player.LeftSkillID, state.Player.RightSkillID, now)
-		if err != nil {
-			return hammerdinPrebuffResult{}, fmt.Errorf("%s: %w", reasonConcentrationUnconfirmed, err)
-		}
-		if confirmed {
+	case prebuffRestoreSelections:
+		if p.restoreIndex >= len(p.plan.restore) {
 			p.state = prebuffComplete
 			return hammerdinPrebuffResult{Done: true}, nil
 		}
-		return hammerdinPrebuffResult{Action: selectionAction(p.selector, SkillSlotRight)}, nil
+		step := p.plan.restore[p.restoreIndex]
+		confirmed, err := p.selector.EnsureSelected(step.slot, step.skillID, state.Player.LeftSkillID, state.Player.RightSkillID, now)
+		if err != nil {
+			return hammerdinPrebuffResult{}, fmt.Errorf("%s: %w", step.reason, err)
+		}
+		if confirmed {
+			p.restoreIndex++
+			if p.restoreIndex >= len(p.plan.restore) {
+				p.state = prebuffComplete
+				return hammerdinPrebuffResult{Done: true}, nil
+			}
+		}
+		return hammerdinPrebuffResult{Action: selectionAction(p.selector, step.slot)}, nil
 	case prebuffComplete:
 		return hammerdinPrebuffResult{Done: true}, nil
 	case prebuffRecoverPrimary:
@@ -412,25 +498,27 @@ func recoverableCTAFlake(err error) bool {
 	switch hammerdinPrebuffReason(err) {
 	case reasonCTASkillUnconfirmed, reasonWeaponSetUnconfirmed, reasonWeaponSetUnavailable,
 		reasonHolyShieldUnconfirmed, reasonPrimaryRestoreFailed,
-		reasonBlessedHammerUnconfirmed, reasonConcentrationUnconfirmed:
+		reasonBlessedHammerUnconfirmed, reasonConcentrationUnconfirmed,
+		reasonSorceressFrozenArmorUnconfirmed, reasonSorceressEnergyShieldUnconfirmed,
+		reasonSorceressNovaUnconfirmed:
 		return true
 	default:
 		return false
 	}
 }
 
-func (p *hammerdinPrebuff) castRight(state world.State, now time.Time, skillID uint16, next hammerdinPrebuffState, reason string, anchor bool) (hammerdinPrebuffResult, error) {
+func (p *hammerdinPrebuff) castRight(state world.State, now time.Time, skillID uint16, next hammerdinPrebuffState, reason string, anchor bool) (hammerdinPrebuffResult, bool, error) {
 	expected := world.WeaponSetPrimary
 	if p.cta {
 		expected = world.WeaponSetSecondary
 	}
 	if err := requireWeaponSet(state.Player.ActiveWeaponSet, expected, reason); err != nil {
-		return hammerdinPrebuffResult{}, err
+		return hammerdinPrebuffResult{}, false, err
 	}
 	pendingBefore := p.selector.pending[SkillSlotRight]
 	sent, err := p.selector.EnsureAndCast(SkillSlotRight, skillID, state.Player.LeftSkillID, state.Player.RightSkillID, now, p.selfCast)
 	if err != nil {
-		return hammerdinPrebuffResult{}, fmt.Errorf("%s: %w", reason, err)
+		return hammerdinPrebuffResult{}, false, fmt.Errorf("%s: %w", reason, err)
 	}
 	if sent {
 		p.state = next
@@ -438,12 +526,12 @@ func (p *hammerdinPrebuff) castRight(state world.State, now time.Time, skillID u
 		if anchor {
 			p.ctaAnchor.mark(now)
 		}
-		return hammerdinPrebuffResult{Action: "cast_" + memory.SkillName(skillID)}, nil
+		return hammerdinPrebuffResult{Action: "cast_" + memory.SkillName(skillID)}, true, nil
 	}
 	if pendingBefore == 0 && p.selector.pending[SkillSlotRight] == skillID {
-		return hammerdinPrebuffResult{Action: "select_" + memory.SkillName(skillID)}, nil
+		return hammerdinPrebuffResult{Action: "select_" + memory.SkillName(skillID)}, false, nil
 	}
-	return hammerdinPrebuffResult{}, nil
+	return hammerdinPrebuffResult{}, false, nil
 }
 
 func (p *hammerdinPrebuff) selfCast() error {

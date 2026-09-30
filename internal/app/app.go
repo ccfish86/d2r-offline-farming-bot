@@ -254,7 +254,13 @@ func New(cfg *config.Config, opts Options) (rt *Runtime, err error) {
 	if combatProfileID == sorceressblizzard.ID {
 		profileActions = sorceressblizzard.NewEncounterExecutor(profileExecutor, combat)
 	} else if combatProfileID == sorceressnova.ID {
-		profileActions = sorceressnova.NewEncounterExecutor(profileExecutor, combat)
+		// Die Statikfeld-Begegnung bleibt Träger aller Hooks; der CTA-Prebuff
+		// leg sich als FieldReady-Wrapper darüber und reicht andere Hooks durch.
+		encounter := sorceressnova.NewEncounterExecutor(profileExecutor, combat)
+		profileActions, err = attachSorceressFieldReadyPrebuff(combatProfileID, encounter, bindings, inputCtrl)
+		if err != nil {
+			return nil, fmt.Errorf("profile config: %w", err)
+		}
 	}
 	inventoryLock, err := loot.NewInventoryLock(inventoryCells)
 	if err != nil {
@@ -340,7 +346,7 @@ func New(cfg *config.Config, opts Options) (rt *Runtime, err error) {
 
 	probe := memory.NewProbeReader(mem, offsetSet)
 	probe.SetScannedCachePath(cfg.ResolvePath(memory.DefaultScannedCacheFile))
-	if opts.WeaponSetProbe != "" || combatProfileID == hammerdinProfileID {
+	if opts.WeaponSetProbe != "" || combatProfileID == hammerdinProfileID || combatProfileID == sorceressnova.ID {
 		if err := probe.ConfigureWeaponSetSkillEvidence(memory.MustSkillID("battle_orders"), memory.MustSkillID("battle_command")); err != nil {
 			return nil, fmt.Errorf("configure weapon-set skill evidence: %w", err)
 		}

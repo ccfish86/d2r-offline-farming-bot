@@ -161,3 +161,38 @@ func TestValidateRoutePrecheck(t *testing.T) {
 		t.Fatalf("layout error = %v", err)
 	}
 }
+
+// TestValidateRoutePrecheckStructuralAnchors proves the new field-route path uses
+// map_seed as the authoritative same-world key and tolerates the load-timing
+// churn (extra chests, unloaded entrances) that broke exact whole-snapshot hash
+// equality, while still failing closed on seed, waypoint and area divergence.
+func TestValidateRoutePrecheckStructuralAnchors(t *testing.T) {
+	route := validRoute() // Binding.MapSeed = 466817790
+	route.Binding.LayoutFingerprint.Anchors = []string{"o:119:100,200", "e:76:3:500,500"}
+	base := RoutePrecheckInput{
+		Identity:    world.GameIdentity{Valid: true, CharacterName: "MrBones", Class: world.CharacterClassNecromancer, MapSeed: 466817790},
+		GameVersion: "3.2.92777",
+		Layout: LayoutFingerprint{Version: 1, AreaID: world.BlackMarsh, AnchorCount: 2,
+			Hash:    strings.Repeat("f", 64),                     // intentionally different from the bound hash
+			Anchors: []string{"o:119:100,203", "o:267:150,150"}}, // waypoint within tolerance + extra chest, entrance unloaded
+		World: world.State{Valid: true, Phase: world.GamePhaseInGame, Area: world.LookupArea(world.BlackMarsh), Player: world.Player{Position: world.Position{X: 14858, Y: 5068}}},
+	}
+	if err := ValidateRoutePrecheck(route, base); err != nil {
+		t.Fatalf("same seed must pass while ignoring hash: %v", err)
+	}
+	seedMismatch := base
+	seedMismatch.Identity.MapSeed = 1
+	if err := ValidateRoutePrecheck(route, seedMismatch); !errors.Is(err, ErrRouteLayoutMismatch) {
+		t.Fatalf("seed mismatch err = %v", err)
+	}
+	missingWaypoint := base
+	missingWaypoint.Layout.Anchors = []string{"o:267:150,150"}
+	if err := ValidateRoutePrecheck(route, missingWaypoint); !errors.Is(err, ErrRouteLayoutMismatch) {
+		t.Fatalf("missing waypoint err = %v", err)
+	}
+	areaMismatch := base
+	areaMismatch.Layout.AreaID = world.ForgottenTower
+	if err := ValidateRoutePrecheck(route, areaMismatch); !errors.Is(err, ErrRouteLayoutMismatch) {
+		t.Fatalf("area mismatch err = %v", err)
+	}
+}

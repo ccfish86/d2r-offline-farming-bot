@@ -73,7 +73,22 @@ type townPreparationAdapter struct {
 	lastRepairStartedRuns int
 	allowIntervalRepair   bool
 
-	layoutSettleSince     time.Time
+	layoutSettleSince time.Time
+	probeTargets      []world.Position
+	probeIdx          int
+	probeWalker       *pathing.TownWalker
+	// probeEngaged records that the cold-start activation nudge actually started a
+	// march. The nudge deliberately drags the character toward the Stash/Waypoint, so
+	// once it ran the graph origin must resolve from there instead of replaying the
+	// far Town-Portal-to-Waypoint edge from the landing point.
+	probeEngaged bool
+	// egressTargets/egressIdx/egressWalker drive the post-activation straight march
+	// toward the now-visible Waypoint. They are kept separate from the pre-activation
+	// probe fields so a leftover Stash-ray never reuses a stale target once the
+	// Waypoint is enumerable.
+	egressTargets         []world.Position
+	egressIdx             int
+	egressWalker          *pathing.TownWalker
 	akaraApproachStarted  time.Time
 	akaraApproachLastMove time.Time
 	akaraApproachLastPos  world.Position
@@ -177,27 +192,41 @@ func (a *townPreparationAdapter) Tick(ctx context.Context, state world.State) ta
 	fingerprint, layoutReason, _ := a.layoutPin.Resolve(state)
 	if layoutReason != "" {
 		// Cold start (layout pin not yet established) may briefly see an
-		// uninspectable layout right after a portal arrival or fresh attach; that is
-		// retried within a bounded grace below. Once a pin exists, a real identity or
-		// layout change (ReasonTownLayoutMismatch) always fails closed.
+		// uninspectable layout right after a portal arrival or fresh attach. Two
+		// bounded fail-closed cases are distinguished below; once a pin exists, a
+		// real identity or layout change (ReasonTownLayoutMismatch) always fails
+		// closed on the outer return.
 		if !a.started && layoutReason == town.ReasonTownLayoutUnavailable {
-			// Stash, Waypoint and the settle phase become observable only a few ticks
-			// after arrival. Log the live anchor counts once so a persistent gap is
-			// diagnosable, then retry strictly within townLayoutColdStartGrace. Without
-			// that bound a layout that can never be inspected would hang silently.
 			stashCount := countObjectKind(state, world.ObjectKindPersonalStash)
 			waypointCount := countObjectKind(state, world.ObjectKindWaypoint)
+			// The engine only instantiates units in cells active around the player, so
+			// a town-portal landing can leave the Waypoint just outside the loaded set
+			// while the Stash is already visible. Rogue Encampment rolls per game, so
+			// the Waypoint direction is not a fixed constant and a short bounded
+			// activation nudge walks probe tiles to force the cell to load. Movement
+			// only: the full InspectTownLayout and hash gate still must pass before
+			// a.start() sends any interaction. Any other gap keeps the passive grace.
+			activating := stashCount == 1 && waypointCount == 0
+			grace := townLayoutColdStartGrace
+			if activating {
+				grace = townActivateGrace
+			}
 			if a.layoutSettleSince.IsZero() {
-				a.layoutSettleSince = time.Now()
+				a.layoutSettleSince = stateClock(state)
 				a.log.Warn("town layout not yet inspectable at cold start, retrying briefly",
 					"valid", state.Valid, "phase", state.Phase, "area_id", state.Area.ID,
 					"stash_count", stashCount, "waypoint_count", waypointCount,
-					"grace_ms", townLayoutColdStartGrace.Milliseconds())
-			} else if time.Since(a.layoutSettleSince) > townLayoutColdStartGrace {
+					"activating", activating, "grace_ms", grace.Milliseconds(),
+					"objects", describeLiveObjects(state))
+			} else if stateClock(state).Sub(a.layoutSettleSince) > grace {
 				a.log.Error("town layout could not be established within cold-start grace",
 					"valid", state.Valid, "phase", state.Phase, "area_id", state.Area.ID,
-					"stash_count", stashCount, "waypoint_count", waypointCount)
+					"stash_count", stashCount, "waypoint_count", waypointCount,
+					"probe_step", a.probeIdx)
 				return tasks.TownPreparationResult{Status: "failed", Reason: string(town.ReasonTownLayoutUnavailable), Done: true}
+			}
+			if activating {
+				a.tickActivateProbe(ctx, state)
 			}
 			return tasks.TownPreparationResult{Status: "pending"}
 		}
@@ -213,6 +242,25 @@ func (a *townPreparationAdapter) Tick(ctx context.Context, state world.State) ta
 		a.layoutOrigin = world.Position{X: fingerprint.StashX, Y: fingerprint.StashY}
 		if reason := a.start(state); reason != "" {
 			return tasks.TownPreparationResult{Status: "failed", Reason: reason, Done: true}
+		}
+	}
+	// Post-activation straight egress. The cold-start nudge deliberately marched the
+	// character toward the Stash and stopped as soon as the Waypoint became enumerable,
+	// so the character can still stand just outside click range. A forced landing-portal
+	// origin (the candidate-test default) would otherwise replay the far
+	// portal→cain→akara→waypoint detour. While the Waypoint is visible but not yet in
+	// range, march straight to the live object instead; once it is in range, skip the
+	// recorded graph and hand off. This is the operator-requested direct route and only
+	// applies to a pure waypoint handoff (no service executor driving its own navigation).
+	if a.probeEngaged && a.executor == nil && a.handoffAnchor() == town.AnchorWaypoint {
+		if waypoint, ok := state.NearestObject(world.ObjectKindWaypoint); ok {
+			if world.Distance(state.Player.Position, waypoint.Position) > a.handoffTolerance(town.AnchorWaypoint) {
+				a.tickWaypointEgress(ctx, state, waypoint.Position)
+				return tasks.TownPreparationResult{Status: "pending"}
+			}
+			// In click range after the straight march: bypass the recorded traversals and
+			// fall through to the handoff-ready completion below.
+			a.index = len(a.traversals)
 		}
 	}
 	if a.executor != nil {
@@ -329,7 +377,13 @@ func (a *townPreparationAdapter) resolveLiveStartAnchor(state world.State) town.
 	if a == nil {
 		return ""
 	}
-	if townObjectArrivalReady(state, world.ObjectKindTownPortal, a.pathCfg.TownPortal.MaxClickDistance) {
+	// A landing Town Portal is normally the authoritative start because the character
+	// arrives within its interaction radius. The cold-start activation nudge is the
+	// exception: it deliberately marched the character away from that landing toward
+	// the Stash/Waypoint, so resolving from the portal would replay the far
+	// portal-to-waypoint edge and visibly walk backwards. Skip the portal branch once
+	// the nudge engaged and resolve from the Stash or Waypoint the character now stands at.
+	if !a.probeEngaged && townObjectArrivalReady(state, world.ObjectKindTownPortal, a.pathCfg.TownPortal.MaxClickDistance) {
 		return town.AnchorPortalArrival
 	}
 	if townObjectArrivalReady(state, world.ObjectKindPersonalStash, a.pathCfg.Waypoint.MaxClickDistance) {
@@ -396,6 +450,26 @@ func countObjectKind(state world.State, kind world.ObjectKind) int {
 	return count
 }
 
+// describeLiveObjects renders every enumerated object as id/kind/name/x/y. It is
+// a cold-start diagnostic only: when a town anchor is not recognized it reveals
+// whether the object is present but carries a different TxtFileNo (for example a
+// MOD renumbered objects.txt, so the catalog no longer maps it) or is absent
+// from the snapshot entirely. Kind/id come from the authoritative object catalog.
+func describeLiveObjects(state world.State) string {
+	if len(state.Objects) == 0 {
+		return "<none>"
+	}
+	parts := make([]string, 0, len(state.Objects))
+	for _, object := range state.Objects {
+		name := object.Name
+		if name == "" {
+			name = "-"
+		}
+		parts = append(parts, fmt.Sprintf("id=%d kind=%s name=%s x=%d y=%d", object.ID, object.Kind, name, object.Position.X, object.Position.Y))
+	}
+	return strings.Join(parts, "; ")
+}
+
 func (a *townPreparationAdapter) Reset() {
 	if a == nil {
 		return
@@ -406,6 +480,9 @@ func (a *townPreparationAdapter) Reset() {
 	a.traversals, a.walker = nil, nil
 	a.index, a.started, a.done, a.layout, a.layoutOrigin = 0, false, false, "", world.Position{}
 	a.layoutSettleSince = time.Time{}
+	a.probeTargets, a.probeIdx, a.probeWalker = nil, 0, nil
+	a.probeEngaged = false
+	a.egressTargets, a.egressIdx, a.egressWalker = nil, 0, nil
 	a.resolvedStart = ""
 	if a.executor != nil {
 		a.executor.Reset()

@@ -275,10 +275,6 @@ func (rt *Runtime) runOfflineDifficultyForCharacter(parent context.Context, diff
 	if !ok {
 		return fmt.Errorf("offline game start: controller lacks click or screenshot support")
 	}
-	profile, profileErr := validateOfflineExitWindow(ctrl)
-	if profileErr != nil {
-		return profileErr
-	}
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	rt.startShutdownSignals(ctx, cancel)
@@ -298,21 +294,15 @@ func (rt *Runtime) runOfflineDifficultyForCharacter(parent context.Context, diff
 	state := &runState{}
 	machine := &offlineStartMachine{character: character, expectedClass: expectedClass, verifyClass: verifyClass}
 	playClicked, difficultyClicked := false, false
-	characterSlug := strings.ToLower(character)
-	characterRect := characterAnchorRect
-	if characterRect.Empty() {
-		// Legacy RunOfflineDifficultyTest path has no selector-derived row rect;
-		// fall back to the resolved profile's character anchor.
-		characterRect = profile.Menu.CharacterAnchorRect
-	}
-	characterAnchor := screenAnchor{
-		name: "selected_character", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "characters", characterSlug+"-selected.png")), rect: characterRect,
-		comparisonRegion: profile.Menu.CharacterNameRegion, maxMeanDifference: characterNameAnchorMaxDifference,
-		brightThreshold: characterNameAnchorBrightThreshold, brightShiftRadius: characterNameAnchorShiftRadius,
-		requireSelectedBorder: true,
-	}
-	playAnchor := screenAnchor{name: "active_play", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "character-play.png")), rect: profile.Menu.PlayAnchorRect}
-	difficultyAnchor := screenAnchor{name: "difficulty_dialog", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "difficulty-dialog.png")), rect: profile.Menu.DiaglogRect}
+	// characterAnchor, playAnchor, difficultyAnchor und playPoint hängen vom
+	// Auflösungsprofil ab. Das Profil darf erst nach dem ersten erfolgreichen
+	// Fenster-Bind im Loop aufgelöst werden: ApplyCharacterSelection ruft diese
+	// Funktion direkt nach navigateOfflineCharacter auf, dessen defer bereits
+	// Input.Unbind ausgeführt hat – ein Profil-Gate vor dem Loop würde daher in
+	// jedem Fall mit "input window not bound" fehlschlagen, bevor
+	// ensureVisibleInputWindow im Loop das Fenster neu bindet.
+	var characterAnchor, playAnchor, difficultyAnchor screenAnchor
+	var playPoint image.Point
 
 	rt.Log.Info("offline game start waiting for verified character screen", "difficulty", difficulty, "character", character)
 	for {
@@ -329,6 +319,29 @@ func (rt *Runtime) runOfflineDifficultyForCharacter(parent context.Context, diff
 				return fmt.Errorf("offline game start poll: %w", err)
 			}
 			rt.ensureVisibleInputWindow()
+			if !rt.Input.Bound() {
+				continue
+			}
+			profile, profileErr := validateOfflineExitWindow(ctrl)
+			if profileErr != nil {
+				return profileErr
+			}
+			characterSlug := strings.ToLower(character)
+			characterRect := characterAnchorRect
+			if characterRect.Empty() {
+				// Legacy RunOfflineDifficultyTest path has no selector-derived row rect;
+				// fall back to the resolved profile's character anchor.
+				characterRect = profile.Menu.CharacterAnchorRect
+			}
+			characterAnchor = screenAnchor{
+				name: "selected_character", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "characters", characterSlug+"-selected.png")), rect: characterRect,
+				comparisonRegion: profile.Menu.CharacterNameRegion, maxMeanDifference: characterNameAnchorMaxDifference,
+				brightThreshold: characterNameAnchorBrightThreshold, brightShiftRadius: characterNameAnchorShiftRadius,
+				requireSelectedBorder: true,
+			}
+			playAnchor = screenAnchor{name: "active_play", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "character-play.png")), rect: profile.Menu.PlayAnchorRect}
+			difficultyAnchor = screenAnchor{name: "difficulty_dialog", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "difficulty-dialog.png")), rect: profile.Menu.DiaglogRect}
+			playPoint = profile.Menu.PlayButton
 			action, done, err := machine.tick(time.Now(), rt.World.Current())
 			if err != nil {
 				return err
@@ -348,7 +361,6 @@ func (rt *Runtime) runOfflineDifficultyForCharacter(parent context.Context, diff
 					}
 					return err
 				}
-				playPoint := profile.Menu.PlayButton
 				if err := clickOfflinePoint(ctrl, playPoint.X, playPoint.Y, "Play"); err != nil {
 					return err
 				}

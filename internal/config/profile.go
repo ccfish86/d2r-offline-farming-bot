@@ -214,7 +214,8 @@ func (c *ProfilesConfig) applySorceressBlizzardDefaults() {
 
 // applySorceressNovaDefaults materialisiert das Nova-Profil. Die Angriffspause
 // ist eine allgemeine, in-game abstimmbare Frist und kein aus skills.txt
-// abgeleiteter Mindestwert; Nova überbrückt sie mit Kettenblitz.
+// abgeleiteter Mindestwert; Nova hat keine echte Zauberverzögerung und braucht
+// keine Brücke. Frozen Armor und Energy Shield wirken über den Field-Ready-Prebuff.
 func (c *ProfilesConfig) applySorceressNovaDefaults() {
 	if _, ok := (*c)["sorceress_nova"]; ok {
 		return
@@ -230,12 +231,18 @@ func (c *ProfilesConfig) applySorceressNovaDefaults() {
 			{Skill: "teleport", DisplayName: "Teleport", Slot: "right"},
 			{Skill: "town_portal", DisplayName: "Stadtportal", Slot: "right"},
 			{Skill: "nova", DisplayName: "Nova", Slot: "right"},
-			{Skill: "chain_lightning", DisplayName: "Kettenblitz", Slot: "right"},
 			{Skill: "static_field", DisplayName: "Statikfeld", Slot: "right"},
 			{Skill: "frozen_armor", DisplayName: "Eisrüstung", Slot: "right"},
+			{Skill: "energy_shield", DisplayName: "Energieschild", Slot: "right"},
 		},
+		OptionalSkillPairs: []OptionalSkillPairConfig{{Skills: []ProfileSkillSlotConfig{
+			{Skill: "battle_command", Slot: "right"},
+			{Skill: "battle_orders", Slot: "right"},
+		}}},
 		Hooks: ProfileHooksConfig{
-			TownReady: []ProfileActionConfig{{Skill: "frozen_armor", Target: "self", DelayMs: 5000, SettleMs: 1500}},
+			// TownReady bleibt leer: Frozen Armor und Energy Shield wirken über den
+			// Field-Ready-Prebuff nach CTA (mit +1 Skill), nicht statisch in der Stadt.
+			TownReady: nil,
 			BossEngage: []ProfileActionConfig{
 				{Skill: "static_field", Target: "self", OncePerEncounter: true, SettleMs: 500},
 				{Skill: "static_field", Target: "self", OncePerEncounter: true, SettleMs: 500},
@@ -683,10 +690,10 @@ func validateSorceressBlizzardContract(cfg ProfileConfig, slots map[string]strin
 	return nil
 }
 
-// validateSorceressNovaContract spiegelt den Blizzard-Vertrag, ersetzt
-// Blizzard durch Nova und Eisstoß durch Kettenblitz und verzichtet bewusst auf
-// eine aus skills.txt abgeleitete Angriffspause: Nova nutzt die allgemeine,
-// in-game abstimmbare attack_interval_ms ohne Mindestwert.
+// validateSorceressNovaContract spiegelt den Blizzard-Vertrag, ersetzt Blizzard
+// durch Nova, verzichtet auf die Kettenblitz-Brücke und nutzt Energieschild als
+// zweiten Verteidigungs-Buff. Die Buffs laufen über den Field-Ready-Prebuff, daher
+// kein Town-Ready-Buff; eine optionale BC/BO-Paarung erlaubt das CTA-Skillorn.
 func validateSorceressNovaContract(cfg ProfileConfig, slots map[string]string) error {
 	if cfg.CharacterClass != "sorceress" || cfg.Combat.StandardAttack != "nova" || !cfg.RequiresMercenary {
 		return fmt.Errorf("combat_profiles.sorceress_nova requires sorceress, Nova and a mercenary")
@@ -694,13 +701,15 @@ func validateSorceressNovaContract(cfg ProfileConfig, slots map[string]string) e
 	if len(slots) != 6 {
 		return fmt.Errorf("combat_profiles.sorceress_nova requires exactly six duty skills")
 	}
-	for _, skill := range []string{"teleport", "town_portal", "nova", "chain_lightning", "static_field", "frozen_armor"} {
+	for _, skill := range []string{"teleport", "town_portal", "nova", "static_field", "frozen_armor", "energy_shield"} {
 		if slots[skill] != "right" {
 			return fmt.Errorf("combat_profiles.sorceress_nova required skill %q must use slot right", skill)
 		}
 	}
-	if len(cfg.Hooks.TownReady) != 1 || cfg.Hooks.TownReady[0].Skill != "frozen_armor" || cfg.Hooks.TownReady[0].Target != "self" {
-		return fmt.Errorf("combat_profiles.sorceress_nova requires Frozen Armor as town self buff")
+	// Frozen Armor und Energy Shield wirken über den Field-Ready-Prebuff (nach CTA),
+	// daher kein statischer Town-Ready-Buff.
+	if len(cfg.Hooks.TownReady) != 0 {
+		return fmt.Errorf("combat_profiles.sorceress_nova must not declare a town_ready buff; buffs run in the field-ready prebuff")
 	}
 	if len(cfg.Hooks.BossEngage) < 2 || len(cfg.Hooks.BossEngage) > 3 {
 		return fmt.Errorf("combat_profiles.sorceress_nova requires two or three Static Field casts")
@@ -709,6 +718,13 @@ func validateSorceressNovaContract(cfg ProfileConfig, slots map[string]string) e
 		if action.Skill != "static_field" || action.Target != "self" || !action.OncePerEncounter || action.SettleMs < 500 {
 			return fmt.Errorf("combat_profiles.sorceress_nova requires encounter-scoped Static Field self casts with settle_ms >= 500")
 		}
+	}
+	if len(cfg.OptionalSkillPairs) != 1 {
+		return fmt.Errorf("combat_profiles.sorceress_nova must declare one optional Battle Command/Battle Orders pair for the CTA offhand")
+	}
+	pair := cfg.OptionalSkillPairs[0].Skills
+	if len(pair) != 2 || pair[0].Skill != "battle_command" || pair[0].Slot != "right" || pair[1].Skill != "battle_orders" || pair[1].Slot != "right" {
+		return fmt.Errorf("combat_profiles.sorceress_nova optional pair must be battle_command and battle_orders on right")
 	}
 	return nil
 }

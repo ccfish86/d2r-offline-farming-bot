@@ -82,14 +82,13 @@ func TestSorceressTeleportRecoveryDoesNotWaitForNovaCooldown(t *testing.T) {
 	}
 }
 
-func TestSorceressNovaFillsCooldownWithFreshTargetsAndPrioritizesNova(t *testing.T) {
+func TestSorceressNovaWaitsForItsOwnCadenceWithoutBridge(t *testing.T) {
 	for _, run := range []string{"countess", "mephisto", "summoner", "nihlathak", "lower-kurast", "cows"} {
 		t.Run(run, func(t *testing.T) {
-			nova, chain := memory.MustSkillID("nova"), memory.MustSkillID("chain_lightning")
+			nova := memory.MustSkillID("nova")
 			in := &recordingCombatInput{}
 			bindings := configBindingSource{skills: map[uint16]input.SkillCast{
-				nova:  {SkillID: nova, SelectKey: "f3", CastButton: input.MouseRight},
-				chain: {SkillID: chain, SelectKey: "f6", CastButton: input.MouseRight},
+				nova: {SkillID: nova, SelectKey: "f3", CastButton: input.MouseRight},
 			}}
 			adapter := newCombatAdapter(config.NewLogger("error"), in, bindings, pathing.DefaultConfig(), 1800*time.Millisecond)
 			exec, err := profile.NewExecutor(config.NewLogger("error"), profile.Definition{ID: sorceressnova.ID}, &profileActionsAdapter{})
@@ -112,31 +111,20 @@ func TestSorceressNovaFillsCooldownWithFreshTargetsAndPrioritizesNova(t *testing
 				}
 			}
 			tick(0, nova, true)
-			// Nova hat das alte Ziel getötet. Im nächsten Snapshot ist nur dessen
-			// Nachfolger vorhanden; Auswahl und Aim passieren zusammen.
-			req.Target = world.Monster{UnitID: 8, Position: world.Position{X: 106, Y: 100}}
-			tick(100, chain, false)
-			if in.lastSkill != chain || adapter.pendingTargetUnitID != 8 || adapter.hoverProbeAttempt != 1 {
-				t.Fatalf("selection did not overlap aim: input=%+v adapter=%+v", in, adapter)
+			// Nova hat keine Brücke mehr: bis zum attack_interval_ms wird kein
+			// Kettenblitz geschoben. Ein neuer Nachfolger wird anvisiert, aber
+			// erst mit dem nächsten fälligen Nova angegriffen.
+			req.Target = world.Monster{UnitID: 8, Position: world.Position{X: 106, Y: 100}, IsHovered: true}
+			tick(100, nova, false)
+			tick(1700, nova, false)
+			if len(in.clickCalls) != 1 {
+				t.Fatalf("Nova schob eine Brücke oder feuerte zu früh: clicks=%v", in.clickCalls)
 			}
-			req.Player.RightSkillID = chain
-			req.Target = world.Monster{UnitID: 9, Position: world.Position{X: 107, Y: 100}, IsHovered: true}
-			tick(100, chain, false) // Kein Cast aus dem Auswahl-Snapshot.
-			tick(200, chain, true)
-			tick(200, chain, false) // Kein Burst aus mehrfach verarbeitetem Tick.
-			req.Target.UnitID = 10
-			tick(300, chain, true)
-			exec.ResetRouteClear()
-			tick(1700, chain, true)
-			tick(1800, nova, false)
-			if in.lastSkill != nova {
-				t.Fatal("Chain Lightning postponed the Nova deadline")
+			tick(1800, nova, true)
+			if len(in.clickCalls) != 2 {
+				t.Fatalf("Nova verpasste die eigene Frist: clicks=%v", in.clickCalls)
 			}
-			req.Player.RightSkillID = nova
-			tick(1900, nova, true)
-			if len(in.clickCalls) != 5 {
-				t.Fatalf("casts=%v", in.clickCalls)
-			}
+			tick(1900, nova, false) // Kein Burst aus mehrfach verarbeitetem Tick.
 			if got, err := adapter.CastAttackAtMonster(base.Add(2*time.Second), nova, req.Player, world.Monster{}); err != nil || got.Sent {
 				t.Fatalf("cast without living target: %+v, %v", got, err)
 			}

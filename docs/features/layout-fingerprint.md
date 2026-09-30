@@ -8,7 +8,7 @@ Phase 6.1d erzeugt einen deterministischen Fingerabdruck des aktuell beobachtbar
 
 - **Paket:** `internal/pathing`
 - **Einstieg:** `pathing.BuildLayoutFingerprint`
-- **Wichtige Dateien:** `layout_fingerprint.go`, `layout_fingerprint_test.go`
+- **Wichtige Dateien:** `layout_fingerprint.go`, `layout_fingerprint_test.go`, `layout_fingerprint_match.go`, `route_compatibility.go`
 - **CLI-Diagnose:** `--pathing-test inspect:layout`
 
 ## Datenmodell
@@ -22,6 +22,10 @@ UnitIDs, Pointer, Zeitstempel, Monster, Items und Spielerposition werden nicht g
 - Ungültiger oder nicht In-Game befindlicher World-State: `ErrLayoutStateInvalid`.
 - Keine sichtbaren stabilen Anker: `ErrLayoutAnchorsUnavailable`.
 - Playback-Vertrag: fehlender Fingerprint führt zu `route_layout_unverified`, Abweichung zu `route_layout_mismatch`; beides vor dem ersten Input.
+
+## Feldroute: tolerante Strukturanker-Prüfung
+
+Der gesamte Snapshot-Hash ist für Feldgebiete zu fragil: lootbare Good-Chests und ferne Entrances erscheinen je nachdem, welche Zellen um den Spieler aktiv geladen sind, und wechseln so zwischen Läufen desselben Spiels. Neuaufnahmen persistieren daher im Route-Binding eine gefilterte Strukturankerliste (`RouteLayoutFingerprint.Anchors` via `StructuralRouteAnchors`: nur Waypoints und Entrances). `ValidateRoutePrecheck` prüft solche Bindings gegen denselben `map_seed`, Area und Version und verlangt über `MatchRouteStructuralAnchors`, dass jeder aufgenommene Waypoint innerhalb von `FieldRouteAnchorToleranceTiles` wiederfindbar ist; aufgenommene Entrances werden nur bei tatsächlichem Ladestatus geprüft, zusätzliche Live-Anker ignoriert. Fehlender Waypoint, abweichender Seed oder falsche Area sperren weiterhin fail-closed. Legacy-Bindings ohne `anchors` bleiben bei exakter SHA-256-Gleichheit.
 
 ## Operator / CLI
 
@@ -38,4 +42,4 @@ Am 11.07.2026 reproduzierten zwei getrennte Nightmare-Spiele mit `MrBones` am Bl
 - [Route Recording und Playback](route-recording-playback.md)
 
 ---
-*Zuletzt aktualisiert: 2026-08-20*
+*Zuletzt aktualisiert: 2026-09-30*

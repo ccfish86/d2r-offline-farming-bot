@@ -13,9 +13,9 @@ func TestSorceressNovaSkillsMatchLocalCASCFixture(t *testing.T) {
 	// Unveränderte Spaltenauswahl aus .tmp/d2r-excel/skills.txt,
 	// D2R 3.2.92777. Der stabile Zeilenschlüssel ist skill, die ID-Spalte *Id.
 	// ID, charclass, leftskill, rightskill und InTown sind über den generierten
-	// Katalog rückführbar. Nova und Chain Lightning führen hier bewusst keine
-	// localdelay: Der Angriff nutzt die allgemeine Angriffspause, keinen CASC-abgeleiteten
-	// Mindestwert. Nur Static Field behält die Reichweitenannahme des Teil-Executors.
+	// Katalog rückführbar. Nova führt hier bewusst keine localdelay: Der Angriff
+	// nutzt die allgemeine Angriffspause, keinen CASC-abgeleiteten Mindestwert.
+	// Nur Static Field behält die Reichweitenannahme des Teil-Executors bei.
 	f, err := os.Open("testdata/skills.tsv")
 	if err != nil {
 		t.Fatal(err)
@@ -27,7 +27,7 @@ func TestSorceressNovaSkillsMatchLocalCASCFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	keys := map[string]string{"Frozen Armor": "frozen_armor", "Static Field": "static_field", "Nova": "nova", "Chain Lightning": "chain_lightning", "Teleport": "teleport", "TownPortal": "town_portal"}
+	keys := map[string]string{"Frozen Armor": "frozen_armor", "Static Field": "static_field", "Nova": "nova", "Energy Shield": "energy_shield", "Teleport": "teleport", "TownPortal": "town_portal"}
 	if len(rows) != len(keys)+1 {
 		t.Fatalf("fixture rows=%d", len(rows))
 	}
@@ -39,9 +39,6 @@ func TestSorceressNovaSkillsMatchLocalCASCFixture(t *testing.T) {
 		}
 		if row[0] == "Nova" && row[6] != "" {
 			t.Fatalf("Nova gained a fabricated cast delay: %v", row)
-		}
-		if row[0] == "Chain Lightning" && row[6] != "" {
-			t.Fatalf("Chain Lightning gained a fabricated cast delay: %v", row)
 		}
 		if row[0] == "Static Field" && (row[7] != "ln12" || row[8] != "5" || row[9] != "1") {
 			t.Fatalf("Static Field minimum radius changed: %v", row)

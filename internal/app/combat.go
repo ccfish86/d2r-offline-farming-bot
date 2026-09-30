@@ -320,10 +320,11 @@ func sorceressPrimaryAttack(skillID uint16) bool {
 }
 
 // sorceressBridgeAttack liefert die Brücke für den jeweiligen Hauptangriff:
-// Eisstoß für Blizzard, Kettenblitz für Nova.
+// Eisstoß überbrückt Blizzard. Nova hat keine echte Zauberverzögerung und wird
+// ohne Brücke gespielt (Rückgabe 0); attack_interval_ms bleibt die Frist.
 func sorceressBridgeAttack(primary uint16) uint16 {
 	if primary == memory.MustSkillID("nova") {
-		return memory.MustSkillID("chain_lightning")
+		return 0
 	}
 	return memory.MustSkillID("ice_blast")
 }
@@ -346,12 +347,16 @@ func (c *combatAdapter) CastAttackAtMonster(now time.Time, skillID uint16, playe
 		primary := skillID
 		bridge := sorceressBridgeAttack(primary)
 		if !c.attackReady(now, skillID) {
+			if bridge == 0 {
+				// Nova ohne Brücke: bis zur nächsten Angriffspause nicht feuern.
+				return profile.MonsterCastResult{}, nil
+			}
 			skillID = bridge
 		}
 		// Ein fälliger Hauptangriff verdrängt eine noch unbestätigte Brückenauswahl.
 		// Die neue Auswahl benötigt weiterhin die reguläre Memory-Bestätigung.
 		if c.selector != nil && c.selector.pending != skillID &&
-			(c.selector.pending == primary || c.selector.pending == bridge) {
+			(c.selector.pending == primary || (bridge != 0 && c.selector.pending == bridge)) {
 			c.selector.Reset()
 		}
 	}
