@@ -7,14 +7,11 @@ import (
 	"time"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/input"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
 const (
-	offlineExitClientWidth       = 1280
-	offlineExitClientHeight      = 720
-	offlineExitClickX            = 640
-	offlineExitClickY            = 327
 	offlineExitStableTicks       = 3
 	offlineExitTownSettle        = 500 * time.Millisecond
 	offlineExitOverallTimeout    = 30 * time.Second
@@ -261,15 +258,16 @@ func (s offlineExitStage) String() string {
 	}
 }
 
-func validateOfflineExitWindow(ctrl offlineWindowController) error {
+func validateOfflineExitWindow(ctrl offlineWindowController) (screen.Profile, error) {
 	win, ok := ctrl.Window()
 	if !ok {
-		return fmt.Errorf("offline exit: input window not bound")
+		return screen.Profile{}, fmt.Errorf("offline exit: input window not bound")
 	}
-	if win.ClientWidth != offlineExitClientWidth || win.ClientHeight != offlineExitClientHeight {
-		return fmt.Errorf("offline exit requires %dx%d, got %dx%d", offlineExitClientWidth, offlineExitClientHeight, win.ClientWidth, win.ClientHeight)
+	profile, err := screen.Resolve(win.ClientWidth, win.ClientHeight)
+	if err != nil {
+		return screen.Profile{}, fmt.Errorf("offline exit: %w, got %dx%d", err, win.ClientWidth, win.ClientHeight)
 	}
-	return nil
+	return profile, nil
 }
 
 // RunOfflineExitTest performs one isolated Memory-gated Save & Exit from a
@@ -320,8 +318,7 @@ func (rt *Runtime) runOfflineExit(parent context.Context, mode offlineExitMode) 
 	rt.Log.Info("offline exit waiting for authorized state",
 		"mode", mode.String(),
 		"required_area", requiredArea,
-		"required_client_width", offlineExitClientWidth,
-		"required_client_height", offlineExitClientHeight,
+		"supported_resolutions", screen.SupportedSizeList(),
 	)
 	for {
 		select {
@@ -352,7 +349,7 @@ func (rt *Runtime) runOfflineExit(parent context.Context, mode offlineExitMode) 
 				if escapePresses >= offlineExitQuitMenuAttempts {
 					return fmt.Errorf("offline exit invariant: escape retry budget exhausted")
 				}
-				if err := validateOfflineExitWindow(ctrl); err != nil {
+				if _, err := validateOfflineExitWindow(ctrl); err != nil {
 					return err
 				}
 				if err := ctrl.Focus(); err != nil {
@@ -367,13 +364,15 @@ func (rt *Runtime) runOfflineExit(parent context.Context, mode offlineExitMode) 
 				if saveClicked {
 					return fmt.Errorf("offline exit invariant: invalid Save & Exit click order")
 				}
-				if err := validateOfflineExitWindow(ctrl); err != nil {
+				profile, err := validateOfflineExitWindow(ctrl)
+				if err != nil {
 					return err
 				}
 				if err := ctrl.Focus(); err != nil {
 					return fmt.Errorf("offline exit focus before Save & Exit: %w", err)
 				}
-				if err := ctrl.MoveTo(offlineExitClickX, offlineExitClickY); err != nil {
+				exitPoint := profile.Menu.ExitButton
+				if err := ctrl.MoveTo(exitPoint.X, exitPoint.Y); err != nil {
 					return fmt.Errorf("offline exit move to Save & Exit: %w", err)
 				}
 				if err := ctrl.Click(input.MouseLeft); err != nil {
@@ -381,8 +380,8 @@ func (rt *Runtime) runOfflineExit(parent context.Context, mode offlineExitMode) 
 				}
 				saveClicked = true
 				rt.Log.Info("offline exit Save & Exit clicked",
-					"client_x", offlineExitClickX,
-					"client_y", offlineExitClickY,
+					"client_x", exitPoint.X,
+					"client_y", exitPoint.Y,
 				)
 			}
 			if done {

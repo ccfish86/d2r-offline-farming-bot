@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/config"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 )
 
 var phase16CharacterAnchorSize = image.Pt(210, 60)
@@ -132,8 +133,7 @@ func resolveCharacterCatalogAt(cfg *config.Config, saveDirectory string) (Charac
 		return CharacterCatalog{}, fmt.Errorf("resolve character catalog config path: %w", err)
 	}
 	configDirectory := filepath.Dir(loadedFrom)
-	globalAnchorsValid := validPNGSize(filepath.Join(configDirectory, "ui", "character-play.png"), image.Pt(203, 47)) &&
-		validPNGSize(filepath.Join(configDirectory, "ui", "difficulty-dialog.png"), image.Pt(180, 175))
+	globalAnchorsValid := hasGlobalAnchors(configDirectory)
 	entries := make([]CharacterCatalogEntry, 0, len(saves))
 	for _, save := range saves {
 		slug := characterSlug(save.name)
@@ -154,7 +154,7 @@ func resolveCharacterCatalogAt(cfg *config.Config, saveDirectory string) (Charac
 		// Store projiziert das autoritative Profil; ohne diese Projektion bleibt
 		// ein unterstützter Save fail-closed und erbt nichts aus einem Run.
 		entry.Reasons = append(entry.Reasons, CharacterReasonProfileMissing)
-		characterAnchorValid := validPNGSize(entry.AnchorPath, phase16CharacterAnchorSize)
+		characterAnchorValid := characterAnchorExists(entry.AnchorPath)
 		if !globalAnchorsValid || !characterAnchorValid {
 			entry.Reasons = append(entry.Reasons, CharacterReasonAnchorMissing)
 		}
@@ -248,6 +248,59 @@ func validPNGSize(path string, expected image.Point) bool {
 	defer file.Close()
 	metadata, err := png.DecodeConfig(file)
 	return err == nil && metadata.Width == expected.X && metadata.Height == expected.Y
+}
+
+// validCharacterAnchorPNG akzeptiert ein Charakter-Anker-PNG, dessen Größe zu
+// einem unterstützten Auflösungsprofil passt (720p 210×60 oder 1080p 315×90).
+func validCharacterAnchorPNG(path string) bool {
+	file, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	metadata, err := png.DecodeConfig(file)
+	if err != nil {
+		return false
+	}
+	return screen.MatchesCharacterAnchorSize(image.Pt(metadata.Width, metadata.Height))
+}
+
+// hasGlobalAnchors prüft, ob die Play-/Dialog-Vorlagen in mindestens einem
+// unterstützten Template-Verzeichnis in der exakten Größe des jeweiligen
+// Profil-Rechtecks vorliegen. `configDirectory` ist das Basisverzeichnis der
+// Vorlagen. Die Sollgröße folgt direkt profile.Menu.PlayAnchorRect/DiaglogRect,
+// damit sie nicht per unabhängiger Rundung von der Capture-Prüfung abweicht
+// (z. B. Dialoghöhe 262 statt gerundeter 263 in 1080p).
+func hasGlobalAnchors(configDirectory string) bool {
+	for _, prof := range screen.Supported() {
+		if validPNGSize(filepath.Join(configDirectory, prof.TemplatesSubdir, "character-play.png"), prof.Menu.PlayAnchorRect.Size()) &&
+			validPNGSize(filepath.Join(configDirectory, prof.TemplatesSubdir, "difficulty-dialog.png"), prof.Menu.DiaglogRect.Size()) {
+			return true
+		}
+	}
+	return false
+}
+
+// characterAnchorExists prüft, ob für den Katalog-Ankerpfad in mindestens einem
+// unterstützten Template-Verzeichnis ein gültiges Charakter-Anker-PNG liegt.
+// So bleibt die Bereitschaftsmeldung resolutionsoffen: ein 1080p-Nutzer, der
+// ui-1080/characters/… erfasst hat, gilt trotz kanonischem ui/-Pfad als bereit.
+func characterAnchorExists(anchorPath string) bool {
+	if anchorPath == "" {
+		return false
+	}
+	if validCharacterAnchorPNG(anchorPath) {
+		return true
+	}
+	charactersDir := filepath.Dir(anchorPath)
+	configDirectory := filepath.Dir(filepath.Dir(charactersDir))
+	base := filepath.Base(anchorPath)
+	for _, prof := range screen.Supported() {
+		if validCharacterAnchorPNG(filepath.Join(configDirectory, prof.TemplatesSubdir, "characters", base)) {
+			return true
+		}
+	}
+	return false
 }
 
 // CharacterCatalogStore hält genau die letzte erfolgreich veröffentlichte Katalogprojektion.

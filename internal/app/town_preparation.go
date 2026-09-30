@@ -73,6 +73,7 @@ type townPreparationAdapter struct {
 	lastRepairStartedRuns int
 	allowIntervalRepair   bool
 
+	layoutSettleSince     time.Time
 	akaraApproachStarted  time.Time
 	akaraApproachLastMove time.Time
 	akaraApproachLastPos  world.Position
@@ -175,6 +176,31 @@ func (a *townPreparationAdapter) Tick(ctx context.Context, state world.State) ta
 	}
 	fingerprint, layoutReason, _ := a.layoutPin.Resolve(state)
 	if layoutReason != "" {
+		// Cold start (layout pin not yet established) may briefly see an
+		// uninspectable layout right after a portal arrival or fresh attach; that is
+		// retried within a bounded grace below. Once a pin exists, a real identity or
+		// layout change (ReasonTownLayoutMismatch) always fails closed.
+		if !a.started && layoutReason == town.ReasonTownLayoutUnavailable {
+			// Stash, Waypoint and the settle phase become observable only a few ticks
+			// after arrival. Log the live anchor counts once so a persistent gap is
+			// diagnosable, then retry strictly within townLayoutColdStartGrace. Without
+			// that bound a layout that can never be inspected would hang silently.
+			stashCount := countObjectKind(state, world.ObjectKindPersonalStash)
+			waypointCount := countObjectKind(state, world.ObjectKindWaypoint)
+			if a.layoutSettleSince.IsZero() {
+				a.layoutSettleSince = time.Now()
+				a.log.Warn("town layout not yet inspectable at cold start, retrying briefly",
+					"valid", state.Valid, "phase", state.Phase, "area_id", state.Area.ID,
+					"stash_count", stashCount, "waypoint_count", waypointCount,
+					"grace_ms", townLayoutColdStartGrace.Milliseconds())
+			} else if time.Since(a.layoutSettleSince) > townLayoutColdStartGrace {
+				a.log.Error("town layout could not be established within cold-start grace",
+					"valid", state.Valid, "phase", state.Phase, "area_id", state.Area.ID,
+					"stash_count", stashCount, "waypoint_count", waypointCount)
+				return tasks.TownPreparationResult{Status: "failed", Reason: string(town.ReasonTownLayoutUnavailable), Done: true}
+			}
+			return tasks.TownPreparationResult{Status: "pending"}
+		}
 		return tasks.TownPreparationResult{Status: "failed", Reason: string(layoutReason), Done: true}
 	}
 	if a.layout != "" && a.layout != fingerprint.Hash {
@@ -352,6 +378,24 @@ func townPortalArrivalReady(state world.State, tolerance float64) bool {
 	return townObjectArrivalReady(state, world.ObjectKindTownPortal, tolerance)
 }
 
+// townLayoutColdStartGrace bounds how long the town walk waits for Stash and
+// Waypoint to become uniquely enumerable after a portal arrival or a fresh
+// process attach before it fails closed. The grace absorbs load-time jitter;
+// the bound prevents a permanently uninspectable layout from hanging silently.
+const townLayoutColdStartGrace = 6 * time.Second
+
+// countObjectKind counts live objects of one kind in the snapshot. Used only for
+// cold-start diagnostics to distinguish a missing anchor from a duplicate.
+func countObjectKind(state world.State, kind world.ObjectKind) int {
+	count := 0
+	for _, object := range state.Objects {
+		if object.Kind == kind {
+			count++
+		}
+	}
+	return count
+}
+
 func (a *townPreparationAdapter) Reset() {
 	if a == nil {
 		return
@@ -361,6 +405,7 @@ func (a *townPreparationAdapter) Reset() {
 	}
 	a.traversals, a.walker = nil, nil
 	a.index, a.started, a.done, a.layout, a.layoutOrigin = 0, false, false, "", world.Position{}
+	a.layoutSettleSince = time.Time{}
 	a.resolvedStart = ""
 	if a.executor != nil {
 		a.executor.Reset()

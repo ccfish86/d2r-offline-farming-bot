@@ -6,14 +6,11 @@ import (
 	"time"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/input"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
-const (
-	cowRecipeClientWidth     = 1280
-	cowRecipeClientHeight    = 720
-	cowPortalStableSnapshots = 3
-)
+const cowPortalStableSnapshots = 3
 
 type cowRecipeStage string
 
@@ -60,8 +57,8 @@ func (c CowPortalRecipeConfig) Validate() error {
 	if c.InventoryLeft < 0 || c.InventoryTop < 0 || c.InventoryCellW <= 0 || c.InventoryCellH <= 0 {
 		return fmt.Errorf("cow portal recipe inventory geometry is invalid")
 	}
-	if c.TransmuteX < 0 || c.TransmuteX >= cowRecipeClientWidth || c.TransmuteY < 0 || c.TransmuteY >= cowRecipeClientHeight {
-		return fmt.Errorf("cow portal recipe transmute coordinate is outside 1280x720")
+	if c.TransmuteX < 0 || c.TransmuteX >= screen.Size1080.X || c.TransmuteY < 0 || c.TransmuteY >= screen.Size1080.Y {
+		return fmt.Errorf("cow portal recipe transmute coordinate is outside the largest supported client area")
 	}
 	return nil
 }
@@ -361,7 +358,7 @@ func (e *CowPortalRecipe) tickTransmute(state world.State, now time.Time) CowPor
 		return e.fail(reason)
 	}
 	win, ok := e.input.Window()
-	if !ok || win.ClientWidth != cowRecipeClientWidth || win.ClientHeight != cowRecipeClientHeight {
+	if !ok || !screen.IsSupported(win.ClientWidth, win.ClientHeight) {
 		return e.fail("cow_recipe_resolution_invalid")
 	}
 	if err := e.input.Focus(); err != nil {

@@ -11,6 +11,7 @@ import (
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/config"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/pathing"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/profile"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/tasks"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/telemetry"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/town"
@@ -979,9 +980,9 @@ func queueGameStartDetail(err error) string {
 	case strings.Contains(msg, "offline players"):
 		return "Die Spieleranzahl konnte nach dem Spielstart nicht gesetzt werden."
 	case strings.Contains(msg, "no usable client area"):
-		return "Das D2R-Fenster hat keine nutzbare Fläche. Stelle Fenster-Modus 1280 × 720 ein und lass das Fenster sichtbar, nicht minimiert."
+		return fmt.Sprintf("Das D2R-Fenster hat keine nutzbare Fläche. Stelle den Fenster-Modus auf eine unterstützte Auflösung (%s) und lass das Fenster sichtbar, nicht minimiert.", screen.SupportedSizeList())
 	case strings.Contains(msg, "character selection timeout"):
-		return "Der Charakterbildschirm wurde nicht sicher erkannt. D2R muss auf dem Offline-Charakterbildschirm bei 1280 × 720 stehen."
+		return fmt.Sprintf("Der Charakterbildschirm wurde nicht sicher erkannt. D2R muss auf dem Offline-Charakterbildschirm in einer unterstützten Auflösung (%s) stehen.", screen.SupportedSizeList())
 	case strings.Contains(msg, "hotkey"):
 		return "Die Tastatursteuerung konnte nicht sicher gestartet werden."
 	case errors.Is(err, context.DeadlineExceeded) || strings.Contains(msg, "context deadline exceeded"):
@@ -992,14 +993,14 @@ func queueGameStartDetail(err error) string {
 }
 
 func queueUnsupportedResolutionDetail(msg string) (string, bool) {
-	required := fmt.Sprintf("requires %dx%d", offlineExitClientWidth, offlineExitClientHeight)
-	if !strings.Contains(msg, required) {
+	if !strings.Contains(msg, "unsupported resolution") {
 		return "", false
 	}
+	supported := screen.SupportedSizeList()
 	if width, height, ok := parseGotClientSize(msg); ok {
-		return fmt.Sprintf("D2R läuft in %d × %d. Stelle Fenster-Modus %d × %d ein. Der Bot arbeitet nur in dieser Auflösung.", width, height, offlineExitClientWidth, offlineExitClientHeight), true
+		return fmt.Sprintf("D2R läuft in %d × %d. Stelle den Fenster-Modus auf eine unterstützte Auflösung (%s). Der Bot arbeitet nur in diesen Auflösungen.", width, height, supported), true
 	}
-	return fmt.Sprintf("D2R läuft nicht in %d × %d. Stelle Fenster-Modus %d × %d ein. Der Bot arbeitet nur in dieser Auflösung.", offlineExitClientWidth, offlineExitClientHeight, offlineExitClientWidth, offlineExitClientHeight), true
+	return fmt.Sprintf("D2R läuft nicht in einer unterstützten Auflösung. Stelle den Fenster-Modus auf eine unterstützte Auflösung (%s). Der Bot arbeitet nur in diesen Auflösungen.", supported), true
 }
 
 func parseGotClientSize(msg string) (int, int, bool) {

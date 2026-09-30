@@ -28,8 +28,8 @@ describe("runReasons", () => {
   it("präsentiert strukturierte API-Fehler ohne Satzfragment-Parsing", () => {
     expect(queueStartErrorText(new ApiError("queue_entry_unavailable", { run_id: "mephisto" }, "req-1", 409), i18n.t)).toBe("Eine Route in der Reihenfolge ist für diesen Charakter nicht startfähig.");
     expect(queueStartErrorText(new ApiError("queue_context_mismatch", {}, "req-2", 409), i18n.t)).toBe("Die Queue gehört nicht zur bestätigten Auswahl.");
-    expect(queueStartErrorText(new ApiError("unsupported_resolution", { expected_width: 1280, expected_height: 720, actual_width: 1920, actual_height: 1080 }, "req-3", 409), i18n.t)).toBe(
-      "D2R läuft in 1920 × 1080. Stelle Fenster-Modus 1280 × 720 ein.",
+    expect(queueStartErrorText(new ApiError("unsupported_resolution", { actual_width: 1600, actual_height: 900 }, "req-3", 409), i18n.t)).toBe(
+      "D2R läuft in 1600 × 900. Stelle Fenster-Modus auf eine unterstützte Auflösung (1280×720 oder 1920×1080) ein.",
     );
     expect(queueStartErrorText(new Error("queue_entry_unavailable"), i18n.t)).toBe("Session-Befehl fehlgeschlagen");
   });

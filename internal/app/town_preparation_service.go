@@ -10,6 +10,7 @@ import (
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/input"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/loot"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/pathing"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/tasks"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/telemetry"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/town"
@@ -23,11 +24,9 @@ const (
 	townExecutorVerifyBudget   = 6000
 	townRestockVerifyTicks     = 200
 	townMercenaryVerifyTimeout = 8 * time.Second
-	// charsiRepairAllX/Y are the 1280×720 client click for Charsi's Repair All
-	// control (right anvil). Measured 2026-09-13 from operator screenshot
-	// repair.png; do not click the left anvil near (152, 504).
-	charsiRepairAllX = 390
-	charsiRepairAllY = 510
+	// Charsi's Repair-All-Klick (rechtes Ambos) kommt jetzt aus dem
+	// Auflösungsprofil (screen.Profile.Town.CharsiRepairAll): 390×510 in 720p,
+	// 1,5× abgeleitet in 1080p. Nicht den linken Ambos near (152, 504) klicken.
 )
 
 func (a *townPreparationAdapter) mercenaryPolicy() town.MercenaryPolicy {
@@ -520,16 +519,21 @@ func (h *townPreparationStepHandler) tickRepair(ctx context.Context, state world
 			return town.InteractionResult{Status: town.InteractionFailed, Reason: "charsi_repair_shop_closed", Done: true}
 		}
 		window, ok := h.adapter.controller.Window()
-		if !ok || window.ClientWidth != 1280 || window.ClientHeight != 720 {
+		if !ok {
 			return town.InteractionResult{Status: town.InteractionFailed, Reason: "charsi_repair_resolution_invalid", Done: true}
 		}
+		profile, profileErr := screen.Resolve(window.ClientWidth, window.ClientHeight)
+		if profileErr != nil {
+			return town.InteractionResult{Status: town.InteractionFailed, Reason: "charsi_repair_resolution_invalid", Done: true}
+		}
+		repairPoint := profile.Town.CharsiRepairAll
 		if !h.repairMoved {
-			if err := h.adapter.controller.MoveTo(charsiRepairAllX, charsiRepairAllY); err != nil {
-				h.adapter.log.Error("charsi repair move failed", "error", err, "x", charsiRepairAllX, "y", charsiRepairAllY)
+			if err := h.adapter.controller.MoveTo(repairPoint.X, repairPoint.Y); err != nil {
+				h.adapter.log.Error("charsi repair move failed", "error", err, "x", repairPoint.X, "y", repairPoint.Y)
 				return town.InteractionResult{Status: town.InteractionFailed, Reason: "charsi_repair_click_failed", Done: true}
 			}
 			h.repairMoved = true
-			h.adapter.log.Info("charsi repair all move", "x", charsiRepairAllX, "y", charsiRepairAllY, "why", "repair_all")
+			h.adapter.log.Info("charsi repair all move", "x", repairPoint.X, "y", repairPoint.Y, "why", "repair_all")
 			return town.InteractionResult{Status: town.InteractionAction, Action: "repair_move", Vendor: town.AnchorCharsi}
 		}
 		if !h.repairClicked {
@@ -1008,8 +1012,8 @@ func (i *townItemServiceInput) Sell(unitID uint32) error {
 		return fmt.Errorf("akara sell gate failed for UnitID %d", unitID)
 	}
 	window, ok := i.controller.Window()
-	if !ok || window.ClientWidth != 1280 || window.ClientHeight != 720 {
-		return fmt.Errorf("akara sell requires 1280x720")
+	if !ok || !screen.IsSupported(window.ClientWidth, window.ClientHeight) {
+		return fmt.Errorf("akara sell requires a supported resolution (%s)", screen.SupportedSizeList())
 	}
 	x := i.cfg.InventoryLeft + item.GridX*i.cfg.InventoryCellW + i.cfg.InventoryCellW/2
 	y := i.cfg.InventoryTop + item.GridY*i.cfg.InventoryCellH + i.cfg.InventoryCellH/2

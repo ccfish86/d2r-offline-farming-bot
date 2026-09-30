@@ -297,6 +297,23 @@ func BuildDefaultBundle(sourceConfigsRoot, bundleRoot string) error {
 			return err
 		}
 	}
+	// Die 1080p-Globalkanzer sind optionale Erstausstattung: ein frischer Root
+	// kopiert ui-1080/*.png nur, wenn die Quell-Confs sie bereits enthalten.
+	// Fehlen sie, muss der Nutzer sie im 1080p-Client über den Assistenten
+	// nach Erfassung in den installierten Root schreiben; der Root bleibt
+	// dadurch auch mit ausschließlich 720p-Vorlagen gültig.
+	for _, name := range []string{"character-play.png", "difficulty-dialog.png"} {
+		source := filepath.Join(sourceConfigsRoot, "ui-1080", name)
+		if _, statErr := os.Lstat(source); statErr != nil {
+			if !errors.Is(statErr, fs.ErrNotExist) {
+				return statErr
+			}
+			continue
+		}
+		if err := copyRegularFile(source, filepath.Join(bundleRoot, "configs", "ui-1080", name)); err != nil {
+			return err
+		}
+	}
 	// Namensgebundene Charakterbilder sind benutzerbestätigte Laufzeitbelege.
 	// Ein frischer Root darf ausschließlich die beiden globalen UI-Belege
 	// erhalten, damit die Charaktereinrichtung nicht still übersprungen wird.

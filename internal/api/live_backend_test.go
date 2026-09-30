@@ -113,6 +113,22 @@ func TestLiveBackendProjectsCurrentRecoveryStep(t *testing.T) {
 	}
 }
 
+func TestLiveBackendProjectsSupportedClientResolutions(t *testing.T) {
+	// The status DTO must faithfully carry either supported client size (720p and 1080p)
+	// without applying a resolution gate of its own.
+	publisher := telemetry.NewLivePublisher(16, 4)
+	backend := &LiveBackend{publisher: publisher, status: StatusDTO{Queue: QueueStatusDTO{Entries: []string{}, DefaultEntries: []string{}}}}
+	for _, size := range [][2]int{{1280, 720}, {1920, 1080}} {
+		backend.UpdateRuntime(app.UIStatusSnapshot{
+			ProcessState: "attached", PID: 42, WindowBound: true, ClientWidth: size[0], ClientHeight: size[1],
+		})
+		got := backend.Status().D2R
+		if got.ClientWidth != size[0] || got.ClientHeight != size[1] || !got.WindowBound {
+			t.Fatalf("client size = %dx%d bound=%v, want %dx%d", got.ClientWidth, got.ClientHeight, got.WindowBound, size[0], size[1])
+		}
+	}
+}
+
 func TestLiveBackendProjectsStatusAndMeaningfulEvents(t *testing.T) {
 	cfg, err := config.Load("../../configs/config.example.yaml")
 	if err != nil {

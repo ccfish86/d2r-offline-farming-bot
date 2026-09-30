@@ -5,14 +5,11 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
-const (
-	personalStashClientWidth  = 1280
-	personalStashClientHeight = 720
-	personalStashOpenTimeout  = 2500 * time.Millisecond
-)
+const personalStashOpenTimeout = 2500 * time.Millisecond
 
 var personalStashApproachOffsets = []world.Position{
 	{X: 10, Y: 18},
@@ -113,7 +110,7 @@ func (a *PersonalStashActions) Tick(ctx context.Context, state world.State) Pers
 		return PersonalStashResult{Status: PersonalStashInputError, Reason: "personal stash actions not wired", Done: true}
 	}
 	win, ok := a.input.Window()
-	if !ok || win.ClientWidth != personalStashClientWidth || win.ClientHeight != personalStashClientHeight {
+	if !ok || !screen.IsSupported(win.ClientWidth, win.ClientHeight) {
 		a.Reset()
 		return PersonalStashResult{Status: PersonalStashUnsupportedResolution, Reason: string(PersonalStashUnsupportedResolution), Done: true}
 	}

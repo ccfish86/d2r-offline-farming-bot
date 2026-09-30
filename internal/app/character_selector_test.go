@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/input"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 )
 
 func TestCharacterNavigationHomeDownAndStableMatch(t *testing.T) {
@@ -108,6 +109,7 @@ func TestCharacterNameAnchorIgnoresMutableLevelAndRejectsDifferentName(t *testin
 }
 
 func TestCharacterSelectionRowRectFollowsVisibleSelection(t *testing.T) {
+	profile720 := screen.Profile720()
 	cases := map[int]image.Rectangle{
 		0: phase16CharacterAnchorRect,
 		1: image.Rect(1035, 108, 1245, 168),
@@ -116,9 +118,17 @@ func TestCharacterSelectionRowRectFollowsVisibleSelection(t *testing.T) {
 		9: image.Rect(1035, 528, 1245, 588),
 	}
 	for downSteps, want := range cases {
-		if got := characterSelectionRowRect(downSteps); got != want {
+		if got := characterSelectionRowRect(profile720, downSteps); got != want {
 			t.Fatalf("downSteps=%d rect=%v, want %v", downSteps, got, want)
 		}
+	}
+	// 1080p: 1,5× abgeleitete Ankergeometrie (210×60 → 315×90, stride 60 → 90).
+	profile1080 := screen.Profile1080()
+	if got := characterSelectionRowRect(profile1080, 0); got != profile1080.Menu.CharacterAnchorRect {
+		t.Fatalf("1080p row0 rect=%v, want %v", got, profile1080.Menu.CharacterAnchorRect)
+	}
+	if got, want := characterSelectionRowRect(profile1080, 1), profile1080.Menu.CharacterAnchorRect.Add(image.Pt(0, profile1080.Menu.CharacterRowStride)); got != want {
+		t.Fatalf("1080p row1 rect=%v, want %v", got, want)
 	}
 }
 

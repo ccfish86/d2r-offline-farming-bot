@@ -56,7 +56,8 @@
     "profiles": {
       "necro_bone_spear": "骨系死灵法师",
       "paladin_hammerdin": "锤骑",
-      "sorceress_blizzard": "暴风雪法师"
+      "sorceress_blizzard": "暴风雪法师",
+      "sorceress_nova": "闪电新星法师"
     }
   },
   "common": {
@@ -1302,7 +1303,7 @@
     },
     "restartAdmin": "以管理员身份重启应用",
     "safetyTitle": "安全优先于便利",
-    "windowMode": "以 1280×720 的窗口模式运行 D2R。",
+    "windowMode": "以 1280×720 或 1920×1080 的窗口模式运行 D2R。",
     "pauseStop": "{{pause}}：路线结束后暂停；{{stop}}：路线结束后停止。",
     "emergency": "{{key}}：立即紧急停止，不保证“保存并退出”。",
     "recordingFinish": "{{key}}：结束正在进行的路线录制。",
@@ -1533,7 +1534,7 @@
     "gameStartFailed": "无法安全开始游戏。D2R 必须处于罗格营地或离线角色选择界面，机器人才能开始游戏。",
     "gameExitFailed": "无法安全退出游戏。会话已停止。",
     "startTownNormalizationFailed": "返回第一幕失败。",
-    "unsupportedResolution": "D2R 正以 {{actual_width}} × {{actual_height}} 运行。请将窗口模式设为 {{expected_width}} × {{expected_height}}。",
+    "unsupportedResolution": "D2R 正以 {{actual_width}} × {{actual_height}} 运行。请将窗口模式设为受支持的分辨率（1280×720 或 1920×1080）。",
     "runCatalogRefreshFailed": "无法加载路线可用性。",
     "routeUnavailable": "路线管理当前不可用。",
     "routeRecordingContext": "录制选定的角色是 {{character}}，但 D2R 中确认的仍是 {{selected_character}}。请在仪表盘选择正确的角色和实际难度，点击“在 D2R 中使用”，然后重新开始录制。",

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/input"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
@@ -148,9 +149,14 @@ func (w *WaypointActions) SelectWaypointTarget(ctx context.Context, state world.
 		return WaypointActionResult{Status: WaypointActionUIUnconfirmed, Reason: string(WaypointActionUIUnconfirmed), Done: true}
 	}
 	window, bound := w.input.Window()
-	if !bound || window.ClientWidth != action.ClientWidth || window.ClientHeight != action.ClientHeight {
+	if !bound {
 		return WaypointActionResult{Status: WaypointActionUnsupportedResolution, Reason: string(WaypointActionUnsupportedResolution), Done: true}
 	}
+	profile, profileErr := screen.Resolve(window.ClientWidth, window.ClientHeight)
+	if profileErr != nil {
+		return WaypointActionResult{Status: WaypointActionUnsupportedResolution, Reason: string(WaypointActionUnsupportedResolution), Done: true}
+	}
+	action = action.ForProfile(profile)
 	if !w.menuOpenReady(state, now) {
 		return WaypointActionResult{Status: WaypointActionPending}
 	}

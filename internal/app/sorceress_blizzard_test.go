@@ -11,6 +11,7 @@ import (
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/pathing"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/profile"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/profile/sorceressblizzard"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/profile/sorceressnova"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/tasks"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
@@ -152,8 +153,11 @@ func TestSorceressBlizzardSetupRuntimeAndCowPreflight(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !preview.Supported || preview.DefaultProfileID != sorceressblizzard.ID || len(preview.Profiles) != 1 || len(preview.Profiles[0].SupportedRuns) != 6 || len(preview.Profiles[0].RequiredSkills) != 6 || !preview.Profiles[0].RequiresMercenary {
+	if !preview.Supported || preview.DefaultProfileID != sorceressblizzard.ID || len(preview.Profiles) != 2 || len(preview.Profiles[0].SupportedRuns) != 6 || len(preview.Profiles[0].RequiredSkills) != 6 || !preview.Profiles[0].RequiresMercenary {
 		t.Fatalf("setup=%+v", preview)
+	}
+	if preview.Profiles[0].ID != sorceressblizzard.ID || preview.Profiles[1].ID != sorceressnova.ID || len(preview.Profiles[1].SupportedRuns) != 6 || len(preview.Profiles[1].RequiredSkills) != 6 || !preview.Profiles[1].RequiresMercenary {
+		t.Fatalf("sorceress profiles=%+v", preview.Profiles)
 	}
 	bindingsConfig := config.InputBindingsConfig{Skills: map[string]config.SkillBindingConfig{
 		"teleport": {Key: "f1", Button: "right"}, "town_portal": {Key: "f2", Button: "right"}, "blizzard": {Key: "f3", Button: "right"}, "static_field": {Key: "f4", Button: "right"}, "frozen_armor": {Key: "f5", Button: "right"}, "ice_blast": {Key: "f6", Button: "right"},

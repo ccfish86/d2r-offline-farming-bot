@@ -5,6 +5,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
@@ -30,20 +31,10 @@ const (
 	WaypointTargetRogueEncampment WaypointTargetID = "rogue_encampment"
 )
 
-const (
-	waypointClientWidth  = 1280
-	waypointClientHeight = 720
-	waypointTabY         = 148
-	waypointAct1TabX     = 159
-	// Act-tab X candidates use the measured Act-1→Act-3 spacing of 57 px.
-	// Live 1280×720 calibration must confirm ExpectedAreaID before shipping new targets.
-	waypointAct2TabX  = 216
-	waypointAct3TabX  = 273
-	waypointAct4TabX  = 330
-	waypointAct5TabX  = 387
-	waypointRowX      = 200
-	waypointTabSettle = 200 * time.Millisecond
-)
+// Die Wegpunkt-Geometrie (Tab-/Zeilen-Koordinaten und Client-Größe) lebt jetzt
+// zentral in internal/screen (Profile720/Profile1080). Nur die Tab-Settle-Zeit
+// bleibt hier, weil sie kein räumlicher Wert ist.
+const waypointTabSettle = 200 * time.Millisecond
 
 // WaypointTargetAction is one immutable, resolution-bound waypoint menu action.
 // Coordinates are client-relative and never authorize input without the
@@ -52,6 +43,7 @@ type WaypointTargetAction struct {
 	ID             WaypointTargetID `json:"id"`
 	Name           string           `json:"name"`
 	Act            int              `json:"act"`
+	Row            int              `json:"row"`
 	TabX           int              `json:"tab_x"`
 	TabY           int              `json:"tab_y"`
 	RowX           int              `json:"row_x"`
@@ -60,6 +52,19 @@ type WaypointTargetAction struct {
 	ClientHeight   int              `json:"client_height"`
 	SettleMs       int64            `json:"settle_ms"`
 	ExpectedAreaID world.AreaID     `json:"expected_area_id"`
+}
+
+// ForProfile rebuilt die Aktion-Geometrie aus dem aufgelösten Auflösungsprofil.
+// Act und Row bleiben semantisch erhalten; TabX/TabY/RowX/RowY und die
+// Client-Größe folgen dem Profil (720p unverändert, 1080p 1,5× abgeleitet).
+func (a WaypointTargetAction) ForProfile(p screen.Profile) WaypointTargetAction {
+	a.TabX = p.WaypointTabX(a.Act)
+	a.TabY = p.Waypoint.TabY
+	a.RowX = p.Waypoint.RowX
+	a.RowY = p.WaypointRowY(a.Row)
+	a.ClientWidth = p.Size.X
+	a.ClientHeight = p.Size.Y
+	return a
 }
 
 // WaypointTargetRegistry stores validated waypoint actions by stable target ID.
@@ -109,28 +114,11 @@ func DefaultWaypointTargetRegistry() *WaypointTargetRegistry {
 }
 
 func waypointTargetAction(id WaypointTargetID, name string, act, row int, area world.AreaID) WaypointTargetAction {
-	tabX := waypointActTabX(act)
-	return WaypointTargetAction{
-		ID: id, Name: name, Act: act, TabX: tabX, TabY: waypointTabY,
-		RowX: waypointRowX, RowY: 158 + (row-1)*41 + 20,
-		ClientWidth: waypointClientWidth, ClientHeight: waypointClientHeight,
+	base := WaypointTargetAction{
+		ID: id, Name: name, Act: act, Row: row,
 		SettleMs: waypointTabSettle.Milliseconds(), ExpectedAreaID: area,
 	}
-}
-
-func waypointActTabX(act int) int {
-	switch act {
-	case 2:
-		return waypointAct2TabX
-	case 3:
-		return waypointAct3TabX
-	case 4:
-		return waypointAct4TabX
-	case 5:
-		return waypointAct5TabX
-	default:
-		return waypointAct1TabX
-	}
+	return base.ForProfile(screen.Profile720())
 }
 
 // Action returns a registered target action.

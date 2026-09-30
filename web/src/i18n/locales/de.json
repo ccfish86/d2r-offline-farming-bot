@@ -56,7 +56,8 @@
     "profiles": {
       "necro_bone_spear": "Knochen-Totenbeschwörer",
       "paladin_hammerdin": "Hammerdin",
-      "sorceress_blizzard": "Blizzard-Zauberin"
+      "sorceress_blizzard": "Blizzard-Zauberin",
+      "sorceress_nova": "Blitz-Nova-Zauberin"
     }
   },
   "common": {
@@ -1302,7 +1303,7 @@
     },
     "restartAdmin": "App als Administrator neu starten",
     "safetyTitle": "Safety vor Komfort",
-    "windowMode": "D2R im Fenstermodus mit 1280×720 verwenden.",
+    "windowMode": "D2R im Fenstermodus mit 1280×720 oder 1920×1080 verwenden.",
     "pauseStop": "{{pause}}: Pause nach der Route; {{stop}}: Stopp nach der Route.",
     "emergency": "{{key}}: sofortiger Emergency Stop ohne Save-&-Exit-Garantie.",
     "recordingFinish": "{{key}}: laufende Routenaufnahme beenden.",
@@ -1533,7 +1534,7 @@
     "gameStartFailed": "Das Spiel konnte nicht sicher gestartet werden. D2R muss im Rogue Encampment stehen oder auf dem Offline-Charakterbildschirm, damit der Bot das Spiel öffnet.",
     "gameExitFailed": "Das Spiel konnte nicht sicher beendet werden. Die Session wurde gestoppt.",
     "startTownNormalizationFailed": "Die Rückkehr nach Akt 1 ist fehlgeschlagen.",
-    "unsupportedResolution": "D2R läuft in {{actual_width}} × {{actual_height}}. Stelle Fenster-Modus {{expected_width}} × {{expected_height}} ein.",
+    "unsupportedResolution": "D2R läuft in {{actual_width}} × {{actual_height}}. Stelle Fenster-Modus auf eine unterstützte Auflösung (1280×720 oder 1920×1080) ein.",
     "runCatalogRefreshFailed": "Die verfügbaren Routen konnten nicht geladen werden.",
     "routeUnavailable": "Die Routenverwaltung ist derzeit nicht verfügbar.",
     "routeRecordingContext": "Für die Aufnahme ist {{character}} ausgewählt, in D2R ist noch {{selected_character}} bestätigt. Wähle im Dashboard den richtigen Charakter und die tatsächliche Schwierigkeit und klicke auf „In D2R verwenden“. Starte danach die Aufnahme erneut.",

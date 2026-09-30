@@ -16,23 +16,23 @@ import (
 const combatMonsterMaxHoverAttempts = 5
 
 type combatAdapter struct {
-	log                 *slog.Logger
-	input               inputController
-	bindings            configBindingSource
-	projector           pathing.RelativeProjector
-	hoverProbe          pathing.ClickConfig
-	forceMoveKey        string
-	interval            time.Duration
-	lastAction          time.Time
-	lastBlizzardCast    time.Time
-	lastSorceressCast   time.Time
-	lastTeleportCast    time.Time
-	movementInterval    time.Duration
-	skills              *SkillSelector
-	selector            *RightSkillSelector
-	pendingTargetUnitID uint32
-	hoverProbeAttempt   int
-	attackHeld          bool
+	log                  *slog.Logger
+	input                inputController
+	bindings             configBindingSource
+	projector            pathing.RelativeProjector
+	hoverProbe           pathing.ClickConfig
+	forceMoveKey         string
+	interval             time.Duration
+	lastAction           time.Time
+	lastPrimarySpellCast time.Time
+	lastSorceressCast    time.Time
+	lastTeleportCast     time.Time
+	movementInterval     time.Duration
+	skills               *SkillSelector
+	selector             *RightSkillSelector
+	pendingTargetUnitID  uint32
+	hoverProbeAttempt    int
+	attackHeld           bool
 }
 
 type verifiedCombatInput interface {
@@ -312,10 +312,27 @@ func (c *combatAdapter) monsterHoldCursor(player world.Player, target world.Mons
 	return clientX, clientY, "", true, nil
 }
 
+// sorceressPrimaryAttack erkennt den Hauptangriff eines Zaubers mit echter
+// Zauberverzögerung, der im Blizzard- wie im Nova-Profil über eine stets fertige
+// Einzelschluss-Brücke überbrückt wird.
+func sorceressPrimaryAttack(skillID uint16) bool {
+	return skillID == memory.MustSkillID("blizzard") || skillID == memory.MustSkillID("nova")
+}
+
+// sorceressBridgeAttack liefert die Brücke für den jeweiligen Hauptangriff:
+// Eisstoß für Blizzard, Kettenblitz für Nova.
+func sorceressBridgeAttack(primary uint16) uint16 {
+	if primary == memory.MustSkillID("nova") {
+		return memory.MustSkillID("chain_lightning")
+	}
+	return memory.MustSkillID("ice_blast")
+}
+
 func (c *combatAdapter) CastAttackAtMonster(now time.Time, skillID uint16, player world.Player, target world.Monster) (profile.MonsterCastResult, error) {
 	// Der Task liefert bei jedem Tick ein aktuell lebendes Ziel. Keine UnitID
-	// über eine Blizzard-/Eisstoß-Sequenz festhalten: Blizzard tötet nebenher.
-	rotation := skillID == memory.MustSkillID("blizzard")
+	// über eine Blizzard-/Eisstoß- oder Nova-/Kettenblitz-Sequenz festhalten:
+	// der Hauptangriff tötet nebenher.
+	rotation := sorceressPrimaryAttack(skillID)
 	if rotation {
 		if target.UnitID == 0 {
 			return profile.MonsterCastResult{}, nil
@@ -326,13 +343,15 @@ func (c *combatAdapter) CastAttackAtMonster(now time.Time, skillID uint16, playe
 		if !c.lastSorceressCast.IsZero() && !now.After(c.lastSorceressCast) {
 			return profile.MonsterCastResult{}, nil
 		}
+		primary := skillID
+		bridge := sorceressBridgeAttack(primary)
 		if !c.attackReady(now, skillID) {
-			skillID = memory.MustSkillID("ice_blast")
+			skillID = bridge
 		}
-		// Ein fälliger Blizzard verdrängt eine noch unbestätigte Eisstoß-Auswahl.
+		// Ein fälliger Hauptangriff verdrängt eine noch unbestätigte Brückenauswahl.
 		// Die neue Auswahl benötigt weiterhin die reguläre Memory-Bestätigung.
 		if c.selector != nil && c.selector.pending != skillID &&
-			(c.selector.pending == memory.MustSkillID("ice_blast") || c.selector.pending == memory.MustSkillID("blizzard")) {
+			(c.selector.pending == primary || c.selector.pending == bridge) {
 			c.selector.Reset()
 		}
 	}
@@ -628,7 +647,7 @@ func (c *combatAdapter) Reset() {
 		c.log.Warn("combat reset could not release attack input", "error", err)
 	}
 	c.lastAction = time.Time{}
-	c.lastBlizzardCast = time.Time{}
+	c.lastPrimarySpellCast = time.Time{}
 	c.lastSorceressCast = time.Time{}
 	c.lastTeleportCast = time.Time{}
 	c.pendingTargetUnitID = 0
@@ -655,39 +674,51 @@ func (c *combatAdapter) syncRightSelector() {
 	c.selector.requestedAt = c.skills.requestedAt[SkillSlotRight]
 }
 
-// Blizzard hat eine echte Zauberverzögerung. Teleport und Skillauswahl dürfen
-// diese Frist nicht neu starten, sonst verstreicht der lokale Drei-Sekunden-Clear
-// schon vor dem ersten Angriff. StopAttack und Route-Clear-Reset erhalten sie.
+// Blizzard und Nova haben eine echte Zauberverzögerung. Teleport und
+// Skillauswahl dürfen diese Frist nicht neu starten, sonst verstreicht der
+// lokale Drei-Sekunden-Clear schon vor dem ersten Angriff. StopAttack und
+// Route-Clear-Reset erhalten sie.
 func (c *combatAdapter) attackReady(now time.Time, skillID uint16) bool {
-	if skillID == memory.MustSkillID("ice_blast") {
+	if skillID == memory.MustSkillID("ice_blast") || skillID == memory.MustSkillID("chain_lightning") {
 		return true
 	}
-	if skillID != memory.MustSkillID("blizzard") {
+	if !sorceressPrimaryAttack(skillID) {
 		return c.ready(now)
 	}
 	if now.IsZero() {
 		now = time.Now()
 	}
-	return c.lastBlizzardCast.IsZero() || now.Sub(c.lastBlizzardCast) >= c.interval
+	return c.lastPrimarySpellCast.IsZero() || now.Sub(c.lastPrimarySpellCast) >= c.interval
 }
 
 func (c *combatAdapter) recordAttack(now time.Time, skillID uint16) {
 	c.lastAction = now
-	if skillID == memory.MustSkillID("blizzard") {
-		c.lastBlizzardCast = now
+	if sorceressPrimaryAttack(skillID) {
+		c.lastPrimarySpellCast = now
 	}
-	if skillID == memory.MustSkillID("blizzard") || skillID == memory.MustSkillID("ice_blast") {
+	if sorceressPrimaryAttack(skillID) || skillID == memory.MustSkillID("ice_blast") || skillID == memory.MustSkillID("chain_lightning") {
 		c.lastSorceressCast = now
 	}
 }
 
-// Blizzard's spell delay belongs only to Blizzard. Recovery teleports use the
-// existing pathing cadence and count actual clicks, never selection polling.
+// Die Zauberverzögerung von Blizzard und Nova gehört nur dem Hauptangriff.
+// Recovery-Teleports nutzen die vorhandene Laufkadenz und zählen echte Klicks,
+// nie Abfragen der Skillauswahl.
 func (c *combatAdapter) teleportReady(now time.Time) bool {
-	if _, err := c.bindings.Resolve(memory.MustSkillID("blizzard")); err == nil {
+	if c.bindsSorceressPrimary() {
 		return c.lastTeleportCast.IsZero() || now.Sub(c.lastTeleportCast) >= c.movementInterval
 	}
 	return c.ready(now)
+}
+
+// bindsSorceressPrimary meldet, ob ein Blizzard- oder Nova-Profil gebunden ist.
+func (c *combatAdapter) bindsSorceressPrimary() bool {
+	for _, id := range []uint16{memory.MustSkillID("blizzard"), memory.MustSkillID("nova")} {
+		if _, err := c.bindings.Resolve(id); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 func (c *combatAdapter) ready(now time.Time) bool {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/config"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/input"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
@@ -60,10 +61,21 @@ func TestSelectOfflineDifficulty(t *testing.T) {
 	}
 }
 
-func TestSelectOfflineDifficultyRejectsResolution(t *testing.T) {
+func TestSelectOfflineDifficulty1080pScaledPoint(t *testing.T) {
 	mock := &offlineSelectionMock{window: input.WindowInfo{ClientWidth: 1920, ClientHeight: 1080}}
+	if err := selectOfflineDifficulty(mock, offlineDifficultyNightmare); err != nil {
+		t.Fatal(err)
+	}
+	want, _ := screen.Profile1080().DifficultyPoint(1)
+	if mock.movedX != want.X || mock.movedY != want.Y || mock.clicks != 1 {
+		t.Fatalf("1080p selection = (%d,%d), want (%d,%d) clicks=%d", mock.movedX, mock.movedY, want.X, want.Y, mock.clicks)
+	}
+}
+
+func TestSelectOfflineDifficultyRejectsResolution(t *testing.T) {
+	mock := &offlineSelectionMock{window: input.WindowInfo{ClientWidth: 1600, ClientHeight: 900}}
 	if err := selectOfflineDifficulty(mock, offlineDifficultyHell); err == nil {
-		t.Fatal("expected resolution error")
+		t.Fatal("expected resolution error for unsupported size")
 	}
 }
 

@@ -172,6 +172,7 @@ func (c *ProfilesConfig) applyDefaults() {
 	c.applyNecroBoneSpearDefaults()
 	c.applyPaladinHammerdinDefaults()
 	c.applySorceressBlizzardDefaults()
+	c.applySorceressNovaDefaults()
 }
 
 func (c *ProfilesConfig) applySorceressBlizzardDefaults() {
@@ -190,6 +191,46 @@ func (c *ProfilesConfig) applySorceressBlizzardDefaults() {
 			{Skill: "town_portal", DisplayName: "Stadtportal", Slot: "right"},
 			{Skill: "blizzard", DisplayName: "Blizzard", Slot: "right"},
 			{Skill: "ice_blast", DisplayName: "Eisstoß", Slot: "right"},
+			{Skill: "static_field", DisplayName: "Statikfeld", Slot: "right"},
+			{Skill: "frozen_armor", DisplayName: "Eisrüstung", Slot: "right"},
+		},
+		Hooks: ProfileHooksConfig{
+			TownReady: []ProfileActionConfig{{Skill: "frozen_armor", Target: "self", DelayMs: 5000, SettleMs: 1500}},
+			BossEngage: []ProfileActionConfig{
+				{Skill: "static_field", Target: "self", OncePerEncounter: true, SettleMs: 500},
+				{Skill: "static_field", Target: "self", OncePerEncounter: true, SettleMs: 500},
+				{Skill: "static_field", Target: "self", OncePerEncounter: true, SettleMs: 500},
+			},
+		},
+		Resources: ProfileResourcesConfig{
+			Healing:      ResourceRuleConfig{UseBelowPercent: 65, BeltSlots: []int{1}, CooldownMs: 4000},
+			Mana:         ResourceRuleConfig{UseBelowPercent: 35, BeltSlots: []int{2, 3}, CooldownMs: 4000},
+			Rejuvenation: ResourceRuleConfig{UseBelowPercent: 35, BeltSlots: []int{4}, CooldownMs: 1500},
+			Mercenary:    MercenaryResourceConfig{UseBelowPercent: 50, BeltSlots: []int{1}, CooldownMs: 4000},
+			ThrottleMs:   1500, VerifyMs: 1500,
+		},
+	}
+}
+
+// applySorceressNovaDefaults materialisiert das Nova-Profil. Die Angriffspause
+// ist eine allgemeine, in-game abstimmbare Frist und kein aus skills.txt
+// abgeleiteter Mindestwert; Nova überbrückt sie mit Kettenblitz.
+func (c *ProfilesConfig) applySorceressNovaDefaults() {
+	if _, ok := (*c)["sorceress_nova"]; ok {
+		return
+	}
+	(*c)["sorceress_nova"] = ProfileConfig{
+		CharacterClass: "sorceress", DisplayName: "Nova", Setup: ProfileSetupConfig{Enabled: true, Default: false},
+		RequiresMercenary: true,
+		Combat: ProfileCombatConfig{
+			StandardAttack: "nova", AttackIntervalMs: 1000,
+			EngageDistanceTiles: 15, RepositionDistanceTiles: 22, KillConfirmTicks: 3,
+		},
+		RequiredSkills: []RequiredSkillConfig{
+			{Skill: "teleport", DisplayName: "Teleport", Slot: "right"},
+			{Skill: "town_portal", DisplayName: "Stadtportal", Slot: "right"},
+			{Skill: "nova", DisplayName: "Nova", Slot: "right"},
+			{Skill: "chain_lightning", DisplayName: "Kettenblitz", Slot: "right"},
 			{Skill: "static_field", DisplayName: "Statikfeld", Slot: "right"},
 			{Skill: "frozen_armor", DisplayName: "Eisrüstung", Slot: "right"},
 		},
@@ -605,6 +646,9 @@ func validateProfileCombatAndRequiredSkills(profileID string, profileCfg Profile
 	if profileID == "sorceress_blizzard" {
 		return validateSorceressBlizzardContract(profileCfg, requiredSlots)
 	}
+	if profileID == "sorceress_nova" {
+		return validateSorceressNovaContract(profileCfg, requiredSlots)
+	}
 	return nil
 }
 
@@ -634,6 +678,36 @@ func validateSorceressBlizzardContract(cfg ProfileConfig, slots map[string]strin
 	for _, action := range cfg.Hooks.BossEngage {
 		if action.Skill != "static_field" || action.Target != "self" || !action.OncePerEncounter || action.SettleMs < 500 {
 			return fmt.Errorf("combat_profiles.sorceress_blizzard requires encounter-scoped Static Field self casts with settle_ms >= 500")
+		}
+	}
+	return nil
+}
+
+// validateSorceressNovaContract spiegelt den Blizzard-Vertrag, ersetzt
+// Blizzard durch Nova und Eisstoß durch Kettenblitz und verzichtet bewusst auf
+// eine aus skills.txt abgeleitete Angriffspause: Nova nutzt die allgemeine,
+// in-game abstimmbare attack_interval_ms ohne Mindestwert.
+func validateSorceressNovaContract(cfg ProfileConfig, slots map[string]string) error {
+	if cfg.CharacterClass != "sorceress" || cfg.Combat.StandardAttack != "nova" || !cfg.RequiresMercenary {
+		return fmt.Errorf("combat_profiles.sorceress_nova requires sorceress, Nova and a mercenary")
+	}
+	if len(slots) != 6 {
+		return fmt.Errorf("combat_profiles.sorceress_nova requires exactly six duty skills")
+	}
+	for _, skill := range []string{"teleport", "town_portal", "nova", "chain_lightning", "static_field", "frozen_armor"} {
+		if slots[skill] != "right" {
+			return fmt.Errorf("combat_profiles.sorceress_nova required skill %q must use slot right", skill)
+		}
+	}
+	if len(cfg.Hooks.TownReady) != 1 || cfg.Hooks.TownReady[0].Skill != "frozen_armor" || cfg.Hooks.TownReady[0].Target != "self" {
+		return fmt.Errorf("combat_profiles.sorceress_nova requires Frozen Armor as town self buff")
+	}
+	if len(cfg.Hooks.BossEngage) < 2 || len(cfg.Hooks.BossEngage) > 3 {
+		return fmt.Errorf("combat_profiles.sorceress_nova requires two or three Static Field casts")
+	}
+	for _, action := range cfg.Hooks.BossEngage {
+		if action.Skill != "static_field" || action.Target != "self" || !action.OncePerEncounter || action.SettleMs < 500 {
+			return fmt.Errorf("combat_profiles.sorceress_nova requires encounter-scoped Static Field self casts with settle_ms >= 500")
 		}
 	}
 	return nil

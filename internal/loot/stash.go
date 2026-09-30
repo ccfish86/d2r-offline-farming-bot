@@ -7,12 +7,8 @@ import (
 	"time"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/input"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
-)
-
-const (
-	stashClientWidth  = 1280
-	stashClientHeight = 720
 )
 
 // StashConfig controls personal-inventory coordinates and Memory verification timeouts.
@@ -264,5 +260,5 @@ func (e *StashExecutor) failActive(reason string) StashResult {
 
 func (e *StashExecutor) supportedResolution() bool {
 	win, ok := e.input.Window()
-	return ok && win.ClientWidth == stashClientWidth && win.ClientHeight == stashClientHeight
+	return ok && screen.IsSupported(win.ClientWidth, win.ClientHeight)
 }

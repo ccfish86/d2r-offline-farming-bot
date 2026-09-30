@@ -11,6 +11,14 @@ import (
 
 const sorceressCombatIdleTimeout = 2 * time.Second
 
+// usesSorceressAimableClear meldet die Profile, die den anvisierbaren
+// Einzelziel-Clear mit zweisekündiger Idle-Recovery und dem Boss-Cast gegen
+// eine lebende UnitID nutzen: Blizzard und Nova. Beide Zauberinnen wirken
+// Flächenangriffe über dieselbe Pipeline; nur der Standardangriff unterscheidet sich.
+func usesSorceressAimableClear(profileID string) bool {
+	return profileID == "sorceress_blizzard" || profileID == "sorceress_nova"
+}
+
 // RouteThreatTickResult reports the exclusive route action selected for one tick.
 type RouteThreatTickResult struct {
 	State         RouteThreatState
@@ -268,7 +276,7 @@ func (c *RouteThreatController) Tick(
 		mode = profile.RouteClearThreat
 		targetFound = true
 	}
-	if combat.Profile == "sorceress_blizzard" {
+	if usesSorceressAimableClear(combat.Profile) {
 		idleTarget := target
 		if !targetFound {
 			idleTarget = assessment.RouteTarget

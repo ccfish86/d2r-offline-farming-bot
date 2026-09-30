@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
@@ -76,7 +77,7 @@ func (p *cowPreflight) tick(state world.State, setupRouteID, sweepRouteID string
 func evaluateCowPreflight(cfg CowConfig, state world.State, setupRouteID, sweepRouteID string, windowWidth, windowHeight int) (string, string) {
 	if !state.Identity.Valid || !strings.EqualFold(state.Identity.CharacterName, cfg.Character) ||
 		!cfg.ExpectedClassKnown || state.Identity.Class != cfg.ExpectedClass || !strings.EqualFold(cfg.Difficulty, "hell") ||
-		windowWidth != cfg.ClientWidth || windowHeight != cfg.ClientHeight || state.Area.ID != world.RogueEncampment {
+		!screen.IsSupported(windowWidth, windowHeight) || state.Area.ID != world.RogueEncampment {
 		return CowReasonScopeUnsupported, cowPreflightSignature(state)
 	}
 	if strings.TrimSpace(setupRouteID) == "" || strings.TrimSpace(sweepRouteID) == "" || !cfg.HasTownServices {

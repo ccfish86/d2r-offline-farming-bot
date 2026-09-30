@@ -97,7 +97,7 @@ func (e *Executor) SetTelemetry(sink Telemetry) {
 
 // ConfigureRouteClear bindet Strategie, optionalen einmaligen Opener und
 // Standardangriff an die gemeinsame Kampfoberfläche ohne eigene Bewegung.
-// Necromancer verwendet Amplify Damage als Opener. Hammerdin und Blizzard
+// Necromancer verwendet Amplify Damage als Opener. Hammerdin, Blizzard und Nova
 // verwenden openerSkillID 0 und ausschließlich ihren Standardangriff.
 func (e *Executor) ConfigureRouteClear(strategy RouteClearStrategy, openerSkillID, attackSkillID uint16, actions RouteCombatActions) error {
 	if e == nil || strategy != RouteClearSingleTarget || attackSkillID == 0 || actions == nil {
@@ -108,7 +108,7 @@ func (e *Executor) ConfigureRouteClear(strategy RouteClearStrategy, openerSkillI
 		if openerSkillID == 0 {
 			return fmt.Errorf("profile route clear requires single_target, opener skill, attack skill, and combat actions")
 		}
-	case "paladin_hammerdin", "sorceress_blizzard":
+	case "paladin_hammerdin", "sorceress_blizzard", "sorceress_nova":
 		if openerSkillID != 0 {
 			return fmt.Errorf("profile %s route clear does not use a curse opener", e.definition.ID)
 		}

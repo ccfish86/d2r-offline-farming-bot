@@ -30,6 +30,8 @@ Hammerdin folgt dem gemeinsamen Mephisto-Standardangriff statt dieses Necro-Proj
 
 Das Profil `sorceress_blizzard` verwendet für den Boss denselben Anker-, Projektions- und einzelnen Annäherungspfad wie Bone Spear, greift aber mit Blizzard an. Statikfeld wird gegen Nihlathak nicht verwendet. Nach dem Kill bleibt der begrenzte 30-Tile-Cleanup aktiv, mit Blizzard ohne Fluch und ohne Kadaverexplosion. Seine Grenzen bleiben 40 gesendete Aktionen, drei freie beziehungsweise nur noch übersprungene Snapshots oder drei Sekunden ohne Aktion. Während der Routenwiedergabe gibt es keinen regulären Kampf. Profilvertrag und Tests sind unter [Zauberin mit Blizzard](sorceress-blizzard.md) beschrieben. Während Blizzards Cooldown verwendet die Zauberin Eisstoß gegen das aktuell gewählte lebende Ziel; Blizzard erhält nach Ablauf seiner Frist wieder Vorrang.
 
+[`sorceress_nova`](sorceress-nova.md) folgt demselben Anker-, Projektions- und Annäherungspfad, greift Nihlathak jedoch mit dem selbstzentrierten Nova an und überbrückt mit Kettenblitz; Statikfeld wird auch hier nicht verwendet.
+
 ### Loot und Rückkehr
 
 `[gems, keys]`; Rückkehr TP → Harrogath → Act-5-Egress → Act 1 → Stash.

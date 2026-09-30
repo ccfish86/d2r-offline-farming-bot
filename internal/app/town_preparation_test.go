@@ -817,13 +817,26 @@ func (m *preparationWindowMock) Window() (input.WindowInfo, bool) {
 }
 
 func TestTickRepairRejectsWrongResolution(t *testing.T) {
-	in := &preparationWindowMock{width: 1920, height: 1080}
+	in := &preparationWindowMock{width: 1600, height: 900}
 	a := &townPreparationAdapter{log: config.NewLogger("error"), driver: in, controller: in}
 	h := &townPreparationStepHandler{adapter: a, stage: "repair"}
 	state := world.State{Valid: true, UI: world.UIState{NPCShopOpen: true}}
 	got := h.Tick(context.Background(), town.PlanStep{Kind: town.StepService, Service: town.ServiceRepair}, state)
 	if got.Reason != "charsi_repair_resolution_invalid" || !got.Done {
 		t.Fatalf("got=%+v", got)
+	}
+}
+
+func TestTickRepairAcceptsSupportedResolutions(t *testing.T) {
+	for _, size := range [][2]int{{1280, 720}, {1920, 1080}} {
+		in := &preparationWindowMock{width: size[0], height: size[1]}
+		a := &townPreparationAdapter{log: config.NewLogger("error"), driver: in, controller: in}
+		h := &townPreparationStepHandler{adapter: a, stage: "repair"}
+		state := world.State{Valid: true, UI: world.UIState{NPCShopOpen: true}}
+		got := h.Tick(context.Background(), town.PlanStep{Kind: town.StepService, Service: town.ServiceRepair}, state)
+		if got.Reason == "charsi_repair_resolution_invalid" || got.Action != "repair_move" {
+			t.Fatalf("%dx%d repair not accepted: %+v", size[0], size[1], got)
+		}
 	}
 }
 

@@ -43,7 +43,9 @@ loot:
     verify_timeout_ms: 1500
     monster_abort_distance_tiles: 12
   stash:
-    # Ausschließlich für exakt 1280x720; Ursprung und Zellgröße stammen aus der live validierten D2R-UI.
+    # Inventurraster in Client-Pixeln; die Werte unten gelten für 1280x720.
+    # Der Bot lässt 1920x1080 zu, aber für exakte Klicks im Inventar/Stash müssen
+    # diese Ursprungs-/Zellwerte am 1080p-Client mit ×1,5 neu kalibriert werden.
     max_retries: 3
     verify_timeout_ms: 1500
     close_timeout_ms: 1500
@@ -52,7 +54,8 @@ loot:
     inventory_cell_width: 33
     inventory_cell_height: 33
   cow_portal_recipe:
-    # Enger Ein-Klick-Vertrag für exakt 1280x720; kein Transmute-Retry.
+    # Enger Ein-Klick-Vertrag; kein Transmute-Retry. inventary/transmute-Koordinaten
+    # unten sind für 1280x720; für 1920x1080 mit ×1,5 am Client nachkalibrieren.
     cube_open_timeout_ms: 3000
     transfer_timeout_ms: 2000
     result_timeout_ms: 5000
@@ -262,6 +265,42 @@ combat_profiles:
       throttle_ms: 1500
       verify_timeout_ms: 1500
 
+  sorceress_nova:
+    character_class: sorceress
+    display_name: Nova
+    setup: {enabled: true, default: false}
+    requires_mercenary: true
+    combat:
+      standard_attack: nova
+      # Allgemeine, in-game abstimmbare Angriffspause. Kein aus skills.txt
+      # abgeleiteter Mindestwert; Nova überbrückt die Pause mit Kettenblitz.
+      attack_interval_ms: 1000
+      engage_distance_tiles: 15
+      reposition_distance_tiles: 22
+      kill_confirm_ticks: 3
+    required_skills:
+      - {skill: teleport, display_name: Teleport, slot: right}
+      - {skill: town_portal, display_name: Stadtportal, slot: right}
+      - {skill: nova, display_name: Nova, slot: right}
+      - {skill: chain_lightning, display_name: Kettenblitz, slot: right}
+      - {skill: static_field, display_name: Statikfeld, slot: right}
+      - {skill: frozen_armor, display_name: Eisrüstung, slot: right}
+    hooks:
+      town_ready:
+        - {skill: frozen_armor, target: self, once_per_game: false, delay_ms: 5000, settle_ms: 1500}
+      # Nur gegen Mephisto, nach bestätigter Annäherung. Zwei oder drei Casts.
+      boss_engage:
+        - {skill: static_field, target: self, once_per_encounter: true, settle_ms: 500}
+        - {skill: static_field, target: self, once_per_encounter: true, settle_ms: 500}
+        - {skill: static_field, target: self, once_per_encounter: true, settle_ms: 500}
+    resources:
+      healing: {use_below_percent: 65, belt_slots: [1], cooldown_ms: 4000}
+      mana: {use_below_percent: 35, belt_slots: [2, 3], cooldown_ms: 4000}
+      rejuvenation: {use_below_percent: 35, belt_slots: [4], cooldown_ms: 1500}
+      mercenary: {enabled: true, use_below_percent: 50, belt_slots: [1], cooldown_ms: 4000}
+      throttle_ms: 1500
+      verify_timeout_ms: 1500
+
 character_setup:
   # Optionaler expliziter Pfad zum Offline-Saveverzeichnis, z. B. ein Mod-Manager-Layout wie
   # "C:\Users\<Name>\Saved Games\Diablo II Resurrected\mods\D2RMM".
@@ -357,7 +396,12 @@ pathing:
   # Ankunftsdistanz (Tiles) für Positions-Ziele
   arrival_distance: 15
   projection:
-    # Spieler-zentrierte Isometrie (Koolo-Modell); kalibriert für 1280×720 windowed.
+    # Spieler-zentrierte Isometrie (Koolo-Modell). Der Bot unterstützt die
+    # Fenstermoden 1280×720 und 1920×1080; playable_center_x/y sind normalisiert
+    # und damit auflösungsunabhängig, tile_width/tile_height sind Pixelwerte und
+    # müssen je Auflösung gesetzt werden:
+    #   1280×720  -> tile_width: 19.8, tile_height: 9.9   (Kalibrierung Koolo)
+    #   1920×1080 -> tile_width: 29.7, tile_height: 14.85 (720p ×1,5, am 1080p-Client nachkalibrieren)
     # Kalibrierung: --pathing-test teleport:TX,TY
     playable_center_x: 0.5
     playable_center_y: 0.52

@@ -48,6 +48,7 @@ var productSkillKeys = map[string]struct{}{
 	"bone_armor": {}, "bone_prison": {}, "bone_spear": {}, "concentration": {},
 	"corpse_explosion": {}, "holy_shield": {}, "teleport": {}, "town_portal": {},
 	"blizzard": {}, "ice_blast": {}, "frozen_armor": {}, "static_field": {},
+	"nova": {}, "chain_lightning": {},
 }
 
 var gameNameSources = []string{

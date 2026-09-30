@@ -6,16 +6,12 @@ import (
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/config"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/input"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/pathing"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 )
 
-// Empfohlene Client-Größe für die Relative-Projektion (Koolo-Kalibrierung 19.8/9.9).
-const (
-	recommendedClientWidth  = 1280
-	recommendedClientHeight = 720
-)
-
-// warnPathingResolution logs a warning when the bound window deviates from the
-// recommended 1280×720 windowed size that the projection defaults are calibrated for.
+// warnPathingResolution meldet eine Warnung, wenn das gebundene Fenster keine
+// unterstützte Auflösung ist. Für unterstützte Profile (720p/1080p) wird nicht
+// gewarnt; die Projektions-Kalibrierung bleibt je Auflösung konfigurierbar.
 func (rt *Runtime) warnPathingResolution() {
 	ctrl, ok := rt.Input.(interface {
 		Window() (input.WindowInfo, bool)
@@ -27,14 +23,14 @@ func (rt *Runtime) warnPathingResolution() {
 	if !ok {
 		return
 	}
-	if win.ClientWidth == recommendedClientWidth && win.ClientHeight == recommendedClientHeight {
+	if screen.IsSupported(win.ClientWidth, win.ClientHeight) {
 		return
 	}
-	rt.Log.Warn("Fenstergröße weicht von der Empfehlung ab — Projektion ggf. ungenau",
+	rt.Log.Warn("Fenstergröße ist keine unterstützte Auflösung — Bot-Klicks ggf. ungenau",
 		"client_width", win.ClientWidth,
 		"client_height", win.ClientHeight,
-		"empfohlen", "1280×720 (windowed)",
-		"hinweis", "tile_width/tile_height und playable_center in pathing.projection kalibrieren",
+		"unterstützt", screen.SupportedSizeList(),
+		"hinweis", "windowed 1280×720 oder 1920×1080; tile_width/tile_height und playable_center in pathing.projection je Auflösung kalibrieren",
 	)
 }
 

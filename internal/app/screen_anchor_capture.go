@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
@@ -20,8 +21,8 @@ type screenCaptureController interface {
 	CaptureClient() (*image.RGBA, error)
 }
 
-// RunScreenAnchorCapture stores one named, read-only 1280x720 D2R client
-// screenshot for narrow Phase-7.3 frontend-anchor calibration.
+// RunScreenAnchorCapture stores one named, read-only supported-resolution D2R
+// client screenshot for narrow Phase-7.3 frontend-anchor calibration.
 func (rt *Runtime) RunScreenAnchorCapture(label string) error {
 	if err := validateUIStateProbeLabel(label); err != nil {
 		return fmt.Errorf("screen anchor label: %w", err)
@@ -46,8 +47,7 @@ func (rt *Runtime) RunScreenAnchorCapture(label string) error {
 
 	rt.Log.Info("screen anchor capture waiting for stable frontend",
 		"label", label,
-		"required_client_width", offlineDifficultyClientWidth,
-		"required_client_height", offlineDifficultyClientHeight,
+		"supported_client_sizes", screen.SupportedSizeList(),
 	)
 	for {
 		select {
@@ -69,7 +69,7 @@ func (rt *Runtime) RunScreenAnchorCapture(label string) error {
 			if stableMenuTicks < offlineExitStableTicks {
 				continue
 			}
-			if err := validateOfflineExitWindow(ctrl); err != nil {
+			if _, err := validateOfflineExitWindow(ctrl); err != nil {
 				return err
 			}
 			if err := ctrl.Focus(); err != nil {

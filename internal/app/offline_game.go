@@ -20,8 +20,6 @@ const (
 	offlineStartTimeout           = 45 * time.Second
 	offlineStartStageTimeout      = 15 * time.Second
 	offlineCharacterSettleDelay   = 1200 * time.Millisecond
-	offlinePlayX                  = 640
-	offlinePlayY                  = 648
 )
 
 // offlineCharacterNamePattern erlaubt Unicode-Buchstaben und -Ziffern, weil D2R offline
@@ -166,29 +164,34 @@ func validateOfflineCharacter(raw string) (string, error) {
 	return name, nil
 }
 
-func offlineDifficultyPoint(difficulty offlineDifficulty) (int, int) {
+func offlineDifficultyIndex(difficulty offlineDifficulty) int {
 	switch difficulty {
 	case offlineDifficultyNormal:
-		return 640, 311
+		return 0
 	case offlineDifficultyNightmare:
-		return 640, 355
+		return 1
 	case offlineDifficultyHell:
-		return 640, 403
+		return 2
 	default:
-		return 0, 0
+		return -1
 	}
 }
 
 func selectOfflineDifficulty(ctrl offlineDifficultyController, difficulty offlineDifficulty) error {
-	x, y := offlineDifficultyPoint(difficulty)
-	if x == 0 || y == 0 {
+	profile, err := validateOfflineExitWindow(ctrl)
+	if err != nil {
+		return err
+	}
+	index := offlineDifficultyIndex(difficulty)
+	pt, ok := profile.DifficultyPoint(index)
+	if !ok {
 		return fmt.Errorf("offline difficulty selection: unsupported difficulty %q", difficulty)
 	}
-	return clickOfflinePoint(ctrl, x, y, string(difficulty)+" difficulty")
+	return clickOfflinePoint(ctrl, pt.X, pt.Y, string(difficulty)+" difficulty")
 }
 
 func clickOfflinePoint(ctrl offlineDifficultyController, x, y int, label string) error {
-	if err := validateOfflineExitWindow(ctrl); err != nil {
+	if _, err := validateOfflineExitWindow(ctrl); err != nil {
 		return err
 	}
 	if err := ctrl.Focus(); err != nil {
@@ -204,7 +207,7 @@ func clickOfflinePoint(ctrl offlineDifficultyController, x, y int, label string)
 }
 
 func verifyOfflineAnchor(ctrl offlineDifficultyController, anchors ...screenAnchor) (map[string]float64, error) {
-	if err := validateOfflineExitWindow(ctrl); err != nil {
+	if _, err := validateOfflineExitWindow(ctrl); err != nil {
 		return nil, err
 	}
 	if err := ctrl.Focus(); err != nil {
@@ -264,13 +267,17 @@ func (rt *Runtime) runOfflineDifficultyTest(parent context.Context, rawDifficult
 	if err != nil {
 		return err
 	}
-	return rt.runOfflineDifficultyForCharacter(parent, difficulty, character, 0, false, phase16CharacterAnchorRect)
+	return rt.runOfflineDifficultyForCharacter(parent, difficulty, character, 0, false, image.Rectangle{})
 }
 
 func (rt *Runtime) runOfflineDifficultyForCharacter(parent context.Context, difficulty offlineDifficulty, character string, expectedClass world.CharacterClass, verifyClass bool, characterAnchorRect image.Rectangle) error {
 	ctrl, ok := rt.Input.(offlineDifficultyController)
 	if !ok {
 		return fmt.Errorf("offline game start: controller lacks click or screenshot support")
+	}
+	profile, profileErr := validateOfflineExitWindow(ctrl)
+	if profileErr != nil {
+		return profileErr
 	}
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
@@ -292,14 +299,20 @@ func (rt *Runtime) runOfflineDifficultyForCharacter(parent context.Context, diff
 	machine := &offlineStartMachine{character: character, expectedClass: expectedClass, verifyClass: verifyClass}
 	playClicked, difficultyClicked := false, false
 	characterSlug := strings.ToLower(character)
+	characterRect := characterAnchorRect
+	if characterRect.Empty() {
+		// Legacy RunOfflineDifficultyTest path has no selector-derived row rect;
+		// fall back to the resolved profile's character anchor.
+		characterRect = profile.Menu.CharacterAnchorRect
+	}
 	characterAnchor := screenAnchor{
-		name: "selected_character", path: rt.Config.ResolvePath(filepath.Join("ui", "characters", characterSlug+"-selected.png")), rect: characterAnchorRect,
-		comparisonRegion: characterNameAnchorRegion, maxMeanDifference: characterNameAnchorMaxDifference,
+		name: "selected_character", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "characters", characterSlug+"-selected.png")), rect: characterRect,
+		comparisonRegion: profile.Menu.CharacterNameRegion, maxMeanDifference: characterNameAnchorMaxDifference,
 		brightThreshold: characterNameAnchorBrightThreshold, brightShiftRadius: characterNameAnchorShiftRadius,
 		requireSelectedBorder: true,
 	}
-	playAnchor := screenAnchor{name: "active_play", path: rt.Config.ResolvePath(filepath.Join("ui", "character-play.png")), rect: image.Rect(538, 624, 741, 671)}
-	difficultyAnchor := screenAnchor{name: "difficulty_dialog", path: rt.Config.ResolvePath(filepath.Join("ui", "difficulty-dialog.png")), rect: image.Rect(550, 245, 730, 420)}
+	playAnchor := screenAnchor{name: "active_play", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "character-play.png")), rect: profile.Menu.PlayAnchorRect}
+	difficultyAnchor := screenAnchor{name: "difficulty_dialog", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "difficulty-dialog.png")), rect: profile.Menu.DiaglogRect}
 
 	rt.Log.Info("offline game start waiting for verified character screen", "difficulty", difficulty, "character", character)
 	for {
@@ -335,7 +348,8 @@ func (rt *Runtime) runOfflineDifficultyForCharacter(parent context.Context, diff
 					}
 					return err
 				}
-				if err := clickOfflinePoint(ctrl, offlinePlayX, offlinePlayY, "Play"); err != nil {
+				playPoint := profile.Menu.PlayButton
+				if err := clickOfflinePoint(ctrl, playPoint.X, playPoint.Y, "Play"); err != nil {
 					return err
 				}
 				playClicked = true

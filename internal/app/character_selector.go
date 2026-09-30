@@ -5,8 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"path/filepath"
 	"time"
 
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/config"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
@@ -115,6 +118,10 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 	if !ok {
 		return image.Rectangle{}, fmt.Errorf("character selection: controller lacks click or screenshot support")
 	}
+	profile, profileErr := validateOfflineExitWindow(ctrl)
+	if profileErr != nil {
+		return image.Rectangle{}, profileErr
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	hotkeys, err := rt.startHotkeys(ctx)
@@ -130,12 +137,12 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 		_ = rt.Process.Detach()
 	}()
 	target := screenAnchor{
-		name: "selected_character", path: anchorPath, rect: phase16CharacterAnchorRect,
-		comparisonRegion: characterNameAnchorRegion, maxMeanDifference: characterNameAnchorMaxDifference,
+		name: "selected_character", path: resolveCharacterAnchorPath(rt.Config, profile, anchorPath), rect: profile.Menu.CharacterAnchorRect,
+		comparisonRegion: profile.Menu.CharacterNameRegion, maxMeanDifference: characterNameAnchorMaxDifference,
 		brightThreshold: characterNameAnchorBrightThreshold, brightShiftRadius: characterNameAnchorShiftRadius,
 	}
-	play := screenAnchor{name: "active_play", path: rt.Config.ResolvePath("ui/character-play.png"), rect: image.Rect(538, 624, 741, 671)}
-	dialog := screenAnchor{name: "difficulty_dialog", path: rt.Config.ResolvePath("ui/difficulty-dialog.png"), rect: image.Rect(550, 245, 730, 420)}
+	play := screenAnchor{name: "active_play", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "character-play.png")), rect: profile.Menu.PlayAnchorRect}
+	dialog := screenAnchor{name: "difficulty_dialog", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "difficulty-dialog.png")), rect: profile.Menu.DiaglogRect}
 	// Config.ResolvePath uses paths.config_dir, matching the production anchor root.
 	machine := &characterNavigationMachine{characterCount: characterCount}
 	nextCapture := time.Time{}
@@ -164,7 +171,7 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 			if current.Phase != world.GamePhaseMenu || current.Valid || !rt.Input.Bound() || time.Now().Before(nextCapture) {
 				continue
 			}
-			if err := validateOfflineExitWindow(ctrl); err != nil {
+			if _, err := validateOfflineExitWindow(ctrl); err != nil {
 				return image.Rectangle{}, fmt.Errorf("character selection: %w", err)
 			}
 			status := ctrl.Status()
@@ -200,7 +207,7 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 			}
 			targetMatched := false
 			if machine.homeSent {
-				target.rect = characterSelectionRowRect(machine.downSteps)
+				target.rect = characterSelectionRowRect(profile, machine.downSteps)
 				targetScore, targetErr := matchScreenAnchor(capture, target)
 				if targetErr != nil {
 					return image.Rectangle{}, targetErr
@@ -234,15 +241,25 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 	}
 }
 
-func characterSelectionRowRect(downSteps int) image.Rectangle {
+// resolveCharacterAnchorPath bildet den Katalog-Ankerpfad auf das aktive
+// Auflösungsprofil ab: der Dateiname bleibt, das Template-Verzeichnis folgt
+// profile.TemplatesSubdir. Für 720p ergibt sich derselbe Pfad wie im Katalog
+// (ui/characters/…); für 1080p zeigt er auf ui-1080/characters/….
+func resolveCharacterAnchorPath(cfg *config.Config, profile screen.Profile, anchorPath string) string {
+	if cfg == nil || anchorPath == "" {
+		return anchorPath
+	}
+	return cfg.ResolvePath(filepath.Join(profile.TemplatesSubdir, "characters", filepath.Base(anchorPath)))
+}
+
+func characterSelectionRowRect(profile screen.Profile, downSteps int) image.Rectangle {
 	if downSteps < 0 {
 		downSteps = 0
 	}
-	if downSteps >= characterSelectionVisibleRows {
-		downSteps = characterSelectionVisibleRows - 1
+	if downSteps >= profile.Menu.CharacterVisibleRows {
+		downSteps = profile.Menu.CharacterVisibleRows - 1
 	}
-	offsetY := downSteps * characterSelectionRowStride
-	return phase16CharacterAnchorRect.Add(image.Pt(0, offsetY))
+	return profile.CharacterRowRect(downSteps)
 }
 
 func matchSelectedCharacterBorder(actual image.Image, anchor screenAnchor) (bool, error) {

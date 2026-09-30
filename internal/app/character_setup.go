@@ -279,7 +279,7 @@ func (s *CharacterSetupService) Capture(ctx context.Context, request CharacterSe
 	if err != nil {
 		return CharacterSetupPreview{}, setupUnavailable(err)
 	}
-	if refreshed, ok := findCharacterCatalogEntry(updated, request.Character); !ok || !validPNGSize(refreshed.AnchorPath, phase16CharacterAnchorSize) {
+	if refreshed, ok := findCharacterCatalogEntry(updated, request.Character); !ok || !characterAnchorExists(refreshed.AnchorPath) {
 		return CharacterSetupPreview{}, &CharacterSetupError{Code: "character_capture_failed", Err: fmt.Errorf("published anchor failed re-read")}
 	}
 	return s.Preview(request.Character)
@@ -410,7 +410,7 @@ func containsSetupProfile(profiles []CharacterSetupProfile, id string) bool {
 }
 
 func anchorState(entry CharacterCatalogEntry) CharacterAnchorState {
-	if validPNGSize(entry.AnchorPath, phase16CharacterAnchorSize) {
+	if characterAnchorExists(entry.AnchorPath) {
 		return CharacterAnchorReady
 	}
 	if _, err := os.Stat(entry.AnchorPath); err == nil {

@@ -56,7 +56,8 @@
     "profiles": {
       "necro_bone_spear": "Bone Necromancer",
       "paladin_hammerdin": "Hammerdin",
-      "sorceress_blizzard": "Blizzard Sorceress"
+      "sorceress_blizzard": "Blizzard Sorceress",
+      "sorceress_nova": "Lightning Nova Sorceress"
     }
   },
   "common": {
@@ -1302,7 +1303,7 @@
     },
     "restartAdmin": "Restart app as administrator",
     "safetyTitle": "Safety before convenience",
-    "windowMode": "Use D2R in windowed mode at 1280×720.",
+    "windowMode": "Use D2R in windowed mode at 1280×720 or 1920×1080.",
     "pauseStop": "{{pause}}: pause after route; {{stop}}: stop after route.",
     "emergency": "{{key}}: immediate emergency stop without a Save & Exit guarantee.",
     "recordingFinish": "{{key}}: finish an active route recording.",
@@ -1533,7 +1534,7 @@
     "gameStartFailed": "The game could not be started safely. D2R must be in the Rogue Encampment or on the offline character screen so the bot can open the game.",
     "gameExitFailed": "The game could not be exited safely. The session was stopped.",
     "startTownNormalizationFailed": "The return to Act 1 failed.",
-    "unsupportedResolution": "D2R is running at {{actual_width}} × {{actual_height}}. Set windowed mode to {{expected_width}} × {{expected_height}}.",
+    "unsupportedResolution": "D2R is running at {{actual_width}} × {{actual_height}}. Set windowed mode to a supported resolution (1280×720 or 1920×1080).",
     "runCatalogRefreshFailed": "Route availability could not be loaded.",
     "routeUnavailable": "Route management is currently unavailable.",
     "routeRecordingContext": "Recording is set to {{character}}, but {{selected_character}} is still confirmed in D2R. Select the correct character and actual difficulty on the dashboard and click “Use in D2R”, then start recording again.",

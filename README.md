@@ -40,7 +40,7 @@ Necromancer und Hammerdin sind spielbar. Die [Blizzard-Zauberin](docs/features/s
 - Pickit-Profile, Town (Identifizieren, Verkaufen, Stash), Session-Queue und begrenzte Run-Recovery
 - Desktop-UI auf Deutsch und Englisch, plus Windows-Installer
 
-Auflösung 1280×720. D2R startet der Operator selbst.
+Unterstützte Auflösungen: 1280×720 und 1920×1080, erkannt aus der tatsächlichen Clientfläche des gebundenen Fensters. D2R startet der Operator selbst. Die 1080p-Koordinaten sind 1,5×-abgeleitete Startwerte und müssen am echten 1080p-Client kalibriert werden; die zugehörigen UI-Anker (Play, Difficulty-Dialog, Charakterbelege) sind im 1080p-Client neu zu erfassen (`configs/ui-1080/`), und die Projektion (`pathing.projection`) ist auf die 1080p-Empfehlungswerte anzupassen.
 
 ## Oberfläche
 

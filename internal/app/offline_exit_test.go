@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/input"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
@@ -258,12 +259,16 @@ func TestOfflineExitMachineRestartsSettleWhenPlayerMoves(t *testing.T) {
 
 func TestValidateOfflineExitWindow(t *testing.T) {
 	valid := &offlineSelectionMock{window: input.WindowInfo{ClientWidth: 1280, ClientHeight: 720}}
-	if err := validateOfflineExitWindow(valid); err != nil {
-		t.Fatalf("valid window error = %v", err)
+	if profile, err := validateOfflineExitWindow(valid); err != nil || profile.Size != screen.Size720 {
+		t.Fatalf("720p window error = %v profile = %+v", err, profile)
 	}
-	invalid := &offlineSelectionMock{window: input.WindowInfo{ClientWidth: 1920, ClientHeight: 1080}}
-	if err := validateOfflineExitWindow(invalid); err == nil {
-		t.Fatal("expected geometry error")
+	valid1080 := &offlineSelectionMock{window: input.WindowInfo{ClientWidth: 1920, ClientHeight: 1080}}
+	if profile, err := validateOfflineExitWindow(valid1080); err != nil || profile.Size != screen.Size1080 {
+		t.Fatalf("1080p window error = %v profile = %+v", err, profile)
+	}
+	invalid := &offlineSelectionMock{window: input.WindowInfo{ClientWidth: 1600, ClientHeight: 900}}
+	if _, err := validateOfflineExitWindow(invalid); err == nil {
+		t.Fatal("expected geometry error for unsupported resolution")
 	}
 }
 

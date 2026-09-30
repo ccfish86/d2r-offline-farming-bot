@@ -6,12 +6,11 @@ import (
 	"time"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/input"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
 const (
-	leftoverLegClientWidth  = 1280
-	leftoverLegClientHeight = 720
 	leftoverLegMaxDrops     = 2
 	leftoverLegStageTimeout = 4 * time.Second
 )
@@ -111,7 +110,7 @@ func (e *CowLeftoverLegDrop) Tick(state world.State, now time.Time) CowLeftoverL
 	if now.IsZero() {
 		now = time.Now()
 	}
-	if win, ok := e.input.Window(); !ok || win.ClientWidth != leftoverLegClientWidth || win.ClientHeight != leftoverLegClientHeight {
+	if win, ok := e.input.Window(); !ok || !screen.IsSupported(win.ClientWidth, win.ClientHeight) {
 		return e.fail("cow_leg_drop_failed")
 	}
 	if leftoverBlockingLocation(state) {

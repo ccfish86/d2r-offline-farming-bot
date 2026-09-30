@@ -6,6 +6,8 @@ Phase 8 führt generische, klassenbegrenzte Lifecycle-Hooks und eine profilabhä
 
 [`sorceress_blizzard`](sorceress-blizzard.md) ergänzt die Zauberin für alle sechs Routen. Eisrüstung nutzt `town_ready`; der Profil-Wrapper begrenzt die Statikfeld-Sequenz auf Mephistos ersten Encounter-Hook und bestätigt vorher die Annäherung. Blizzard verwendet den gemeinsamen RMB-Angriff und `single_target`-Route-Clear ohne Fluch oder Kadaverexplosion. Die bestehenden Ressourcen- und Town-Abläufe gelten unverändert. Während Blizzards Cooldown verwendet die Zauberin Eisstoß gegen das aktuell gewählte lebende Ziel; Blizzard erhält nach Ablauf seiner Frist wieder Vorrang.
 
+[`sorceress_nova`](sorceress-nova.md) ist das zweite gleichwertige Zauberin-Profil für alle sechs Routen. Nova ersetzt Blizzard als selbstzentrierter RMB-Flächenangriff, Kettenblitz überbrückt dessen Cooldown, und der Mephisto-Statikfeld-Opener stammt aus dem von beiden Profilen geteilten Executor `internal/profile/sorceressboss/`. Nova erzwingt keinen aus `skills.txt` abgeleiteten Mindestwert und nutzt die allgemeine, in-game abstimmbare `attack_interval_ms`.
+
 ## Ort im Code
 
 - **Paket:** `internal/profile/`

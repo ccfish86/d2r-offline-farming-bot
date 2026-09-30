@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
@@ -17,9 +18,9 @@ var phase16CharacterAnchorRect = image.Rect(1035, 48, 1245, 108)
 
 const characterCaptureMinimumGoldPixels = 80
 
-// CaptureCharacterSelectionAnchor fokussiert ausschließlich das kompatible D2R-Fenster, prüft den Charakterbildschirm und schreibt den markierten 210×60-Beleg.
+// CaptureCharacterSelectionAnchor fokussiert ausschließlich das kompatible D2R-Fenster, prüft den Charakterbildschirm und schreibt den markierten Beleg in der Größe des aufgelösten Auflösungsprofils.
 func (rt *Runtime) CaptureCharacterSelectionAnchor(parent context.Context, targetPath string) error {
-	if validPNGSize(targetPath, phase16CharacterAnchorSize) {
+	if validCharacterAnchorPNG(targetPath) {
 		return &CharacterSetupError{Code: string(Phase16ReasonCharacterAnchorExists), Err: fmt.Errorf("valid character anchor already exists")}
 	}
 	ctrl, ok := rt.Input.(offlineDifficultyController)
@@ -44,8 +45,6 @@ func (rt *Runtime) CaptureCharacterSelectionAnchor(parent context.Context, targe
 	stableMenuTicks := 0
 	focused := false
 	captureAfter := time.Time{}
-	play := screenAnchor{name: "active_play", path: rt.Config.ResolvePath("ui/character-play.png"), rect: image.Rect(538, 624, 741, 671)}
-	dialog := screenAnchor{name: "difficulty_dialog", path: rt.Config.ResolvePath("ui/difficulty-dialog.png"), rect: image.Rect(550, 245, 730, 420)}
 	for {
 		select {
 		case <-ctx.Done():
@@ -65,9 +64,28 @@ func (rt *Runtime) CaptureCharacterSelectionAnchor(parent context.Context, targe
 			if stableMenuTicks < offlineExitStableTicks {
 				continue
 			}
-			if err := validateOfflineExitWindow(ctrl); err != nil {
+			profile, err := validateOfflineExitWindow(ctrl)
+			if err != nil {
 				return fmt.Errorf("character capture window: %w", err)
 			}
+			// Der Anchor wird in das Zielverzeichnis des aktiven Profils geschrieben
+			// (720p: ui/characters/…, 1080p: ui-1080/characters/…).
+			effectiveTarget := resolveCharacterAnchorPath(rt.Config, profile, targetPath)
+			if validCharacterAnchorPNG(effectiveTarget) {
+				return &CharacterSetupError{Code: string(Phase16ReasonCharacterAnchorExists), Err: fmt.Errorf("valid character anchor already exists")}
+			}
+			// Die Vorlagen liegen pro Auflösungsprofil im Unterverzeichnis des
+			// aktiven Profils. Vor der Prüfung wird ihre Existenz und exakte Größe
+			// mit demselben Kriterium wie hasGlobalAnchors validiert, damit eine
+			// fehlende 1080p-Vorlage als verständlicher Hinweis und nicht als roher
+			// ENOENT aus loadScreenAnchor erscheint.
+			playPath := rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "character-play.png"))
+			dialogPath := rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "difficulty-dialog.png"))
+			if !validPNGSize(playPath, profile.Menu.PlayAnchorRect.Size()) || !validPNGSize(dialogPath, profile.Menu.DiaglogRect.Size()) {
+				return fmt.Errorf("die benötigten Oberflächen-Vorlagen für die Fenstergröße %dx%d fehlen oder haben die falsche Größe; bitte die App neu installieren oder ein unterstütztes Fensterformat (1280×720 bzw. 1920×1080) verwenden", profile.Size.X, profile.Size.Y)
+			}
+			play := screenAnchor{name: "active_play", path: playPath, rect: profile.Menu.PlayAnchorRect}
+			dialog := screenAnchor{name: "difficulty_dialog", path: dialogPath, rect: profile.Menu.DiaglogRect}
 			status := ctrl.Status()
 			if !status.Enabled || status.Paused || status.Stopped {
 				return fmt.Errorf("character capture requires enabled, unpaused input")
@@ -91,27 +109,27 @@ func (rt *Runtime) CaptureCharacterSelectionAnchor(parent context.Context, targe
 			if err := verifyCharacterScreenCapture(capture, play, dialog); err != nil {
 				return err
 			}
-			selectedRect, selectionErr := selectedCharacterCaptureRect(capture)
+			selectedRect, selectionErr := selectedCharacterCaptureRect(capture, profile)
 			if selectionErr != nil {
 				return selectionErr
 			}
 			crop := capture.SubImage(selectedRect)
-			if err := writeCharacterAnchorPNG(targetPath, crop); err != nil {
+			if err := writeCharacterAnchorPNG(effectiveTarget, crop, profile.Menu.CharacterAnchorSize); err != nil {
 				return err
 			}
-			if !validPNGSize(targetPath, phase16CharacterAnchorSize) {
+			if !validPNGSize(effectiveTarget, profile.Menu.CharacterAnchorSize) {
 				return fmt.Errorf("character capture PNG re-read failed")
 			}
-			rt.Log.Info("character selection anchor published", "file", filepath.Base(targetPath), "width", 210, "height", 60)
+			rt.Log.Info("character selection anchor published", "file", filepath.Base(effectiveTarget), "width", profile.Menu.CharacterAnchorSize.X, "height", profile.Menu.CharacterAnchorSize.Y)
 			return nil
 		}
 	}
 }
 
-func selectedCharacterCaptureRect(capture image.Image) (image.Rectangle, error) {
+func selectedCharacterCaptureRect(capture image.Image, profile screen.Profile) (image.Rectangle, error) {
 	selected, mostGold := image.Rectangle{}, 0
-	for row := 0; row < characterSelectionVisibleRows; row++ {
-		rect := characterSelectionRowRect(row)
+	for row := 0; row < profile.Menu.CharacterVisibleRows; row++ {
+		rect := profile.CharacterRowRect(row)
 		if rect.In(capture.Bounds()) {
 			if gold := countCharacterBorderGold(capture, rect); gold > mostGold {
 				selected, mostGold = rect, gold
@@ -124,9 +142,9 @@ func selectedCharacterCaptureRect(capture image.Image) (image.Rectangle, error) 
 	return selected, nil
 }
 
-func writeCharacterAnchorPNG(path string, value image.Image) error {
-	if value == nil || value.Bounds().Dx() != phase16CharacterAnchorSize.X || value.Bounds().Dy() != phase16CharacterAnchorSize.Y {
-		return fmt.Errorf("character anchor must be exactly 210x60")
+func writeCharacterAnchorPNG(path string, value image.Image, expected image.Point) error {
+	if value == nil || value.Bounds().Dx() != expected.X || value.Bounds().Dy() != expected.Y {
+		return fmt.Errorf("character anchor must be exactly %dx%d", expected.X, expected.Y)
 	}
 	var encoded bytes.Buffer
 	if err := png.Encode(&encoded, value); err != nil {

@@ -9,6 +9,7 @@ import (
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/config"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/loot"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/pathing"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/tasks"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/telemetry"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/town"
@@ -136,8 +137,8 @@ func (rt *Runtime) runAkaraShopTownTest() error {
 		return err
 	}
 	window, ok := ctrl.Window()
-	if ok && (window.ClientWidth != 1280 || window.ClientHeight != 720) {
-		return fmt.Errorf("town test requires 1280x720, got %dx%d", window.ClientWidth, window.ClientHeight)
+	if ok && !screen.IsSupported(window.ClientWidth, window.ClientHeight) {
+		return fmt.Errorf("town test requires a supported resolution (%s), got %dx%d", screen.SupportedSizeList(), window.ClientWidth, window.ClientHeight)
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -167,8 +168,8 @@ func (rt *Runtime) runAkaraShopTownTest() error {
 	if !ok {
 		return fmt.Errorf("town test: input window not bound")
 	}
-	if window.ClientWidth != 1280 || window.ClientHeight != 720 {
-		return fmt.Errorf("town test requires 1280x720, got %dx%d", window.ClientWidth, window.ClientHeight)
+	if !screen.IsSupported(window.ClientWidth, window.ClientHeight) {
+		return fmt.Errorf("town test requires a supported resolution (%s), got %dx%d", screen.SupportedSizeList(), window.ClientWidth, window.ClientHeight)
 	}
 
 	pathCfg := mapPathingConfig(rt.Config.Pathing)

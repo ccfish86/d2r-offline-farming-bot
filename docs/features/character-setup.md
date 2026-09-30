@@ -37,7 +37,7 @@ Die Dialogauswahl ist unabhängig von der aktiven App-/D2R-Auswahl. Nach Profilb
 - Vorhandensein des namensgebundenen Auswahlbildes;
 - Katalog-, OperatorSettings-, Pickit- und Runtimegeneration für einen konfliktfreien Confirm.
 
-Unterstützung wird ausschließlich aus den Profilmetadaten abgeleitet. Ein bekanntes Saveformat allein macht eine Klasse nicht lauffähig. Freigegeben sind Totenbeschwörer mit `necro_bone_spear`, Paladin mit `paladin_hammerdin` und Zauberin mit [`sorceress_blizzard`](sorceress-blizzard.md). Jedes Profil unterstützt alle sechs aktuellen Routen. Warlock mit Klassen-ID `7` wird als „Hexenmeister“ erkannt, bleibt ohne freigegebenes Profil aber sichtbar und gesperrt.
+Unterstützung wird ausschließlich aus den Profilmetadaten abgeleitet. Ein bekanntes Saveformat allein macht eine Klasse nicht lauffähig. Freigegeben sind Totenbeschwörer mit `necro_bone_spear`, Paladin mit `paladin_hammerdin` und Zauberin mit [`sorceress_blizzard`](sorceress-blizzard.md) (Standard) sowie [`sorceress_nova`](sorceress-nova.md). Jedes Profil unterstützt alle sechs aktuellen Routen. Warlock mit Klassen-ID `7` wird als „Hexenmeister“ erkannt, bleibt ohne freigegebenes Profil aber sichtbar und gesperrt.
 
 ### Einrichtung bestätigen
 
@@ -55,7 +55,7 @@ Vorhandene Benutzerzuordnungen werden weder ergänzt noch sortiert noch übersch
 
 Fehlt der Bildbeleg, zeigt die Oberfläche klare Schritte: D2R starten, Offline-Charakterauswahl öffnen, den genannten Charakter markieren, markiert lassen, zur App zurückkehren und die Erfassung bestätigen. Erst nach der ausdrücklichen Checkbox-Freigabe wird der Command aktiv. Ein frisches Default-Bundle enthält absichtlich keinen namensgebundenen Charakterbeleg; nur ein expliziter Benutzer-Capture oder ein bewusst importierter bestehender Datenroot darf ihn bereitstellen.
 
-`POST /api/v1/characters/selection/capture` verlangt einen inaktiven Supervisor, kompatibles D2R, aktivierten Input, das gebundene Fenster mit exakt 1280×720 Clientfläche und den eindeutig bestätigten Charakterbildschirm. Der Core fokussiert D2R, sucht in den neun sichtbaren 210×60-Listenzeilen den goldenen Auswahlrahmen und veröffentlicht genau diese Zeile als valide PNG-Datei atomar im Configroot. Dadurch darf der markierte Charakter an beliebiger sichtbarer Listenposition stehen. Der Core sendet dabei keine Navigations-, Auswahl-, Play- oder Difficulty-Eingabe und überschreibt keinen bereits gültigen Beleg.
+`POST /api/v1/characters/selection/capture` verlangt einen inaktiven Supervisor, kompatibles D2R, aktivierten Input, das gebundene Fenster mit einer unterstützten Clientfläche (exakt 1280×720 oder 1920×1080) und den eindeutig bestätigten Charakterbildschirm. Der Core löst daraus das aktive Auflösungsprofil, fokussiert D2R, sucht in den neun sichtbaren Listenzeilen (720p 210×60, 1080p 315×90) den goldenen Auswahlrahmen und veröffentlicht genau diese Zeile als valide PNG-Datei atomar im Unterordner des aktiven Profils (`ui/characters/` bzw. `ui-1080/characters/`). Dadurch darf der markierte Charakter an beliebiger sichtbarer Listenposition stehen. Der Core sendet dabei keine Navigations-, Auswahl-, Play- oder Difficulty-Eingabe und überschreibt keinen bereits gültigen Beleg.
 
 ### Kataloginvalidierung
 

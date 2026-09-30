@@ -153,7 +153,7 @@ func (c *runPipeline) tickTravel(ctx context.Context, deps pipelineTravelDeps, s
 			}
 			c.resetRouteProgressUnavailable()
 			assessment := assessThreats(w, progress, c.definition.RouteHostileNPCIDs, c.core.routeCombat)
-			if c.core.combat.Profile == "sorceress_blizzard" && deps.Combat != nil {
+			if usesSorceressAimableClear(c.core.combat.Profile) && deps.Combat != nil {
 				assessment.AimTarget, assessment.AimMode, assessment.AimTargetFound = selectAimableRouteTarget(w, progress, assessment, c.definition.RouteHostileNPCIDs, c.core.routeCombat, deps.Combat, c.travel.routeThreat.combatIdleAvoidUnitID)
 			}
 			if observer, ok := deps.RouteClear.(routeClearObjectiveObserver); ok && observer.ObserveObjectiveProgress(w) {

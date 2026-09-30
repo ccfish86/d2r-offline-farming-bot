@@ -22,7 +22,7 @@ export function presentClassName(id: string, t: AppTranslator): string {
 }
 
 export function presentProfileName(id: string, fallback: string, t: AppTranslator): string {
-  const keys = { necro_bone_spear: "systemCatalog.profiles.necro_bone_spear", paladin_hammerdin: "systemCatalog.profiles.paladin_hammerdin", sorceress_blizzard: "systemCatalog.profiles.sorceress_blizzard" } as const;
+  const keys = { necro_bone_spear: "systemCatalog.profiles.necro_bone_spear", paladin_hammerdin: "systemCatalog.profiles.paladin_hammerdin", sorceress_blizzard: "systemCatalog.profiles.sorceress_blizzard", sorceress_nova: "systemCatalog.profiles.sorceress_nova" } as const;
   const key = keys[id as keyof typeof keys];
   return key ? t(key) : fallback || id;
 }
