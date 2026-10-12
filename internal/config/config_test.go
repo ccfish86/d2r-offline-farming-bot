@@ -55,8 +55,9 @@ func TestLoadExampleConfig(t *testing.T) {
 	}
 	if cfg.Loot.Stash.MaxRetries != 3 || cfg.Loot.Stash.VerifyTimeoutMs != 1500 ||
 		cfg.Loot.Stash.CloseTimeoutMs != 1500 || cfg.Loot.Stash.InventoryLeft != 847 ||
-		cfg.Loot.Stash.InventoryTop != 369 || cfg.Loot.Stash.InventoryCellW != 33 || cfg.Loot.Stash.InventoryCellH != 33 {
-		t.Fatalf("Loot.Stash = %+v, want 1280x720 stash defaults", cfg.Loot.Stash)
+		cfg.Loot.Stash.InventoryTop != 369 || cfg.Loot.Stash.InventoryCellW != 33 || cfg.Loot.Stash.InventoryCellH != 33 ||
+		cfg.Loot.Stash.InventoryRows != 4 {
+		t.Fatalf("Loot.Stash = %+v, want 1280x720 stash defaults (4 inventory rows)", cfg.Loot.Stash)
 	}
 	if cfg.Input.KeyDelayMsMin != 10 {
 		t.Errorf("Input.KeyDelayMsMin = %d, want 10", cfg.Input.KeyDelayMsMin)
@@ -258,6 +259,8 @@ func TestLootStashValidation(t *testing.T) {
 		"loot:\n  stash:\n    max_retries: -1\n",
 		"loot:\n  stash:\n    verify_timeout_ms: -1\n",
 		"loot:\n  stash:\n    inventory_cell_width: -1\n",
+		"loot:\n  stash:\n    inventory_rows: -1\n",
+		"loot:\n  stash:\n    inventory_rows: 9\n",
 	}
 	for _, content := range tests {
 		var cfg Config

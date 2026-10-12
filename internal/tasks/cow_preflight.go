@@ -11,6 +11,10 @@ import (
 
 const cowPreflightStableSnapshots = 3
 
+// cowMaxInventoryRows mirrors loot.maxInventoryRows: the backing grid bound for
+// big-inventory mods. CowConfig.InventoryRows carries the effective height.
+const cowMaxInventoryRows = 8
+
 // Cow preflight terminal reasons are stable queue-facing contracts.
 const (
 	CowReasonScopeUnsupported        = "cow_scope_unsupported"
@@ -35,7 +39,8 @@ type CowConfig struct {
 	Difficulty          string
 	ClientWidth         int
 	ClientHeight        int
-	InventoryLocked     [4][10]bool
+	InventoryLocked     [cowMaxInventoryRows][10]bool
+	InventoryRows       int
 	HasTownPortal       bool
 	HasTeleport         bool
 	RequiredSkillsReady bool
@@ -93,7 +98,7 @@ func evaluateCowPreflight(cfg CowConfig, state world.State, setupRouteID, sweepR
 	if len(cubes) == 0 {
 		return CowReasonCubeMissing, cowPreflightSignature(state)
 	}
-	if len(cubes) != 1 || cubes[0].Width != 2 || cubes[0].Height != 2 || !validInventoryFootprint(cubes[0]) {
+	if len(cubes) != 1 || cubes[0].Width != 2 || cubes[0].Height != 2 || !validInventoryFootprint(cubes[0], cfg.InventoryRows) {
 		return CowReasonCubeAmbiguous, cowPreflightSignature(state)
 	}
 	for row := cubes[0].GridY; row < cubes[0].GridY+cubes[0].Height; row++ {
@@ -111,7 +116,7 @@ func evaluateCowPreflight(cfg CowConfig, state world.State, setupRouteID, sweepR
 			return CowReasonExistingLeg, cowPreflightSignature(state)
 		}
 	}
-	if !cowInventoryCanFitBoth(cfg.InventoryLocked, state.InventoryItems()) {
+	if !cowInventoryCanFitBoth(cfg.InventoryLocked, cfg.InventoryRows, state.InventoryItems()) {
 		return CowReasonInventorySpaceMissing, cowPreflightSignature(state)
 	}
 	hasOperationalTome := false
@@ -130,22 +135,22 @@ func evaluateCowPreflight(cfg CowConfig, state world.State, setupRouteID, sweepR
 	return "", cowPreflightSignature(state)
 }
 
-func cowPersonalInventoryLegs(state world.State) []world.Item {
+func cowPersonalInventoryLegs(state world.State, rows int) []world.Item {
 	legs := make([]world.Item, 0, 1)
 	for _, item := range state.Items {
-		if item.Code == "leg" && item.Location == world.ItemLocationInventory && item.PlayerOwned && item.Page == 0 && validInventoryFootprint(item) {
+		if item.Code == "leg" && item.Location == world.ItemLocationInventory && item.PlayerOwned && item.Page == 0 && validInventoryFootprint(item, rows) {
 			legs = append(legs, item)
 		}
 	}
 	return legs
 }
 
-func cowVisibleNonDroppableLeg(state world.State) bool {
+func cowVisibleNonDroppableLeg(state world.State, rows int) bool {
 	for _, item := range state.Items {
 		if item.Code != "leg" || !visibleCowItemLocation(item.Location) {
 			continue
 		}
-		if item.Location == world.ItemLocationInventory && item.PlayerOwned && item.Page == 0 && validInventoryFootprint(item) {
+		if item.Location == world.ItemLocationInventory && item.PlayerOwned && item.Page == 0 && validInventoryFootprint(item, rows) {
 			continue
 		}
 		return true
@@ -153,8 +158,8 @@ func cowVisibleNonDroppableLeg(state world.State) bool {
 	return false
 }
 
-func cowInventoryLeftoverDroppable(state world.State) bool {
-	return len(cowPersonalInventoryLegs(state)) > 0 && !cowVisibleNonDroppableLeg(state)
+func cowInventoryLeftoverDroppable(state world.State, rows int) bool {
+	return len(cowPersonalInventoryLegs(state, rows)) > 0 && !cowVisibleNonDroppableLeg(state, rows)
 }
 
 func visibleCowItemLocation(location world.ItemLocation) bool {
@@ -167,21 +172,28 @@ func visibleCowItemLocation(location world.ItemLocation) bool {
 	}
 }
 
-func validInventoryFootprint(item world.Item) bool {
+func validInventoryFootprint(item world.Item, rows int) bool {
+	if rows < 1 {
+		rows = 4
+	}
 	return item.GridX >= 0 && item.GridY >= 0 && item.Width > 0 && item.Height > 0 &&
-		item.GridX+item.Width <= 10 && item.GridY+item.Height <= 4
+		item.GridX+item.Width <= 10 && item.GridY+item.Height <= rows
 }
 
 // CowInventoryCanFitRecipeItems reports whether unlocked personal inventory can
-// hold both a 1×3 Wirt's Leg and a 1×2 Town-Portal tome at the same time.
-func CowInventoryCanFitRecipeItems(locked [4][10]bool, items []world.Item) bool {
-	return cowInventoryCanFitBoth(locked, items)
+// hold both a 1×3 Wirt's Leg and a 1×2 Town-Portal tome at the same time. rows
+// is the effective inventory height (vanilla 4, big-inventory mod up to 8).
+func CowInventoryCanFitRecipeItems(locked [cowMaxInventoryRows][10]bool, rows int, items []world.Item) bool {
+	return cowInventoryCanFitBoth(locked, rows, items)
 }
 
-func cowInventoryCanFitBoth(locked [4][10]bool, items []world.Item) bool {
-	occupied := [4][10]bool{}
+func cowInventoryCanFitBoth(locked [cowMaxInventoryRows][10]bool, rows int, items []world.Item) bool {
+	if rows < 1 {
+		rows = 4
+	}
+	occupied := [cowMaxInventoryRows][10]bool{}
 	for _, item := range items {
-		if !validInventoryFootprint(item) {
+		if !validInventoryFootprint(item, rows) {
 			return false
 		}
 		for row := item.GridY; row < item.GridY+item.Height; row++ {
@@ -193,14 +205,14 @@ func cowInventoryCanFitBoth(locked [4][10]bool, items []world.Item) bool {
 			}
 		}
 	}
-	for legRow := 0; legRow <= 1; legRow++ {
+	for legRow := 0; legRow <= rows-3; legRow++ {
 		for legCol := 0; legCol < 10; legCol++ {
 			if !cowRectangleFree(locked, occupied, legCol, legRow, 1, 3) {
 				continue
 			}
 			withLeg := occupied
 			cowMarkRectangle(&withLeg, legCol, legRow, 1, 3)
-			for tomeRow := 0; tomeRow <= 2; tomeRow++ {
+			for tomeRow := 0; tomeRow <= rows-2; tomeRow++ {
 				for tomeCol := 0; tomeCol < 10; tomeCol++ {
 					if cowRectangleFree(locked, withLeg, tomeCol, tomeRow, 1, 2) {
 						return true
@@ -212,7 +224,7 @@ func cowInventoryCanFitBoth(locked [4][10]bool, items []world.Item) bool {
 	return false
 }
 
-func cowRectangleFree(locked, occupied [4][10]bool, col, row, width, height int) bool {
+func cowRectangleFree(locked, occupied [cowMaxInventoryRows][10]bool, col, row, width, height int) bool {
 	for y := row; y < row+height; y++ {
 		for x := col; x < col+width; x++ {
 			if locked[y][x] || occupied[y][x] {
@@ -223,7 +235,7 @@ func cowRectangleFree(locked, occupied [4][10]bool, col, row, width, height int)
 	return true
 }
 
-func cowMarkRectangle(occupied *[4][10]bool, col, row, width, height int) {
+func cowMarkRectangle(occupied *[cowMaxInventoryRows][10]bool, col, row, width, height int) {
 	for y := row; y < row+height; y++ {
 		for x := col; x < col+width; x++ {
 			occupied[y][x] = true

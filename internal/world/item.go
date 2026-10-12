@@ -143,7 +143,7 @@ type Item struct {
 	PlayerOwned       bool
 	Page              int
 	GridX             int // Inventory column 0..9; [Item.Width] expands across columns.
-	GridY             int // Inventory row 0..3; [Item.Height] expands across rows.
+	GridY             int // Inventory row 0..3 vanilla (0..7 with a big-inventory mod); [Item.Height] expands across rows.
 	Width             int // Inventory footprint width in columns.
 	Height            int // Inventory footprint height in rows.
 	Position          Position

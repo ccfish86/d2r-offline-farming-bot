@@ -19,6 +19,7 @@ export interface StatusDTO {
   world: WorldDTO;
   selection: SelectionStatusDTO;
   queue: QueueStatusDTO;
+  inventory_rows: number;
   last_result?: SessionResultDTO;
   last_error?: ProblemDTO;
 }

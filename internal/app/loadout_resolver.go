@@ -95,12 +95,46 @@ func CloneCharacterLoadoutSnapshot(snapshot CharacterLoadoutSnapshot) CharacterL
 	return clone
 }
 
-// EffectiveInventoryGrid returns the runtime 4×10 lock grid. Unconfigured loadouts are fully locked.
-func EffectiveInventoryGrid(snapshot CharacterLoadoutSnapshot) [][]int {
-	if snapshot.InventoryConfigured && len(snapshot.InventoryGrid) == 4 {
-		return cloneInventoryGrid(snapshot.InventoryGrid)
+// maxLoadoutInventoryRows bounds a configured inventory-lock grid to the tallest
+// supported personal inventory (big-inventory mods). The vanilla height is 4.
+const maxLoadoutInventoryRows = 8
+
+// normalizeInventoryRows clamps a configured inventory height to the supported
+// range. Values below 1 fall back to the vanilla height 4; values above the max
+// (big-inventory mods) are capped at maxLoadoutInventoryRows.
+func normalizeInventoryRows(rows int) int {
+	if rows < 1 {
+		return 4
 	}
-	return allLockedInventoryGrid()
+	if rows > maxLoadoutInventoryRows {
+		return maxLoadoutInventoryRows
+	}
+	return rows
+}
+
+// EffectiveInventoryGrid returns the runtime lock grid at the configured
+// inventory height. A configured per-character grid keeps its own cell pattern
+// but is reconciled to the configured row count: rows the character has not
+// drawn yet are appended as fully-locked (fail-closed) and surplus rows are
+// dropped. The lock height therefore always matches the real inventory (vanilla
+// 4, or a big-inventory mod up to 8), so items sitting on the mod's extra rows
+// are never misread as out-of-bounds and pickup stays available. Unconfigured or
+// malformed loadouts fall back to a fully-locked grid of the configured height.
+// rows is cfg.Loot.Stash.InventoryRows.
+func EffectiveInventoryGrid(snapshot CharacterLoadoutSnapshot, rows int) [][]int {
+	target := normalizeInventoryRows(rows)
+	if !snapshot.InventoryConfigured || len(snapshot.InventoryGrid) < 1 || len(snapshot.InventoryGrid) > maxLoadoutInventoryRows {
+		return allLockedInventoryGrid(target)
+	}
+	grid := make([][]int, target)
+	for row := 0; row < target; row++ {
+		if row < len(snapshot.InventoryGrid) {
+			grid[row] = append([]int(nil), snapshot.InventoryGrid[row]...)
+		} else {
+			grid[row] = []int{1, 1, 1, 1, 1, 1, 1, 1, 1, 1}
+		}
+	}
+	return grid
 }
 
 // ProfileBindingsComplete reports whether active profile has every required_skill + all 4 belt slots.
@@ -154,12 +188,14 @@ func EvaluateLoadoutReadiness(settings OperatorSettings, character string, profi
 
 // InventoryCowSuitable reports whether a configured lock grid is statically cow-capable.
 // It requires any locked 2×2 rectangle and disjoint free cells for 1×3 and 1×2 footprints.
+// The effective row count is the grid's own height (vanilla 4 up to a mod's 8).
 func InventoryCowSuitable(grid [][]int) bool {
-	if len(grid) != 4 {
+	rows := len(grid)
+	if rows < 1 || rows > maxLoadoutInventoryRows {
 		return false
 	}
-	locked := [4][10]bool{}
-	for row := 0; row < 4; row++ {
+	locked := [maxLoadoutInventoryRows][10]bool{}
+	for row := 0; row < rows; row++ {
 		if len(grid[row]) != 10 {
 			return false
 		}
@@ -168,7 +204,7 @@ func InventoryCowSuitable(grid [][]int) bool {
 		}
 	}
 	hasLocked2x2 := false
-	for row := 0; row < 3 && !hasLocked2x2; row++ {
+	for row := 0; row < rows-1 && !hasLocked2x2; row++ {
 		for col := 0; col < 9; col++ {
 			if locked[row][col] && locked[row][col+1] && locked[row+1][col] && locked[row+1][col+1] {
 				hasLocked2x2 = true
@@ -179,11 +215,11 @@ func InventoryCowSuitable(grid [][]int) bool {
 	if !hasLocked2x2 {
 		return false
 	}
-	return cowStaticCanPlace(locked, 1, 3) && cowStaticCanPlace(locked, 1, 2)
+	return cowStaticCanPlace(locked, rows, 1, 3) && cowStaticCanPlace(locked, rows, 1, 2)
 }
 
-func cowStaticCanPlace(locked [4][10]bool, width, height int) bool {
-	for row := 0; row <= 4-height; row++ {
+func cowStaticCanPlace(locked [maxLoadoutInventoryRows][10]bool, rows, width, height int) bool {
+	for row := 0; row <= rows-height; row++ {
 		for col := 0; col <= 10-width; col++ {
 			fits := true
 			for dy := 0; dy < height && fits; dy++ {
@@ -269,8 +305,12 @@ func cloneInventoryGrid(grid [][]int) [][]int {
 	return clone
 }
 
-func allLockedInventoryGrid() [][]int {
-	grid := make([][]int, 4)
+// allLockedInventoryGrid returns a fully-locked grid of the given row count,
+// clamped to the supported inventory height. It is the fail-closed default for
+// unconfigured inventories: every slot reads as protected so nothing is picked up.
+func allLockedInventoryGrid(rows int) [][]int {
+	rows = normalizeInventoryRows(rows)
+	grid := make([][]int, rows)
 	for row := range grid {
 		grid[row] = []int{1, 1, 1, 1, 1, 1, 1, 1, 1, 1}
 	}

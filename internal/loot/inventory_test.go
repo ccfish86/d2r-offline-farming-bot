@@ -101,6 +101,33 @@ func TestInventoryCapacityOverlapUnsafe(t *testing.T) {
 	}
 }
 
+func TestInventoryCapacityRespectsEightRowModGrid(t *testing.T) {
+	cells := allFreeLock()
+	for row := 4; row < 8; row++ {
+		cells = append(cells, []int{0, 0, 0, 0, 0, 0, 0, 0, 0, 0})
+	}
+	lock := testLock(t, cells)
+	if got := lock.Rows(); got != 8 {
+		t.Fatalf("Rows = %d, want 8", got)
+	}
+
+	// A 2x2 item sitting in the lower rows 6-7 is inside the mod grid, not
+	// out-of-bounds, so capacity stays safe and free slots count the extra rows.
+	grid := NewInventoryGrid(lock, []world.Item{{GridX: 0, GridY: 6, Width: 2, Height: 2}})
+	if capacity := grid.Capacity(); capacity.Unsafe {
+		t.Fatalf("lower-row item flagged unsafe: %+v", capacity)
+	}
+	if !grid.CanFit(1, 3) {
+		t.Fatal("1x3 item should fit within an 8-row grid")
+	}
+
+	// An item whose footprint crosses the eighth row stays out-of-bounds.
+	overFlow := NewInventoryGrid(lock, []world.Item{{GridX: 0, GridY: 7, Width: 1, Height: 2}})
+	if capacity := overFlow.Capacity(); !capacity.Unsafe || capacity.Reason != CapacityReasonOutOfBounds {
+		t.Fatalf("row-crossing item = %+v, want out_of_bounds", capacity)
+	}
+}
+
 func allFreeLock() [][]int {
 	return [][]int{
 		{0, 0, 0, 0, 0, 0, 0, 0, 0, 0},

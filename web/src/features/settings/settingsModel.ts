@@ -320,9 +320,10 @@ export function useCharacterContext(model: SettingsModel, slug: string) {
     return current;
   });
 
+  const inventoryRows = props.status?.inventory_rows ?? 4;
   const grid = settings?.inventory_lock?.grid ?? null;
   const inventoryIsConfigured = inventoryConfigured(grid);
-  const lockedCells = inventoryIsConfigured ? grid!.flat().filter((cell) => cell === 1).length : 40;
+  const lockedCells = inventoryIsConfigured ? grid!.flat().filter((cell) => cell === 1).length : inventoryRows * 10;
   const cowWarning = inventoryIsConfigured && (settings?.queue ?? []).includes("cows") && !inventoryCowSuitable(grid!);
 
   return {
@@ -332,7 +333,7 @@ export function useCharacterContext(model: SettingsModel, slug: string) {
     statusLabel: characterStatusLabel(entry, catalog, t),
     farmReady: !!entry?.farm_ready,
     players: settings?.players ?? 1,
-    grid, inventoryIsConfigured, lockedCells, cowWarning,
+    grid, inventoryIsConfigured, inventoryRows, lockedCells, cowWarning,
     queueChanged: pathChanged(diffPaths, `characters.${slug}.queue`),
     setQueue: (queue: string[]) => updateCharacter((character) => ({ ...character, queue })),
     setDifficulty: (last_difficulty: OperatorCharacterSettingsDTO["last_difficulty"]) => updateCharacter((character) => ({ ...character, last_difficulty })),

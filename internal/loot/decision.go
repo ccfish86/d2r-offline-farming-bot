@@ -225,7 +225,7 @@ func stashEligible(lock InventoryLock, item world.Item) bool {
 	if item.Width <= 0 || item.Height <= 0 ||
 		item.GridX < 0 || item.GridY < 0 ||
 		item.GridX+item.Width > inventoryCols ||
-		item.GridY+item.Height > inventoryRows {
+		item.GridY+item.Height > lock.Rows() {
 		return false
 	}
 	return !itemTouchesLockedSlot(lock, item)

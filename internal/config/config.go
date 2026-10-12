@@ -108,7 +108,14 @@ type LootPickupConfig struct {
 	MonsterAbortDistanceTiles float64 `yaml:"monster_abort_distance_tiles"`
 }
 
-// LootStashConfig holds the hard-gated 1280x720 personal-inventory UI geometry and verification limits.
+// maxConfigInventoryRows bounds loot.stash.inventory_rows. Vanilla D2R personal
+// inventory is 4 rows; common offline "big inventory" mods extend it to 8 rows
+// (10 columns unchanged). The value is the vertical cell count only.
+const maxConfigInventoryRows = 8
+
+// LootStashConfig holds the personal-inventory UI geometry, the inventory row
+// count (for big-inventory mods), and verification limits. Geometry values are
+// raw client pixels for the running resolution and are not auto-scaled.
 type LootStashConfig struct {
 	MaxRetries      int `yaml:"max_retries"`
 	VerifyTimeoutMs int `yaml:"verify_timeout_ms"`
@@ -117,6 +124,7 @@ type LootStashConfig struct {
 	InventoryTop    int `yaml:"inventory_top"`
 	InventoryCellW  int `yaml:"inventory_cell_width"`
 	InventoryCellH  int `yaml:"inventory_cell_height"`
+	InventoryRows   int `yaml:"inventory_rows"`
 }
 
 // LootCowPortalRecipeConfig holds the finite waits and the single 1280x720
@@ -542,6 +550,9 @@ func (c *LootStashConfig) applyDefaults() {
 	if c.InventoryCellH == 0 {
 		c.InventoryCellH = 33
 	}
+	if c.InventoryRows == 0 {
+		c.InventoryRows = 4
+	}
 }
 
 func (c *LootPickupConfig) applyDefaults() {
@@ -583,6 +594,9 @@ func (c LootConfig) validate() error {
 	}
 	if c.Stash.InventoryLeft < 0 || c.Stash.InventoryTop < 0 || c.Stash.InventoryCellW <= 0 || c.Stash.InventoryCellH <= 0 {
 		return fmt.Errorf("loot.stash inventory geometry is invalid")
+	}
+	if c.Stash.InventoryRows < 1 || c.Stash.InventoryRows > maxConfigInventoryRows {
+		return fmt.Errorf("loot.stash.inventory_rows must be between 1 and %d", maxConfigInventoryRows)
 	}
 	recipe := c.CowPortalRecipe
 	if recipe.CubeOpenTimeoutMs <= 0 || recipe.TransferTimeoutMs <= 0 || recipe.ResultTimeoutMs <= 0 || recipe.PortalTimeoutMs <= 0 || recipe.CloseTimeoutMs <= 0 || recipe.EntryTimeoutMs <= 0 {

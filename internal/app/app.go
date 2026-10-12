@@ -195,9 +195,9 @@ func New(cfg *config.Config, opts Options) (rt *Runtime, err error) {
 	if err != nil {
 		return nil, err
 	}
-	inventoryCells := allLockedInventoryGrid()
+	inventoryCells := allLockedInventoryGrid(cfg.Loot.Stash.InventoryRows)
 	if opts.Loadout != nil {
-		inventoryCells = EffectiveInventoryGrid(*opts.Loadout)
+		inventoryCells = EffectiveInventoryGrid(*opts.Loadout, cfg.Loot.Stash.InventoryRows)
 	} else if CharacterLoadoutRequired(opts) {
 		return nil, fmt.Errorf("character loadout required for inventory lock")
 	}

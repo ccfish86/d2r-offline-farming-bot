@@ -67,8 +67,8 @@ func TestCowPreflightUsesConfiguredProfileClass(t *testing.T) {
 }
 
 func TestCowInventoryRequiresDisjointLegAndTomeRectangles(t *testing.T) {
-	locked := [4][10]bool{}
-	for row := range locked {
+	locked := [cowMaxInventoryRows][10]bool{}
+	for row := 0; row < 4; row++ {
 		for col := range locked[row] {
 			locked[row][col] = true
 		}
@@ -76,13 +76,13 @@ func TestCowInventoryRequiresDisjointLegAndTomeRectangles(t *testing.T) {
 	for row := 0; row < 3; row++ {
 		locked[row][2] = false
 	}
-	if cowInventoryCanFitBoth(locked, nil) {
+	if cowInventoryCanFitBoth(locked, 4, nil) {
 		t.Fatal("one overlapping 1x3/1x2 corridor was accepted")
 	}
 	for row := 0; row < 2; row++ {
 		locked[row][3] = false
 	}
-	if !cowInventoryCanFitBoth(locked, nil) {
+	if !cowInventoryCanFitBoth(locked, 4, nil) {
 		t.Fatal("disjoint 1x3 and 1x2 rectangles were rejected")
 	}
 }
@@ -152,12 +152,12 @@ func validCowPreflightFixture() (CowConfig, world.State) {
 func TestCowInventoryLeftoverIsDroppableOnlyForPersonalInventory(t *testing.T) {
 	_, state := validCowPreflightFixture()
 	addVisibleLeg(world.ItemLocationInventory)(nil, &state)
-	if !cowInventoryLeftoverDroppable(state) {
+	if !cowInventoryLeftoverDroppable(state, 4) {
 		t.Fatal("personal inventory leftover was rejected")
 	}
 	stash := cloneCowState(state)
 	addVisibleLeg(world.ItemLocationStash)(nil, &stash)
-	if cowInventoryLeftoverDroppable(stash) {
+	if cowInventoryLeftoverDroppable(stash, 4) {
 		t.Fatal("stash leftover became droppable")
 	}
 }

@@ -203,7 +203,7 @@ func (a *townPreparationAdapter) planItemServiceOrders(state world.State) ([]tow
 		})
 		claimed[item.UnitID] = true
 	}
-	if a.nextRunID == string(tasks.RunIDCows) && !tasks.CowInventoryCanFitRecipeItems(a.lootFilter.InventoryLock().LockedCells(), state.InventoryItems()) {
+	if a.nextRunID == string(tasks.RunIDCows) && !tasks.CowInventoryCanFitRecipeItems(a.lootFilter.InventoryLock().LockedCells(), a.lootFilter.InventoryLock().Rows(), state.InventoryItems()) {
 		for _, item := range state.InventoryItems() {
 			if claimed[item.UnitID] || !a.lootFilter.TrashSellEligible(item) {
 				continue

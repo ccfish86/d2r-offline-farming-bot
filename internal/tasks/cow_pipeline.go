@@ -216,7 +216,7 @@ func (c *cowPipeline) onTick(ctx context.Context, deps Deps, step string, state 
 		if !done {
 			return stepResult{}
 		}
-		if reason == CowReasonExistingLeg && cowInventoryLeftoverDroppable(state) {
+		if reason == CowReasonExistingLeg && cowInventoryLeftoverDroppable(state, c.config.Cow.InventoryRows) {
 			c.pendingLegDrop = true
 		} else if reason != "" {
 			return stepResult{failed: true, reason: reason}
@@ -245,7 +245,7 @@ func (c *cowPipeline) onTick(ctx context.Context, deps Deps, step string, state 
 		if result.Reason != "" {
 			return stepResult{failed: true, reason: result.Reason}
 		}
-		if !cowInventoryCanFitBoth(c.config.Cow.InventoryLocked, state.InventoryItems()) {
+		if !cowInventoryCanFitBoth(c.config.Cow.InventoryLocked, c.config.Cow.InventoryRows, state.InventoryItems()) {
 			return stepResult{failed: true, reason: CowReasonInventorySpaceMissing}
 		}
 		c.pendingLegDrop = false

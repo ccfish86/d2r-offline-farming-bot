@@ -166,7 +166,7 @@ export function BindingsBlock({ ctx, model }: { ctx: CharacterContext; model: Se
 export function InventoryBlock({ ctx, model }: { ctx: CharacterContext; model: SettingsModel }) {
   const { t } = model;
   return <>
-    <InventoryLockEditor value={ctx.grid} configured={ctx.inventoryIsConfigured} mutable={model.mutable} onChange={ctx.setInventory} />
+    <InventoryLockEditor value={ctx.grid} configured={ctx.inventoryIsConfigured} mutable={model.mutable} rows={ctx.inventoryRows} onChange={ctx.setInventory} />
     {ctx.cowWarning && <StateMessage kind="error" title={t("characters.cowWarningTitle")}>{t("characters.cowWarningDetail")}</StateMessage>}
   </>;
 }

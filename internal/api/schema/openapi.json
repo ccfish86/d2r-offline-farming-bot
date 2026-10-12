@@ -1741,7 +1741,8 @@
           "input",
           "world",
           "selection",
-          "queue"
+          "queue",
+          "inventory_rows"
         ],
         "properties": {
           "schema_version": {
@@ -1797,6 +1798,9 @@
           },
           "queue": {
             "$ref": "#/components/schemas/QueueStatusDTO"
+          },
+          "inventory_rows": {
+            "type": "integer"
           },
           "last_result": {
             "$ref": "#/components/schemas/SessionResultDTO"

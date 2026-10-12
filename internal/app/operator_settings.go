@@ -26,7 +26,6 @@ const (
 	OperatorSettingsSchemaVersion = 3
 	operatorSettingsBackupLimit   = 10
 	operatorSettingsFilename      = "operator-settings.local.yaml"
-	operatorInventoryRows         = 4
 	operatorInventoryCols         = 10
 )
 
@@ -906,12 +905,14 @@ func validateOperatorInventoryLock(character string, lock *OperatorInventoryLock
 	if lock == nil {
 		return nil
 	}
-	if len(lock.Grid) != operatorInventoryRows {
-		return fmt.Errorf("operator settings character %q inventory_lock.grid must be %dx%d", character, operatorInventoryRows, operatorInventoryCols)
+	// Accept the vanilla 4 rows up to the tallest supported big-inventory mod
+	// (8 rows); the row count of the stored grid is the effective inventory height.
+	if len(lock.Grid) < 1 || len(lock.Grid) > maxLoadoutInventoryRows {
+		return fmt.Errorf("operator settings character %q inventory_lock.grid must have 1 to %d rows of %d columns", character, maxLoadoutInventoryRows, operatorInventoryCols)
 	}
 	for row, values := range lock.Grid {
 		if len(values) != operatorInventoryCols {
-			return fmt.Errorf("operator settings character %q inventory_lock.grid must be %dx%d", character, operatorInventoryRows, operatorInventoryCols)
+			return fmt.Errorf("operator settings character %q inventory_lock.grid row %d must have %d columns", character, row, operatorInventoryCols)
 		}
 		for col, cell := range values {
 			if cell != 0 && cell != 1 {

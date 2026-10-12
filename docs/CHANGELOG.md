@@ -9,6 +9,7 @@ Versionierung nach [Semantic Versioning](https://semver.org/).
 
 ### Added
 - Add an item-quality filter to the Pickit rule builder, including normal unsocketed bases, and show the selected quality in saved rules
+- Add a config-driven inventory height (`loot.stash.inventory_rows`, default 4, validated 1–8) so a big-inventory mod (up to 10×8) is picked up, capacity-checked, cow-preflighted and lock-edited correctly without misdetecting rows 5–8 as out of bounds; vanilla 4-row inventories and 720p stash geometry stay unchanged, and the row count is surfaced to the UI via `inventory_rows` in the status API
 - Persist structural layout anchors (waypoint and entrances) in newly recorded route bindings, so field-route playback can match the live layout tolerantly instead of by an exact whole-snapshot hash
 - Buff the Nova Sorceress with Energy Shield alongside Frozen Armor, cast through a field-ready prebuff on entering the first outdoor area, and support an optional Call to Arms offhand (Battle Command/Battle Orders) for the +1 skill window
 

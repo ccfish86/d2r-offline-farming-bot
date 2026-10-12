@@ -237,6 +237,9 @@ func NewLiveBackend(cfg *config.Config, publisher *telemetry.LivePublisher) (*Li
 	if character := manifest.Characters[strings.ToLower(cfg.Session.Character)]; character.LastConfirmedDifficulty != "" {
 		status.Selection = SelectionStatusDTO{Character: cfg.Session.Character, Difficulty: character.LastConfirmedDifficulty}
 	}
+	// Static config projection: the UI inventory-lock editor sizes its grid from
+	// this so a big-inventory mod can protect rows beyond the vanilla fourth.
+	status.InventoryRows = cfg.Loot.Stash.InventoryRows
 	return &LiveBackend{bootstrap: bootstrap, cfg: cfg, lifecycle: lifecycle, publisher: publisher, status: status, catalog: bootstrap.Catalog(), commands: make(map[string]apiCommandRecord), characterCommands: make(map[string]characterSetupCommandRecord), previews: make(map[string]selectionPreviewRecord), routeCandidates: candidates, routeAssignments: assignments, routeManagement: management, routeWorkflow: RouteWorkflowDTO{Generation: 1, State: string(app.RouteWorkflowIdle)}, pickitProfiles: pickitProfiles, pickitAssignments: pickitAssignments, characterCatalog: characterCatalog, characterCatalogReload: characterCatalog.Reload, history: history, historyMaintenance: maintenance, diagnostics: diagnostics, historyTerminalHash: terminalHistoryHash(nil)}, nil
 }
 
@@ -345,6 +348,7 @@ func (b *LiveBackend) Update(runtime app.UIStatusSnapshot, supervisor app.Superv
 		World:         WorldDTO{Valid: runtime.WorldValid, Phase: runtime.WorldPhase, AreaID: runtime.AreaID, AreaName: runtime.AreaName},
 		Selection:     previous.Selection,
 		Queue:         previous.Queue,
+		InventoryRows: previous.InventoryRows,
 	}
 	projectSupervisorRecoveryStep(&status, supervisor)
 	if supervisor.QueueKnown {

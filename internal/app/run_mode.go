@@ -133,6 +133,9 @@ func mapCowConfig(cfg *config.Config, bindings configBindingSource, inventoryGri
 			mapped.InventoryLocked[row][col] = inventoryGrid[row][col] == 1
 		}
 	}
+	// The lock grid length is the effective inventory height; a nil grid stays 0
+	// and the Cow helpers fail-closed to the vanilla 4 rows.
+	mapped.InventoryRows = len(inventoryGrid)
 	mapped.HasTownPortal = cowBindingAvailable(bindings, memory.SkillTownPortal)
 	mapped.HasTeleport = cowBindingAvailable(bindings, memory.SkillTeleport)
 	if factory, ok := DefaultCombatStrategyRegistry().Resolve(profileID, string(tasks.RunIDCows)); ok {

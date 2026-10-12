@@ -53,6 +53,12 @@ loot:
     inventory_top: 369
     inventory_cell_width: 33
     inventory_cell_height: 33
+    # Effektive Zeilenzahl des persönlichen Inventars. Vanilla = 4. "Big-Inventory"
+    # -Mods erweitern auf 8 (Spalten bleiben 10). Bei 8 prüft der Bot die Zeilen
+    # 5–8 korrekt auf Platz/Lock; das Inventar-Schutzraster in der UI wächst mit.
+    # Unsicher: 4 belassen. Nicht kalibrierte Geometrie + zu kleine Zeilenzahl
+    # lassen Beute in den unteren Zeilen als „außerhalb“ blockieren.
+    inventory_rows: 4
   cow_portal_recipe:
     # Enger Ein-Klick-Vertrag; kein Transmute-Retry. inventary/transmute-Koordinaten
     # unten sind für 1280x720; für 1920x1080 mit ×1,5 am Client nachkalibrieren.

@@ -34,4 +34,27 @@ describe("InventoryLockEditor", () => {
     expect(inventoryCowSuitable(suitable)).toBe(true);
     expect(inventoryCowSuitable(allLockedGrid())).toBe(false);
   });
+
+  it("zeichnet das Raster in konfigurierter Höhe (Big-Inventory-Mod 8 Zeilen)", () => {
+    render(<InventoryLockEditor value={null} configured={false} mutable rows={8} onChange={vi.fn()} />);
+    expect(screen.getAllByRole("row")).toHaveLength(8);
+    expect(screen.getByRole("gridcell", { name: /zeile 8 spalte 1 geschützt/i })).toBeInTheDocument();
+    // Vanilla-Default bleibt bei 4 Zeilen, wenn rows nicht gesetzt wird.
+    expect(allLockedGrid()).toHaveLength(4);
+  });
+
+  it("übernimmt die konfigurierte Höhe beim Alle-schützen-Preset", () => {
+    const onChange = vi.fn();
+    render(<InventoryLockEditor value={null} configured={false} mutable rows={8} onChange={onChange} />);
+    fireEvent.click(screen.getByRole("button", { name: "Alle schützen" }));
+    expect(onChange).toHaveBeenCalledWith(allLockedGrid(8));
+  });
+
+  it("gleicht ein gespeichertes 4-Zeilen-Raster an die konfigurierte 8-Zeilen-Höhe an", () => {
+    // Alter Vanilla-Lock (4 Zeilen) mit Big-Inventory-Mod (rows=8): Die Editor
+    // zeigt 8 Zeilen, die zusätzlichen Zeilen 5–8 sind geschützt (fail-closed).
+    render(<InventoryLockEditor value={allLockedGrid(4)} configured mutable rows={8} onChange={vi.fn()} />);
+    expect(screen.getAllByRole("row")).toHaveLength(8);
+    expect(screen.getByRole("gridcell", { name: /zeile 8 spalte 1 geschützt/i })).toBeInTheDocument();
+  });
 });

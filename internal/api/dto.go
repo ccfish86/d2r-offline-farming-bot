@@ -26,8 +26,11 @@ type StatusDTO struct {
 	World          WorldDTO           `json:"world"`
 	Selection      SelectionStatusDTO `json:"selection"`
 	Queue          QueueStatusDTO     `json:"queue"`
-	LastResult     *SessionResultDTO  `json:"last_result,omitempty"`
-	LastError      *ProblemDTO        `json:"last_error,omitempty"`
+	// InventoryRows mirrors loot.stash.inventory_rows so the UI inventory-lock
+	// editor can render the full grid for a big-inventory mod (vanilla 4).
+	InventoryRows int               `json:"inventory_rows"`
+	LastResult    *SessionResultDTO `json:"last_result,omitempty"`
+	LastError     *ProblemDTO       `json:"last_error,omitempty"`
 }
 
 // RunProgressDTO transports one stable, user-facing stage of an active run.

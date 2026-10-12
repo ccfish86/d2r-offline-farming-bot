@@ -7,12 +7,17 @@ import (
 )
 
 const (
-	inventoryRows = 4
-	inventoryCols = 10
+	// maxInventoryRows is the backing-array row bound. Vanilla inventory uses 4
+	// rows; big-inventory mods use up to 8. The effective row count is per lock.
+	maxInventoryRows = 8
+	inventoryCols    = 10
+
+	// inventoryRowsDefault keeps a zero-value lock fail-closed at the vanilla height.
+	inventoryRowsDefault = 4
 
 	// CapacityReasonUnknownSize marks a personal inventory item without a known footprint.
 	CapacityReasonUnknownSize = "unknown_size"
-	// CapacityReasonOutOfBounds marks a personal inventory item outside the 4x10 grid.
+	// CapacityReasonOutOfBounds marks a personal inventory item outside the configured grid.
 	CapacityReasonOutOfBounds = "out_of_bounds"
 	// CapacityReasonOverlap marks two personal inventory items occupying the same slot.
 	CapacityReasonOverlap = "overlap"
@@ -26,17 +31,22 @@ type InventoryCapacity struct {
 	Reason      string
 }
 
-// InventoryLock marks protected personal inventory slots.
+// InventoryLock marks protected personal inventory slots. The effective grid is
+// rows×inventoryCols; the backing array is sized to maxInventoryRows so a mod
+// with a taller inventory needs no separate type.
 type InventoryLock struct {
-	locked [inventoryRows][inventoryCols]bool
+	rows   int
+	locked [maxInventoryRows][inventoryCols]bool
 }
 
-// NewInventoryLock builds an inventory lock from a validated 4x10 config grid.
+// NewInventoryLock builds an inventory lock from a validated rows×10 config grid.
+// The row count is taken from the grid itself, so a vanilla 4×10 and a mod 8×10
+// lock both flow through the same capacity logic.
 func NewInventoryLock(cells [][]int) (InventoryLock, error) {
-	if len(cells) != inventoryRows {
-		return InventoryLock{}, fmt.Errorf("inventory lock must have %d rows", inventoryRows)
+	if len(cells) < 1 || len(cells) > maxInventoryRows {
+		return InventoryLock{}, fmt.Errorf("inventory lock must have 1 to %d rows", maxInventoryRows)
 	}
-	var lock InventoryLock
+	lock := InventoryLock{rows: len(cells)}
 	for row, values := range cells {
 		if len(values) != inventoryCols {
 			return InventoryLock{}, fmt.Errorf("inventory lock row %d must have %d columns", row, inventoryCols)
@@ -54,23 +64,33 @@ func NewInventoryLock(cells [][]int) (InventoryLock, error) {
 	return lock, nil
 }
 
-// Locked reports whether a zero-based row/column is protected.
+// Rows returns the effective inventory row count carried by the lock.
+func (l InventoryLock) Rows() int {
+	if l.rows <= 0 {
+		return inventoryRowsDefault
+	}
+	return l.rows
+}
+
+// Locked reports whether a zero-based row/column is protected. Cells outside the
+// effective grid are treated as locked so pickups never target phantom rows.
 func (l InventoryLock) Locked(row, col int) bool {
-	if row < 0 || row >= inventoryRows || col < 0 || col >= inventoryCols {
+	if row < 0 || row >= l.Rows() || col < 0 || col >= inventoryCols {
 		return true
 	}
 	return l.locked[row][col]
 }
 
-// LockedCells returns the protected 4×10 grid used by Cow recipe space checks.
-func (l InventoryLock) LockedCells() [inventoryRows][inventoryCols]bool {
+// LockedCells returns the protected grid (rows×10 within the max backing array)
+// used by Cow recipe space checks; callers pair it with Rows().
+func (l InventoryLock) LockedCells() [maxInventoryRows][inventoryCols]bool {
 	return l.locked
 }
 
-// LockedSlots returns the number of protected slots in the 4x10 grid.
+// LockedSlots returns the number of protected slots in the effective grid.
 func (l InventoryLock) LockedSlots() int {
 	count := 0
-	for row := 0; row < inventoryRows; row++ {
+	for row := 0; row < l.Rows(); row++ {
 		for col := 0; col < inventoryCols; col++ {
 			if l.locked[row][col] {
 				count++
@@ -80,10 +100,10 @@ func (l InventoryLock) LockedSlots() int {
 	return count
 }
 
-// Grid returns a defensive 4×10 int copy of the lock for adapters that still need cell values.
+// Grid returns a defensive rows×10 int copy of the lock for adapters that still need cell values.
 func (l InventoryLock) Grid() [][]int {
-	grid := make([][]int, inventoryRows)
-	for row := 0; row < inventoryRows; row++ {
+	grid := make([][]int, l.Rows())
+	for row := range grid {
 		grid[row] = make([]int, inventoryCols)
 		for col := 0; col < inventoryCols; col++ {
 			if l.locked[row][col] {
@@ -97,12 +117,13 @@ func (l InventoryLock) Grid() [][]int {
 // InventoryGrid projects personal inventory items onto the lock grid.
 type InventoryGrid struct {
 	lock     InventoryLock
-	occupied [inventoryRows][inventoryCols]bool
+	occupied [maxInventoryRows][inventoryCols]bool
 	capacity InventoryCapacity
 }
 
-// NewInventoryGrid computes conservative capacity for personal inventory items.
+// NewInventoryGrid computes conservative pickup capacity for personal inventory items.
 func NewInventoryGrid(lock InventoryLock, items []world.Item) InventoryGrid {
+	rows := lock.Rows()
 	grid := InventoryGrid{
 		lock: lock,
 		capacity: InventoryCapacity{
@@ -117,7 +138,7 @@ func NewInventoryGrid(lock InventoryLock, items []world.Item) InventoryGrid {
 		}
 		if item.GridX < 0 || item.GridY < 0 ||
 			item.GridX+item.Width > inventoryCols ||
-			item.GridY+item.Height > inventoryRows {
+			item.GridY+item.Height > rows {
 			grid.markUnsafe(CapacityReasonOutOfBounds)
 			return grid
 		}
@@ -133,7 +154,7 @@ func NewInventoryGrid(lock InventoryLock, items []world.Item) InventoryGrid {
 	}
 
 	free := 0
-	for row := 0; row < inventoryRows; row++ {
+	for row := 0; row < rows; row++ {
 		for col := 0; col < inventoryCols; col++ {
 			if !lock.Locked(row, col) && !grid.occupied[row][col] {
 				free++
@@ -151,10 +172,11 @@ func (g InventoryGrid) Capacity() InventoryCapacity {
 
 // CanFit reports whether a width x height item can fit in unlocked, unoccupied personal inventory.
 func (g InventoryGrid) CanFit(width, height int) bool {
-	if g.capacity.Unsafe || width <= 0 || height <= 0 || width > inventoryCols || height > inventoryRows {
+	rows := g.lock.Rows()
+	if g.capacity.Unsafe || width <= 0 || height <= 0 || width > inventoryCols || height > rows {
 		return false
 	}
-	for row := 0; row <= inventoryRows-height; row++ {
+	for row := 0; row <= rows-height; row++ {
 		for col := 0; col <= inventoryCols-width; col++ {
 			if g.canFitAt(col, row, width, height) {
 				return true
