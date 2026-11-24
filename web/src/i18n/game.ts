@@ -1,11 +1,15 @@
 import de from "./generated/game.de.json";
 import en from "./generated/game.en.json";
+import zh from "./generated/game.zh.json";
 import { resolveSupportedLanguage } from "./types";
 
 type GameNames = typeof de;
 
 function catalog(language: string | null | undefined): GameNames {
-  return resolveSupportedLanguage(language) === "de" ? de : en;
+  const resolved = resolveSupportedLanguage(language);
+  if (resolved === "de") return de;
+  if (resolved === "zh") return zh;
+  return en;
 }
 
 /** gameAreaName resolves an area ID from generated CASC data and keeps a diagnostic fallback. */

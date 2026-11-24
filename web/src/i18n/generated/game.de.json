@@ -175,11 +175,13 @@
     "bone_armor": "Knochenrüstung",
     "bone_prison": "Knochengefängnis",
     "bone_spear": "Knochenspeer",
+    "chain_lightning": "Kettenblitz",
     "concentration": "Konzentration",
     "corpse_explosion": "Kadaverexplosion",
     "frozen_armor": "Eisrüstung",
     "holy_shield": "Heiliger Schild",
     "ice_blast": "Eisstoß",
+    "nova": "Nova",
     "static_field": "Statikfeld",
     "teleport": "Teleport",
     "town_portal": "Schriftrolle des Stadtportals"

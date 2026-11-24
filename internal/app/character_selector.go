@@ -308,14 +308,17 @@ func verifyCharacterScreenCapture(capture image.Image, play, dialog screenAnchor
 	}
 
 	// The general positive-match threshold deliberately tolerates animation and
-	// rendering variance, so both dark frontend anchors can fall below it on the
-	// wrong screen. Screen classification must therefore compare the two positive
-	// anchors and require a clear winner instead of interpreting one threshold as
-	// proof that the other screen is present or absent.
+	// rendering variance. The difficulty dialog is an overlay above the character
+	// screen: the Play panel stays visible below it, so under brightness
+	// normalization both anchors legitimately score low while the dialog is open
+	// (measured play=0.0159 dialog=0.0000) and the margin winner model breaks
+	// down. A dialog match at least as good as the Play match is therefore proof
+	// of the open dialog; without the dialog its region differs structurally
+	// (measured dialog>=0.26 on the bare character screen).
 	if playScore <= screenAnchorMaxMeanDifference && playScore+characterScreenAnchorMargin <= dialogScore {
 		return nil
 	}
-	if dialogScore <= screenAnchorMaxMeanDifference && dialogScore+characterScreenAnchorMargin <= playScore {
+	if dialogScore <= screenAnchorMaxMeanDifference && dialogScore <= playScore {
 		return fmt.Errorf("character_screen_unconfirmed: difficulty dialog is open (play=%.4f dialog=%.4f)", playScore, dialogScore)
 	}
 	return &characterScreenAmbiguousError{playScore: playScore, dialogScore: dialogScore}

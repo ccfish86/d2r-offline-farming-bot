@@ -102,7 +102,7 @@ Spätere Ideen (noch nicht umgesetzt): [`docs/backlog.md`](../backlog.md).
 
 | Feature | Beschreibung |
 |---------|--------------|
-| [Internationalisierung Deutsch und Englisch](internationalization.md) | Dynamischer DE-/EN-Wechsel für React, Electron, Recovery und Installer mit sprachneutralem Core-Vertrag und CASC-generierten D2R-Namen |
+| [Internationalisierung Deutsch, Englisch und Chinesisch](internationalization.md) | Dynamischer DE-/EN-/ZH-Wechsel für React, Electron, Recovery und Installer mit sprachneutralem Core-Vertrag und CASC-generierten D2R-Namen |
 | [Lokale Core-API und eingebettete Web-Anwendung](local-core-api.md) | Abschnitt 11.2: Loopback-only HTTP/JSON, Security Envelope, OpenAPI-generierter TypeScript-Client und eingebetteter React-Build |
 | [Live-Dashboard](live-dashboard.md) | App-weite Auswahl, read-only Farm-Queue, Historienkennzahlen und Core-projizierter Run-Fortschritt mit globalen Safety-Hotkeys |
 | [Session-Zusammenfassung](session-summary.md) | Dialog nach Sessionende mit Wanduhr-Dauer und aufklappbaren Keep-/Sell-Aggregaten |

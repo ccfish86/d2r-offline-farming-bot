@@ -268,6 +268,11 @@ func (t *traceCombat) TeleportToward(now time.Time, player world.Player, target 
 	recordIntent(t.recorder, "teleport", args, sent, err)
 	return sent, err
 }
+func (t *traceCombat) TeleportAvailable(player world.Player) bool {
+	available := t.next.TeleportAvailable(player)
+	recordResult(t.recorder, "combat.teleport_available", nil, map[string]any{"available": available}, nil)
+	return available
+}
 func (t *traceCombat) ForceMoveToward(now time.Time, playerPos, target world.Position) (bool, error) {
 	sent, err := t.next.ForceMoveToward(now, playerPos, target)
 	args := map[string]any{"target": position(target)}

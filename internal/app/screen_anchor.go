@@ -38,10 +38,27 @@ func (a screenAnchor) maximumMeanDifference() float64 {
 	return screenAnchorMaxMeanDifference
 }
 
+// matchScreenAnchorRegion vergleicht den erwarteten Ankerausschnitt mit dem tatsächlichen
+// Bild als mittlere Differenz der 16-Bit-Kanäle. Vor dem Vergleich wird die mittlere
+// Helligkeit des Ausschnitts auf die des Ankers normiert: Die Offline-Charakterauswahl ist
+// eine beleuchtete 3D-Szene, deren Lichtstimmung vom gewählten Charakter (Standort bzw.
+// Akt) abhängt. Tag- und Nachtvarianten verschieben die Helligkeit der gesamten Oberfläche
+// inklusive der Menüplatten um bis zu rund 40 %, ohne die Struktur (Rahmen, Plakette,
+// Glyphen) zu verändern. Ungeprüfte Helligkeitsdifferenzen drücken reine Szenenwechsel
+// deterministisch über die Toleranz (beobachtet: play=0.1801 bei Grenze 0.16), obwohl der
+// Charakterbildschirm eindeutig sichtbar ist. Die Normierung skaliert alle drei Kanäle mit
+// demselben Faktor und erhält damit Farbabweichungen als Signal; die
+// Zwei-Anker-Entscheidung (Play gegen Schwierigkeitsdialog) bleibt unverändert.
 func matchScreenAnchorRegion(actual image.Image, anchor screenAnchor, region image.Rectangle) (float64, error) {
 	expected, err := loadScreenAnchor(actual, anchor, region)
 	if err != nil {
 		return 0, err
+	}
+
+	expectedMean, actualMean := anchorRegionMean(expected, actual, anchor.rect, region)
+	ratio := 1.0
+	if expectedMean >= 1 && actualMean >= 1 {
+		ratio = expectedMean / actualMean
 	}
 
 	var difference uint64
@@ -49,11 +66,44 @@ func matchScreenAnchorRegion(actual image.Image, anchor screenAnchor, region ima
 		for x := region.Min.X; x < region.Max.X; x++ {
 			er, eg, eb, _ := expected.At(expected.Bounds().Min.X+x, expected.Bounds().Min.Y+y).RGBA()
 			ar, ag, ab, _ := actual.At(anchor.rect.Min.X+x, anchor.rect.Min.Y+y).RGBA()
-			difference += channelDifference(er, ar) + channelDifference(eg, ag) + channelDifference(eb, ab)
+			difference += channelDifference(er, scaleChannel(ar, ratio)) +
+				channelDifference(eg, scaleChannel(ag, ratio)) +
+				channelDifference(eb, scaleChannel(ab, ratio))
 		}
 	}
 	channels := uint64(region.Dx() * region.Dy() * 3)
 	return float64(difference) / float64(channels*0xffff), nil
+}
+
+// anchorRegionMean liefert die mittleren Kanalwerte (0 bis 0xffff) der Vergleichsregion
+// im erwarteten und im tatsächlichen Bild als Basis der Helligkeitsnormierung.
+func anchorRegionMean(expected image.Image, actual image.Image, actualRect image.Rectangle, region image.Rectangle) (float64, float64) {
+	var expectedSum, actualSum float64
+	pixels := float64(region.Dx() * region.Dy())
+	for y := region.Min.Y; y < region.Max.Y; y++ {
+		for x := region.Min.X; x < region.Max.X; x++ {
+			er, eg, eb, _ := expected.At(expected.Bounds().Min.X+x, expected.Bounds().Min.Y+y).RGBA()
+			ar, ag, ab, _ := actual.At(actualRect.Min.X+x, actualRect.Min.Y+y).RGBA()
+			expectedSum += float64(er + eg + eb)
+			actualSum += float64(ar + ag + ab)
+		}
+	}
+	return expectedSum / pixels / 3, actualSum / pixels / 3
+}
+
+// scaleChannel skaliert einen 16-Bit-Kanalwert linear und klemmt am Wertebereich.
+func scaleChannel(value uint32, ratio float64) uint32 {
+	if ratio == 1 {
+		return value
+	}
+	scaled := float64(value) * ratio
+	if scaled >= float64(0xffff) {
+		return 0xffff
+	}
+	if scaled <= 0 {
+		return 0
+	}
+	return uint32(scaled)
 }
 
 func matchBrightScreenAnchorRegion(actual image.Image, anchor screenAnchor, region image.Rectangle) (float64, error) {

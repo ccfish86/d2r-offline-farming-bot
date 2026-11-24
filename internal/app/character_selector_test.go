@@ -56,6 +56,21 @@ func TestCharacterScreenFixtureClassifiesCompetingAnchors(t *testing.T) {
 		t.Fatal("open difficulty dialog was accepted as character screen")
 	}
 
+	// Der Schwierigkeitsdialog liegt als Overlay über der Charakterauswahl: das
+	// Play-Panel bleibt sichtbar, beide Anker treffen zu, der Dialog muss aber
+	// eindeutig gewinnen statt als unklar zu gelten.
+	dialogOverCharacter := solidCapture(1280, 720, otherColor)
+	fillRect(dialogOverCharacter, play.rect, playColor)
+	fillRect(dialogOverCharacter, dialog.rect, dialogColor)
+	if err := verifyCharacterScreenCapture(dialogOverCharacter, play, dialog); err == nil {
+		t.Fatal("difficulty dialog over the character screen was accepted as character screen")
+	} else {
+		var ambiguous *characterScreenAmbiguousError
+		if errors.As(err, &ambiguous) {
+			t.Fatal("difficulty dialog over the character screen must not be classified as ambiguous")
+		}
+	}
+
 	ambiguousScreen := solidCapture(1280, 720, color.RGBA{A: 255})
 	if err := verifyCharacterScreenCapture(ambiguousScreen, play, dialog); err == nil {
 		t.Fatal("ambiguous screen anchors were accepted as character screen")

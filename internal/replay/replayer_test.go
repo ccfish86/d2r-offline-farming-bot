@@ -398,6 +398,7 @@ func (*focusLossCombatFixture) StopAttack() error { return nil }
 func (*focusLossCombatFixture) TeleportToward(time.Time, world.Player, world.Position, float64) (bool, error) {
 	return false, nil
 }
+func (*focusLossCombatFixture) TeleportAvailable(world.Player) bool { return true }
 func (*focusLossCombatFixture) ForceMoveToward(time.Time, world.Position, world.Position) (bool, error) {
 	return false, nil
 }

@@ -32,7 +32,7 @@ func (profileActionsStub) CastBelt(int) error             { return nil }
 func (profileActionsStub) CastBeltForMercenary(int) error { return nil }
 
 func TestBossStrategyContract(t *testing.T) {
-	wantSkills := []string{"teleport", "town_portal", "blessed_hammer", "concentration", "holy_shield"}
+	wantSkills := []string{"town_portal", "blessed_hammer", "concentration", "holy_shield"}
 	for _, runID := range []string{"countess", "mephisto", "nihlathak"} {
 		strategy := NewBossFactory(runID)()
 		if strategy.ProfileID() != "paladin_hammerdin" || strategy.RunID() != runID {
@@ -120,7 +120,7 @@ func TestSummonerStrategyWiresRouteClearWithoutCurseOpener(t *testing.T) {
 	if !ok || !clear.RequiresRouteClear() {
 		t.Fatal("summoner must require travel route_clear")
 	}
-	wantSkills := []string{"teleport", "town_portal", "blessed_hammer", "concentration", "holy_shield"}
+	wantSkills := []string{"town_portal", "blessed_hammer", "concentration", "holy_shield"}
 	got := strategy.RequiredSkills()
 	if len(got) != len(wantSkills) {
 		t.Fatalf("required skills = %v", got)
@@ -173,7 +173,7 @@ func TestCowsStrategyWiresRouteClearWithoutCorpseExplosion(t *testing.T) {
 	if _, ok := strategy.(profile.SupportsCorpseExplosion); ok {
 		t.Fatal("cows must not declare Corpse Explosion")
 	}
-	wantSkills := []string{"teleport", "town_portal", "blessed_hammer", "concentration", "holy_shield"}
+	wantSkills := []string{"town_portal", "blessed_hammer", "concentration", "holy_shield"}
 	got := strategy.RequiredSkills()
 	if len(got) != len(wantSkills) {
 		t.Fatalf("required skills = %v", got)

@@ -236,6 +236,7 @@ export function CharacterSetupWizard({
         <BindingEditor
           profileName={presentProfileName(selectedProfile.id, selectedProfile.display_name, t)}
           requiredSkills={selectedProfile.required_skills ?? []}
+          optionalSkills={selectedProfile.optional_skills ?? []}
           optionalSkillPairs={selectedProfile.optional_skill_pairs ?? []}
           standardAttack={selectedProfile.standard_attack}
           requiresMercenary={selectedProfile.requires_mercenary}

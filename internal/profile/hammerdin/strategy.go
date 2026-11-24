@@ -53,7 +53,8 @@ type bossStrategy struct {
 func (s *bossStrategy) ProfileID() string { return profileID }
 func (s *bossStrategy) RunID() string     { return s.runID }
 func (s *bossStrategy) RequiredSkills() []string {
-	return []string{"teleport", "town_portal", "blessed_hammer", "concentration", "holy_shield"}
+	// Teleport ist optional (Enigma) und läuft ohne Bindung als Laufweg.
+	return []string{"town_portal", "blessed_hammer", "concentration", "holy_shield"}
 }
 
 // RequiresRouteClear reports false because these runs use local recovery
@@ -78,7 +79,8 @@ type lowerKurastStrategy struct{}
 func (s *lowerKurastStrategy) ProfileID() string { return profileID }
 func (s *lowerKurastStrategy) RunID() string     { return "lower-kurast" }
 func (s *lowerKurastStrategy) RequiredSkills() []string {
-	return []string{"teleport", "town_portal", "blessed_hammer", "concentration", "holy_shield"}
+	// Teleport ist optional (Enigma) und läuft ohne Bindung als Laufweg.
+	return []string{"town_portal", "blessed_hammer", "concentration", "holy_shield"}
 }
 
 // RequiresRouteClear reports false because Lower Kurast uses stationary combat
@@ -97,7 +99,8 @@ type summonerStrategy struct{}
 func (s *summonerStrategy) ProfileID() string { return profileID }
 func (s *summonerStrategy) RunID() string     { return "summoner" }
 func (s *summonerStrategy) RequiredSkills() []string {
-	return []string{"teleport", "town_portal", "blessed_hammer", "concentration", "holy_shield"}
+	// Teleport ist optional (Enigma) und läuft ohne Bindung als Laufweg.
+	return []string{"town_portal", "blessed_hammer", "concentration", "holy_shield"}
 }
 func (s *summonerStrategy) RequiresRouteClear() bool { return true }
 func (s *summonerStrategy) Configure(exec *profile.Executor, standardAttackID uint16, routeClear profile.RouteCombatActions) error {
@@ -114,7 +117,9 @@ type cowsStrategy struct{}
 func (s *cowsStrategy) ProfileID() string { return profileID }
 func (s *cowsStrategy) RunID() string     { return "cows" }
 func (s *cowsStrategy) RequiredSkills() []string {
-	return []string{"teleport", "town_portal", "blessed_hammer", "concentration", "holy_shield"}
+	// Teleport ist optional (Enigma); die Cow-Preflight fordert die Bindung
+	// weiterhin separat über CowConfig.HasTeleport ein.
+	return []string{"town_portal", "blessed_hammer", "concentration", "holy_shield"}
 }
 func (s *cowsStrategy) RequiresRouteClear() bool { return true }
 func (s *cowsStrategy) Configure(exec *profile.Executor, standardAttackID uint16, routeClear profile.RouteCombatActions) error {

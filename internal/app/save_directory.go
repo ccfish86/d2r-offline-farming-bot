@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/config"
 )
@@ -28,7 +29,21 @@ type SaveDirectoryResolver func() (string, error)
 // bewusst kein Fehlerfall: Die Prozess-Commandline ist nur ein Best-Effort-Hinweis, und
 // ohne ihn bleibt der fail-safe Standardpfad autoritativ; die Config bleibt der explizite
 // Eskapeweg für nicht erkennbare Layouts.
+//
+// Das `-mod`-Argument wird über Resolver-Aufrufe hinweg zwischengespeichert, weil die
+// Commandline nur bei angehängtem Prozess lesbar ist: Der Capture-Assistent detacht D2R
+// nach dem Screenshot, während danach noch Katalog-Reloads anstehen. Ohne Cache fiele die
+// Auflösung in diesem Moment still auf den Standardpfad zurück, obwohl der Spielstand
+// unter mods\<mod> liegt. Der Cache hält den letzten erfolgreich gelesenen Wert (auch
+// `""` für Vanilla); Fehler ohne jemals erfolgreichen Read bleiben der fail-safe
+// Standardpfad. Der eigene Mutex ist nötig, weil der [saveDirectoryHolder] den Resolver
+// bewusst außerhalb seiner Sperre aufruft.
 func SaveDirectoryResolverFor(cfg *config.Config, mod ModArgumentSource) SaveDirectoryResolver {
+	var (
+		cacheMu    sync.Mutex
+		cachedMod  string
+		haveCached bool
+	)
 	return func() (string, error) {
 		if configured := strings.TrimSpace(cfg.CharacterSetup.SaveDirectory); configured != "" {
 			absolute, err := filepath.Abs(configured)
@@ -40,7 +55,15 @@ func SaveDirectoryResolverFor(cfg *config.Config, mod ModArgumentSource) SaveDir
 		if mod == nil {
 			return "", nil
 		}
+		cacheMu.Lock()
 		argument, err := mod.ModArgument()
+		if err == nil {
+			cachedMod = argument
+			haveCached = true
+		} else if haveCached {
+			argument, err = cachedMod, nil
+		}
+		cacheMu.Unlock()
 		if err != nil || argument == "" {
 			return "", nil
 		}

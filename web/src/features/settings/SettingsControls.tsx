@@ -152,6 +152,7 @@ export function BindingsBlock({ ctx, model }: { ctx: CharacterContext; model: Se
   return <BindingEditor
     profileName={ctx.profileName}
     requiredSkills={ctx.profile.required_skills ?? []}
+    optionalSkills={ctx.profile.optional_skills ?? []}
     optionalSkillPairs={ctx.profile.optional_skill_pairs ?? []}
     standardAttack={ctx.profile.standard_attack}
     requiresMercenary={ctx.profile.requires_mercenary}

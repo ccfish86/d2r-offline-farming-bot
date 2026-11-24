@@ -176,6 +176,7 @@ type mockCombatActions struct {
 	lastDesired         float64
 	lastTeleportTarget  world.Position
 	teleportSent        []bool
+	teleportUnavailable bool
 	forceMoveCalls      int
 	lastForceMoveTarget world.Position
 	forceMoveSent       []bool
@@ -423,6 +424,10 @@ func (m *mockCombatActions) TeleportToward(_ time.Time, _ world.Player, target w
 	sent := m.teleportSent[0]
 	m.teleportSent = m.teleportSent[1:]
 	return sent, nil
+}
+
+func (m *mockCombatActions) TeleportAvailable(world.Player) bool {
+	return !m.teleportUnavailable
 }
 
 func (m *mockCombatActions) ForceMoveToward(_ time.Time, _ world.Position, target world.Position) (bool, error) {

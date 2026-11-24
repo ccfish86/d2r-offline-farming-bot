@@ -626,7 +626,9 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": {"$ref": "#/components/schemas/HistoryDeletePreviewRequest"}
+              "schema": {
+                "$ref": "#/components/schemas/HistoryDeletePreviewRequest"
+              }
             }
           }
         },
@@ -635,7 +637,9 @@
             "description": "Metadata-bound delete-all preview",
             "content": {
               "application/json": {
-                "schema": {"$ref": "#/components/schemas/HistoryDeletePreviewDTO"}
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryDeletePreviewDTO"
+                }
               }
             }
           }
@@ -649,7 +653,9 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": {"$ref": "#/components/schemas/HistoryDeleteConfirmRequest"}
+              "schema": {
+                "$ref": "#/components/schemas/HistoryDeleteConfirmRequest"
+              }
             }
           }
         },
@@ -658,7 +664,9 @@
             "description": "Confirmed delete-all result",
             "content": {
               "application/json": {
-                "schema": {"$ref": "#/components/schemas/HistoryDeleteResultDTO"}
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryDeleteResultDTO"
+                }
               }
             }
           }
@@ -672,7 +680,9 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": {"$ref": "#/components/schemas/DiagnosticBundleRequest"}
+              "schema": {
+                "$ref": "#/components/schemas/DiagnosticBundleRequest"
+              }
             }
           }
         },
@@ -681,7 +691,9 @@
             "description": "Locally created redacted diagnostic ZIP",
             "content": {
               "application/json": {
-                "schema": {"$ref": "#/components/schemas/DiagnosticBundleDTO"}
+                "schema": {
+                  "$ref": "#/components/schemas/DiagnosticBundleDTO"
+                }
               }
             }
           }
@@ -1200,8 +1212,26 @@
       "post": {
         "operationId": "deleteRouteCandidate",
         "parameters": [
-          { "name": "candidateID", "in": "path", "required": true, "schema": { "type": "string" } },
-          { "name": "stage", "in": "path", "required": true, "schema": { "type": "string", "enum": ["preview", "confirm"] } }
+          {
+            "name": "candidateID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "stage",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "preview",
+                "confirm"
+              ]
+            }
+          }
         ],
         "responses": {
           "200": {
@@ -1884,7 +1914,12 @@
           "reason": {
             "type": "string"
           },
-          "reason_params": {"type": "object", "additionalProperties": {"type": "string"}},
+          "reason_params": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
           "original_reason": {
             "type": "string"
           },
@@ -1984,124 +2019,341 @@
       },
       "CharacterReloadDTO": {
         "type": "object",
-        "required": ["schema_version", "catalog"],
+        "required": [
+          "schema_version",
+          "catalog"
+        ],
         "additionalProperties": false,
         "properties": {
-          "schema_version": {"type": "integer"},
-          "catalog": {"$ref": "#/components/schemas/CatalogDTO"}
+          "schema_version": {
+            "type": "integer"
+          },
+          "catalog": {
+            "$ref": "#/components/schemas/CatalogDTO"
+          }
         }
       },
       "CharacterSetupPreviewRequest": {
         "type": "object",
-        "required": ["character"],
+        "required": [
+          "character"
+        ],
         "additionalProperties": false,
         "properties": {
-          "character": {"type": "string"}
+          "character": {
+            "type": "string"
+          }
         }
       },
       "CharacterSetupCharacterDTO": {
         "type": "object",
-        "required": ["name", "slug", "character_class"],
+        "required": [
+          "name",
+          "slug",
+          "character_class"
+        ],
         "additionalProperties": false,
         "properties": {
-          "name": {"type": "string"},
-          "slug": {"type": "string"},
-          "character_class": {"type": "string"}
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "character_class": {
+            "type": "string"
+          }
         }
       },
       "CharacterSetupRequiredSkillDTO": {
         "type": "object",
-        "required": ["skill", "skill_id", "slot"],
+        "required": [
+          "skill",
+          "skill_id",
+          "slot"
+        ],
         "additionalProperties": false,
         "properties": {
-          "skill": {"type": "string"},
-          "skill_id": {"type": "integer", "minimum": 0, "maximum": 65535},
-          "slot": {"type": "string", "enum": ["left", "right", ""]}
+          "skill": {
+            "type": "string"
+          },
+          "skill_id": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535
+          },
+          "slot": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right",
+              ""
+            ]
+          }
         }
       },
       "CharacterSetupOptionalSkillPairDTO": {
         "type": "object",
-        "required": ["skills"],
+        "required": [
+          "skills"
+        ],
         "additionalProperties": false,
         "properties": {
-          "skills": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/components/schemas/CharacterSetupRequiredSkillDTO"}}
+          "skills": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "$ref": "#/components/schemas/CharacterSetupRequiredSkillDTO"
+            }
+          }
         }
       },
       "CharacterSetupProfileDTO": {
         "type": "object",
-        "required": ["id", "display_name", "is_default", "is_selected", "requires_mercenary", "bindings_ready", "default_belt_layout", "belt_layout", "default_healing_restock", "default_mana_restock"],
+        "required": [
+          "id",
+          "display_name",
+          "is_default",
+          "is_selected",
+          "requires_mercenary",
+          "bindings_ready",
+          "default_belt_layout",
+          "belt_layout",
+          "default_healing_restock",
+          "default_mana_restock"
+        ],
         "additionalProperties": false,
         "properties": {
-          "id": {"type": "string"},
-          "display_name": {"type": "string"},
-          "is_default": {"type": "boolean"},
-          "is_selected": {"type": "boolean"},
-          "standard_attack": {"type": "string"},
-          "required_skills": {"type": "array", "items": {"$ref": "#/components/schemas/CharacterSetupRequiredSkillDTO"}},
-          "optional_skill_pairs": {"type": "array", "items": {"$ref": "#/components/schemas/CharacterSetupOptionalSkillPairDTO"}},
-          "requires_mercenary": {"type": "boolean"},
-          "bindings_ready": {"type": "boolean"},
-          "binding_reasons": {"type": "array", "items": {"type": "string"}},
-          "supported_runs": {"type": "array", "items": {"type": "string"}},
-          "default_belt_layout": {"$ref": "#/components/schemas/OperatorBeltLayoutDTO"},
-          "belt_layout": {"$ref": "#/components/schemas/OperatorBeltLayoutDTO"},
-          "default_healing_restock": {"type": "integer", "minimum": 0},
-          "default_mana_restock": {"type": "integer", "minimum": 0}
+          "id": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "is_default": {
+            "type": "boolean"
+          },
+          "is_selected": {
+            "type": "boolean"
+          },
+          "standard_attack": {
+            "type": "string"
+          },
+          "required_skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterSetupRequiredSkillDTO"
+            }
+          },
+          "optional_skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterSetupRequiredSkillDTO"
+            }
+          },
+          "optional_skill_pairs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterSetupOptionalSkillPairDTO"
+            }
+          },
+          "requires_mercenary": {
+            "type": "boolean"
+          },
+          "bindings_ready": {
+            "type": "boolean"
+          },
+          "binding_reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "supported_runs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "default_belt_layout": {
+            "$ref": "#/components/schemas/OperatorBeltLayoutDTO"
+          },
+          "belt_layout": {
+            "$ref": "#/components/schemas/OperatorBeltLayoutDTO"
+          },
+          "default_healing_restock": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "default_mana_restock": {
+            "type": "integer",
+            "minimum": 0
+          }
         }
       },
       "CharacterSetupPickitDefaultDTO": {
         "type": "object",
-        "required": ["run_id", "profile_names", "state"],
+        "required": [
+          "run_id",
+          "profile_names",
+          "state"
+        ],
         "additionalProperties": false,
         "properties": {
-          "run_id": {"type": "string"},
-          "profile_names": {"type": "array", "items": {"type": "string"}},
-          "state": {"type": "string", "enum": ["missing", "ready"]}
+          "run_id": {
+            "type": "string"
+          },
+          "profile_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "missing",
+              "ready"
+            ]
+          }
         }
       },
       "CharacterSetupPreviewDTO": {
         "type": "object",
-        "required": ["schema_version", "catalog_revision", "operator_settings_revision", "pickit_assignment_revision", "character", "supported", "profiles", "pickit_defaults", "anchor_state", "setup_state", "reasons"],
+        "required": [
+          "schema_version",
+          "catalog_revision",
+          "operator_settings_revision",
+          "pickit_assignment_revision",
+          "character",
+          "supported",
+          "profiles",
+          "pickit_defaults",
+          "anchor_state",
+          "setup_state",
+          "reasons"
+        ],
         "additionalProperties": false,
         "properties": {
-          "schema_version": {"type": "integer"},
-          "catalog_revision": {"type": "integer"},
-          "operator_settings_revision": {"type": "integer"},
-          "pickit_assignment_revision": {"type": "integer"},
-          "character": {"$ref": "#/components/schemas/CharacterSetupCharacterDTO"},
-          "supported": {"type": "boolean"},
-          "profiles": {"type": "array", "items": {"$ref": "#/components/schemas/CharacterSetupProfileDTO"}},
-          "selected_profile_id": {"type": "string"},
-          "default_profile_id": {"type": "string"},
-          "pickit_defaults": {"type": "array", "items": {"$ref": "#/components/schemas/CharacterSetupPickitDefaultDTO"}},
-          "anchor_state": {"type": "string", "enum": ["missing", "ready", "invalid"]},
-          "setup_state": {"type": "string", "enum": ["blocked", "needs_setup", "needs_anchor", "ready"]},
-          "reasons": {"type": "array", "items": {"type": "string"}}
+          "schema_version": {
+            "type": "integer"
+          },
+          "catalog_revision": {
+            "type": "integer"
+          },
+          "operator_settings_revision": {
+            "type": "integer"
+          },
+          "pickit_assignment_revision": {
+            "type": "integer"
+          },
+          "character": {
+            "$ref": "#/components/schemas/CharacterSetupCharacterDTO"
+          },
+          "supported": {
+            "type": "boolean"
+          },
+          "profiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterSetupProfileDTO"
+            }
+          },
+          "selected_profile_id": {
+            "type": "string"
+          },
+          "default_profile_id": {
+            "type": "string"
+          },
+          "pickit_defaults": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CharacterSetupPickitDefaultDTO"
+            }
+          },
+          "anchor_state": {
+            "type": "string",
+            "enum": [
+              "missing",
+              "ready",
+              "invalid"
+            ]
+          },
+          "setup_state": {
+            "type": "string",
+            "enum": [
+              "blocked",
+              "needs_setup",
+              "needs_anchor",
+              "ready"
+            ]
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
         }
       },
       "CharacterSetupConfirmRequest": {
         "type": "object",
-        "required": ["command_id", "character", "expected_catalog_revision", "expected_operator_settings_revision", "expected_pickit_assignment_revision", "expected_generation"],
+        "required": [
+          "command_id",
+          "character",
+          "expected_catalog_revision",
+          "expected_operator_settings_revision",
+          "expected_pickit_assignment_revision",
+          "expected_generation"
+        ],
         "additionalProperties": false,
         "properties": {
-          "command_id": {"type": "string"},
-          "character": {"type": "string"},
-          "profile_id": {"type": "string"},
-          "expected_catalog_revision": {"type": "integer"},
-          "expected_operator_settings_revision": {"type": "integer"},
-          "expected_pickit_assignment_revision": {"type": "integer"},
-          "expected_generation": {"type": "integer"}
+          "command_id": {
+            "type": "string"
+          },
+          "character": {
+            "type": "string"
+          },
+          "profile_id": {
+            "type": "string"
+          },
+          "expected_catalog_revision": {
+            "type": "integer"
+          },
+          "expected_operator_settings_revision": {
+            "type": "integer"
+          },
+          "expected_pickit_assignment_revision": {
+            "type": "integer"
+          },
+          "expected_generation": {
+            "type": "integer"
+          }
         }
       },
       "CharacterSelectionCaptureRequest": {
         "type": "object",
-        "required": ["command_id", "character", "expected_catalog_revision", "expected_generation"],
+        "required": [
+          "command_id",
+          "character",
+          "expected_catalog_revision",
+          "expected_generation"
+        ],
         "additionalProperties": false,
         "properties": {
-          "command_id": {"type": "string"},
-          "character": {"type": "string"},
-          "expected_catalog_revision": {"type": "integer"},
-          "expected_generation": {"type": "integer"}
+          "command_id": {
+            "type": "string"
+          },
+          "character": {
+            "type": "string"
+          },
+          "expected_catalog_revision": {
+            "type": "integer"
+          },
+          "expected_generation": {
+            "type": "integer"
+          }
         }
       },
       "OperatorCharacterSettingsDTO": {
@@ -2214,19 +2466,35 @@
         "properties": {
           "slot_1": {
             "type": "string",
-            "enum": ["healing", "mana", "rejuvenation"]
+            "enum": [
+              "healing",
+              "mana",
+              "rejuvenation"
+            ]
           },
           "slot_2": {
             "type": "string",
-            "enum": ["healing", "mana", "rejuvenation"]
+            "enum": [
+              "healing",
+              "mana",
+              "rejuvenation"
+            ]
           },
           "slot_3": {
             "type": "string",
-            "enum": ["healing", "mana", "rejuvenation"]
+            "enum": [
+              "healing",
+              "mana",
+              "rejuvenation"
+            ]
           },
           "slot_4": {
             "type": "string",
-            "enum": ["healing", "mana", "rejuvenation"]
+            "enum": [
+              "healing",
+              "mana",
+              "rejuvenation"
+            ]
           }
         }
       },
@@ -2247,7 +2515,10 @@
               "maxItems": 10,
               "items": {
                 "type": "integer",
-                "enum": [0, 1]
+                "enum": [
+                  0,
+                  1
+                ]
               }
             }
           }
@@ -2730,16 +3001,36 @@
           "mana_recovery_timeout_ms"
         ],
         "properties": {
-          "enabled": {"type": "boolean"},
-          "immediate_radius_tiles": {"type": "number"},
-          "corridor_width_tiles": {"type": "number"},
-          "landing_radius_tiles": {"type": "number"},
-          "attack_distance_tiles": {"type": "number"},
-          "no_progress_timeout_ms": {"type": "integer"},
-          "teleport_mana_reserve_percent": {"type": "integer"},
-          "resume_mana_percent": {"type": "integer"},
-          "emergency_mana_percent": {"type": "integer"},
-          "mana_recovery_timeout_ms": {"type": "integer"}
+          "enabled": {
+            "type": "boolean"
+          },
+          "immediate_radius_tiles": {
+            "type": "number"
+          },
+          "corridor_width_tiles": {
+            "type": "number"
+          },
+          "landing_radius_tiles": {
+            "type": "number"
+          },
+          "attack_distance_tiles": {
+            "type": "number"
+          },
+          "no_progress_timeout_ms": {
+            "type": "integer"
+          },
+          "teleport_mana_reserve_percent": {
+            "type": "integer"
+          },
+          "resume_mana_percent": {
+            "type": "integer"
+          },
+          "emergency_mana_percent": {
+            "type": "integer"
+          },
+          "mana_recovery_timeout_ms": {
+            "type": "integer"
+          }
         }
       },
       "CommandRequest": {
@@ -3331,7 +3622,11 @@
           },
           "difficulty": {
             "type": "string",
-            "enum": ["normal", "nightmare", "hell"]
+            "enum": [
+              "normal",
+              "nightmare",
+              "hell"
+            ]
           }
         }
       },
@@ -4271,10 +4566,17 @@
       },
       "CompactedMaterial": {
         "type": "object",
-        "required": ["code", "count"],
+        "required": [
+          "code",
+          "count"
+        ],
         "properties": {
-          "code": {"type": "string"},
-          "count": {"type": "integer"}
+          "code": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          }
         }
       },
       "HistorySummaryDTO": {
@@ -4293,7 +4595,12 @@
           "funnel"
         ],
         "properties": {
-          "compacted": {"type": "array", "items": {"$ref": "#/components/schemas/CompactedMaterial"}},
+          "compacted": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompactedMaterial"
+            }
+          },
           "runs": {
             "type": "integer"
           },
@@ -4531,7 +4838,12 @@
           "reason": {
             "type": "string"
           },
-          "reason_params": {"type": "object", "additionalProperties": {"type": "string"}},
+          "reason_params": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
           "last_step": {
             "type": "string"
           },
@@ -4667,7 +4979,12 @@
           "reason": {
             "type": "string"
           },
-          "reason_params": {"type": "object", "additionalProperties": {"type": "string"}},
+          "reason_params": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
           "last_step": {
             "type": "string"
           },
@@ -4719,16 +5036,36 @@
           "keep_return"
         ],
         "properties": {
-          "date": {"type": "string"},
-          "start_utc": {"type": "string"},
-          "end_utc": {"type": "string"},
-          "terminal_runs": {"type": "integer"},
-          "successful": {"type": "integer"},
-          "success_rate": {"type": "number"},
-          "active_duration_ms": {"type": "integer"},
-          "active_hours": {"type": "number"},
-          "keep_return": {"type": "integer"},
-          "keep_per_hour": {"type": "number"}
+          "date": {
+            "type": "string"
+          },
+          "start_utc": {
+            "type": "string"
+          },
+          "end_utc": {
+            "type": "string"
+          },
+          "terminal_runs": {
+            "type": "integer"
+          },
+          "successful": {
+            "type": "integer"
+          },
+          "success_rate": {
+            "type": "number"
+          },
+          "active_duration_ms": {
+            "type": "integer"
+          },
+          "active_hours": {
+            "type": "number"
+          },
+          "keep_return": {
+            "type": "integer"
+          },
+          "keep_per_hour": {
+            "type": "number"
+          }
         }
       },
       "HistorySummaryResponse": {
@@ -4873,74 +5210,155 @@
       },
       "HistoryMaintenanceDiagnosticDTO": {
         "type": "object",
-        "required": ["code"],
+        "required": [
+          "code"
+        ],
         "properties": {
-          "file_id": {"type": "string"},
-          "code": {"type": "string"}
+          "file_id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
         }
       },
       "HistoryDeletePreviewRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["expected_generation"],
+        "required": [
+          "expected_generation"
+        ],
         "properties": {
-          "expected_generation": {"type": "integer"}
+          "expected_generation": {
+            "type": "integer"
+          }
         }
       },
       "HistoryDeletePreviewDTO": {
         "type": "object",
-        "required": ["confirmation_token", "index_generation", "candidate_files", "candidate_bytes", "protected_files", "categories"],
+        "required": [
+          "confirmation_token",
+          "index_generation",
+          "candidate_files",
+          "candidate_bytes",
+          "protected_files",
+          "categories"
+        ],
         "properties": {
-          "confirmation_token": {"type": "string"},
-          "index_generation": {"type": "integer"},
-          "candidate_files": {"type": "integer"},
-          "candidate_bytes": {"type": "integer"},
-          "protected_files": {"type": "integer"},
-          "categories": {"type": "object", "additionalProperties": {"type": "integer"}}
+          "confirmation_token": {
+            "type": "string"
+          },
+          "index_generation": {
+            "type": "integer"
+          },
+          "candidate_files": {
+            "type": "integer"
+          },
+          "candidate_bytes": {
+            "type": "integer"
+          },
+          "protected_files": {
+            "type": "integer"
+          },
+          "categories": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          }
         }
       },
       "HistoryDeleteConfirmRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["expected_generation", "confirmation_token", "index_generation", "candidate_files", "candidate_bytes"],
+        "required": [
+          "expected_generation",
+          "confirmation_token",
+          "index_generation",
+          "candidate_files",
+          "candidate_bytes"
+        ],
         "properties": {
-          "expected_generation": {"type": "integer"},
-          "confirmation_token": {"type": "string"},
-          "index_generation": {"type": "integer"},
-          "candidate_files": {"type": "integer"},
-          "candidate_bytes": {"type": "integer"}
+          "expected_generation": {
+            "type": "integer"
+          },
+          "confirmation_token": {
+            "type": "string"
+          },
+          "index_generation": {
+            "type": "integer"
+          },
+          "candidate_files": {
+            "type": "integer"
+          },
+          "candidate_bytes": {
+            "type": "integer"
+          }
         }
       },
       "HistoryDeleteResultDTO": {
         "type": "object",
-        "required": ["deleted_files", "deleted_bytes", "protected_files", "diagnostics"],
+        "required": [
+          "deleted_files",
+          "deleted_bytes",
+          "protected_files",
+          "diagnostics"
+        ],
         "properties": {
-          "deleted_files": {"type": "integer"},
-          "deleted_bytes": {"type": "integer"},
-          "protected_files": {"type": "integer"},
+          "deleted_files": {
+            "type": "integer"
+          },
+          "deleted_bytes": {
+            "type": "integer"
+          },
+          "protected_files": {
+            "type": "integer"
+          },
           "diagnostics": {
             "type": "array",
-            "items": {"$ref": "#/components/schemas/HistoryMaintenanceDiagnosticDTO"}
+            "items": {
+              "$ref": "#/components/schemas/HistoryMaintenanceDiagnosticDTO"
+            }
           }
         }
       },
       "DiagnosticBundleRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["include_telemetry", "include_routes"],
+        "required": [
+          "include_telemetry",
+          "include_routes"
+        ],
         "properties": {
-          "include_telemetry": {"type": "boolean"},
-          "include_routes": {"type": "boolean"}
+          "include_telemetry": {
+            "type": "boolean"
+          },
+          "include_routes": {
+            "type": "boolean"
+          }
         }
       },
       "DiagnosticBundleDTO": {
         "type": "object",
-        "required": ["filename", "bytes", "included_telemetry", "included_routes"],
+        "required": [
+          "filename",
+          "bytes",
+          "included_telemetry",
+          "included_routes"
+        ],
         "properties": {
-          "filename": {"type": "string"},
-          "bytes": {"type": "integer"},
-          "included_telemetry": {"type": "boolean"},
-          "included_routes": {"type": "boolean"}
+          "filename": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "included_telemetry": {
+            "type": "boolean"
+          },
+          "included_routes": {
+            "type": "boolean"
+          }
         }
       },
       "ProblemDTO": {

@@ -40,6 +40,7 @@ type CharacterSetupProfile struct {
 	IsSelected         bool
 	StandardAttack     string
 	RequiredSkills     []CharacterSetupRequiredSkill
+	OptionalSkills     []CharacterSetupRequiredSkill
 	OptionalSkillPairs []CharacterSetupOptionalSkillPair
 	RequiresMercenary  bool
 	BindingsReady      bool
@@ -326,6 +327,13 @@ func (s *CharacterSetupService) buildPreview(catalog CharacterCatalog, settings 
 					return CharacterSetupPreview{}, fmt.Errorf("character setup profile %q required skill %q: %w", id, skill.Skill, skillErr)
 				}
 				setupProfile.RequiredSkills = append(setupProfile.RequiredSkills, CharacterSetupRequiredSkill{Skill: skill.Skill, SkillID: skillID, Slot: skill.Slot})
+			}
+			for _, skill := range profile.OptionalSkills {
+				skillID, skillErr := memory.ParseSkillTestName(skill.Skill)
+				if skillErr != nil {
+					return CharacterSetupPreview{}, fmt.Errorf("character setup profile %q optional skill %q: %w", id, skill.Skill, skillErr)
+				}
+				setupProfile.OptionalSkills = append(setupProfile.OptionalSkills, CharacterSetupRequiredSkill{Skill: skill.Skill, SkillID: skillID, Slot: skill.Slot})
 			}
 			for _, pair := range profile.OptionalSkillPairs {
 				projected := CharacterSetupOptionalSkillPair{}

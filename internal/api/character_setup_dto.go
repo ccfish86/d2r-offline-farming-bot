@@ -21,6 +21,7 @@ type CharacterSetupProfileDTO struct {
 	IsSelected            bool                                 `json:"is_selected"`
 	StandardAttack        string                               `json:"standard_attack,omitempty"`
 	RequiredSkills        []CharacterSetupRequiredSkillDTO     `json:"required_skills,omitempty"`
+	OptionalSkills        []CharacterSetupRequiredSkillDTO     `json:"optional_skills,omitempty"`
 	OptionalSkillPairs    []CharacterSetupOptionalSkillPairDTO `json:"optional_skill_pairs,omitempty"`
 	RequiresMercenary     bool                                 `json:"requires_mercenary"`
 	BindingsReady         bool                                 `json:"bindings_ready"`
@@ -101,17 +102,21 @@ func characterSetupPreviewDTO(value app.CharacterSetupPreview) CharacterSetupPre
 		for skillIndex, skill := range profile.RequiredSkills {
 			skills[skillIndex] = CharacterSetupRequiredSkillDTO{Skill: skill.Skill, SkillID: skill.SkillID, Slot: skill.Slot}
 		}
+		optionalSkills := make([]CharacterSetupRequiredSkillDTO, len(profile.OptionalSkills))
+		for skillIndex, skill := range profile.OptionalSkills {
+			optionalSkills[skillIndex] = CharacterSetupRequiredSkillDTO{Skill: skill.Skill, SkillID: skill.SkillID, Slot: skill.Slot}
+		}
 		optionalPairs := make([]CharacterSetupOptionalSkillPairDTO, len(profile.OptionalSkillPairs))
 		for pairIndex, pair := range profile.OptionalSkillPairs {
-			optionalSkills := make([]CharacterSetupRequiredSkillDTO, len(pair.Skills))
+			pairSkills := make([]CharacterSetupRequiredSkillDTO, len(pair.Skills))
 			for skillIndex, skill := range pair.Skills {
-				optionalSkills[skillIndex] = CharacterSetupRequiredSkillDTO{Skill: skill.Skill, SkillID: skill.SkillID, Slot: skill.Slot}
+				pairSkills[skillIndex] = CharacterSetupRequiredSkillDTO{Skill: skill.Skill, SkillID: skill.SkillID, Slot: skill.Slot}
 			}
-			optionalPairs[pairIndex] = CharacterSetupOptionalSkillPairDTO{Skills: optionalSkills}
+			optionalPairs[pairIndex] = CharacterSetupOptionalSkillPairDTO{Skills: pairSkills}
 		}
 		profiles[index] = CharacterSetupProfileDTO{
 			ID: profile.ID, DisplayName: profile.DisplayName, IsDefault: profile.IsDefault, IsSelected: profile.IsSelected,
-			StandardAttack: profile.StandardAttack, RequiredSkills: skills, OptionalSkillPairs: optionalPairs,
+			StandardAttack: profile.StandardAttack, RequiredSkills: skills, OptionalSkills: optionalSkills, OptionalSkillPairs: optionalPairs,
 			RequiresMercenary: profile.RequiresMercenary, BindingsReady: profile.BindingsReady,
 			BindingReasons: append([]string(nil), profile.BindingReasons...), SupportedRuns: append([]string(nil), profile.SupportedRuns...),
 			DefaultBeltLayout:     OperatorBeltLayoutDTO(profile.DefaultBeltLayout),

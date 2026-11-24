@@ -427,16 +427,29 @@ func isSupportedRunPhase(phase string) bool {
 	}
 }
 
-func validateFullRunBindingsWithProfile(cfg *config.Config, runID string, bindings configBindingSource, profileID string) error {
-	if _, resolveErr := bindings.Resolve(memory.SkillTeleport); resolveErr != nil {
-		return fmt.Errorf("%s requires teleport binding: %w", runID, resolveErr)
+func profileRequiresTeleport(profileCfg config.ProfileConfig) bool {
+	for _, skill := range profileCfg.RequiredSkills {
+		if skill.Skill == "teleport" {
+			return true
+		}
 	}
+	return false
+}
+
+func validateFullRunBindingsWithProfile(cfg *config.Config, runID string, bindings configBindingSource, profileID string) error {
 	if _, ok := cfg.Runs.Run(runID); !ok {
 		return fmt.Errorf("%s: %q", tasks.RunReasonConfigMissing, runID)
 	}
 	profileCfg, ok := cfg.Profiles[profileID]
 	if !ok {
 		return fmt.Errorf("%s requires combat_profiles.%s", runID, profileID)
+	}
+	// Teleport bleibt nur für Profile mit Pflicht-Teleport verbindlich; als
+	// optionaler Skill darf die Bindung leer bleiben und der Run läuft zu Fuß.
+	if profileRequiresTeleport(profileCfg) {
+		if _, resolveErr := bindings.Resolve(memory.SkillTeleport); resolveErr != nil {
+			return fmt.Errorf("%s requires teleport binding: %w", runID, resolveErr)
+		}
 	}
 	attackSkill, err := memory.ParseSkillTestName(profileCfg.Combat.StandardAttack)
 	if err != nil {

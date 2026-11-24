@@ -563,7 +563,30 @@ func (c *combatAdapter) FarthestProjectableMonsterApproach(playerPos, targetPos 
 	return world.Position{}, 0, false
 }
 
+// TeleportAvailable meldet, ob Teleport gebunden ist und der Spieler den Skill
+// wirklich besitzt. Enigma liefert Teleport als Gegenstandsskill; solange die
+// Skillliste unvollständig gelesen ist, bleibt die Aussage offen und Teleport
+// wird wie bisher versucht.
+func (c *combatAdapter) TeleportAvailable(player world.Player) bool {
+	if c.selector == nil {
+		return false
+	}
+	if _, err := c.bindings.Resolve(memory.SkillTeleport); err != nil {
+		return false
+	}
+	return !player.SkillsComplete || player.SkillsKnown[memory.SkillTeleport]
+}
+
 func (c *combatAdapter) TeleportToward(now time.Time, player world.Player, targetPos world.Position, desiredDistanceTiles float64) (bool, error) {
+	if !c.TeleportAvailable(player) {
+		// Ohne Teleport-Skill gibt es nichts anzuwählen: Die Bewegung degradiert
+		// zu einem begrenzten Laufweg-Schritt über die Force-Move-Bindung.
+		step := combatStepTowardTarget(player.Position, targetPos, desiredDistanceTiles)
+		if step == player.Position {
+			return false, nil
+		}
+		return c.ForceMoveToward(now, player.Position, step)
+	}
 	if holder, ok := c.input.(modifierHoldInput); ok && (c.attackHeld || holder.ModifierHoldActive()) {
 		if err := c.StopAttack(); err != nil {
 			return false, err

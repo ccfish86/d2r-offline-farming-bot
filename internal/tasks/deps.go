@@ -224,7 +224,13 @@ type CombatActions interface {
 	StopAttack() error
 	// TeleportToward moves toward targetPos while trying to preserve desiredDistanceTiles.
 	// The boolean reports whether this call actually sent input; throttled or skill-select calls return false.
+	// Ohne verfügbaren Teleport sendet der Aufruf stattdessen einen begrenzten
+	// Force-Move-Schritt zum selben Zielpunkt (siehe TeleportAvailable).
 	TeleportToward(now time.Time, player world.Player, targetPos world.Position, desiredDistanceTiles float64) (bool, error)
+	// TeleportAvailable meldet, ob der Spieler Teleport aktuell einsetzen kann:
+	// Skill gebunden und über Ausrüstung (Enigma) verfügbar. Ohne Teleport
+	// laufen Teleport-Aufträge als begrenzte Laufweg-Schritte weiter.
+	TeleportAvailable(player world.Player) bool
 	// ForceMoveToward uses the configured Force-Move key at targetPos and lets
 	// D2R pathfind one bounded approach step without consuming Route.Tick.
 	ForceMoveToward(now time.Time, playerPos, targetPos world.Position) (bool, error)

@@ -175,11 +175,13 @@
     "bone_armor": "Bone Armor",
     "bone_prison": "Bone Prison",
     "bone_spear": "Bone Spear",
+    "chain_lightning": "Chain Lightning",
     "concentration": "Concentration",
     "corpse_explosion": "Corpse Explosion",
     "frozen_armor": "Frozen Armor",
     "holy_shield": "Holy Shield",
     "ice_blast": "Ice Blast",
+    "nova": "Nova",
     "static_field": "Static Field",
     "teleport": "Teleport",
     "town_portal": "Scroll of Town Portal"

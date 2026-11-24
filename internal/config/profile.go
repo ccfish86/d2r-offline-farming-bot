@@ -19,6 +19,10 @@ type ProfileConfig struct {
 	Setup              ProfileSetupConfig            `yaml:"setup,omitempty"`
 	Combat             ProfileCombatConfig           `yaml:"combat,omitempty"`
 	RequiredSkills     []RequiredSkillConfig         `yaml:"required_skills,omitempty"`
+	// OptionalSkills listet einzeln optionale Skills (z. B. Teleport ohne Enigma);
+	// eine fehlende Bindung bricht den Run nicht ab, betroffene Bewegungen
+	// degradieren zu begrenzten Laufweg-Schritten.
+	OptionalSkills     []ProfileSkillSlotConfig      `yaml:"optional_skills,omitempty"`
 	OptionalSkillPairs []OptionalSkillPairConfig     `yaml:"optional_skill_pairs,omitempty"`
 	RequiresMercenary  bool                          `yaml:"requires_mercenary,omitempty"`
 	Hooks              ProfileHooksConfig            `yaml:"hooks"`
@@ -325,11 +329,14 @@ func (c *ProfilesConfig) applyPaladinHammerdinDefaults() {
 			KillConfirmTicks:        3,
 		},
 		RequiredSkills: []RequiredSkillConfig{
-			{Skill: "teleport", DisplayName: "Teleport", Slot: "right"},
 			{Skill: "town_portal", DisplayName: "Stadtportal", Slot: "right"},
 			{Skill: "blessed_hammer", DisplayName: "Gesegneter Hammer", Slot: "left"},
 			{Skill: "concentration", DisplayName: "Konzentration", Slot: "right"},
 			{Skill: "holy_shield", DisplayName: "Heiliger Schild", Slot: "right"},
+		},
+		// Teleport liefert erst Enigma; ohne Bindung läuft der Run zu Fuß.
+		OptionalSkills: []ProfileSkillSlotConfig{
+			{Skill: "teleport", Slot: "right"},
 		},
 		OptionalSkillPairs: []OptionalSkillPairConfig{{Skills: []ProfileSkillSlotConfig{
 			{Skill: "battle_command", Slot: "right"},
@@ -619,9 +626,28 @@ func validateProfileCombatAndRequiredSkills(profileID string, profileCfg Profile
 			optionalSkills[skill] = struct{}{}
 		}
 	}
-	for _, skill := range []string{"teleport", "town_portal"} {
-		if _, ok := required[skill]; !ok {
-			return fmt.Errorf("combat_profiles.%s.required_skills must include %s", profileID, skill)
+	for i, entry := range profileCfg.OptionalSkills {
+		skill := strings.TrimSpace(entry.Skill)
+		if skill == "" || skill != entry.Skill {
+			return fmt.Errorf("combat_profiles.%s.optional_skills[%d].skill must be a canonical catalog key", profileID, i)
+		}
+		if _, exists := required[skill]; exists {
+			return fmt.Errorf("combat_profiles.%s optional skill %q is already required", profileID, skill)
+		}
+		if _, duplicate := optionalSkills[skill]; duplicate {
+			return fmt.Errorf("combat_profiles.%s optional skill %q is duplicated", profileID, skill)
+		}
+		if err := validateProfileSkillSlot(profileID, fmt.Sprintf("optional_skills[%d]", i), skill, entry.Slot); err != nil {
+			return err
+		}
+		optionalSkills[skill] = struct{}{}
+	}
+	if _, ok := required["town_portal"]; !ok {
+		return fmt.Errorf("combat_profiles.%s.required_skills must include town_portal", profileID)
+	}
+	if _, ok := required["teleport"]; !ok {
+		if _, optional := optionalSkills["teleport"]; !optional {
+			return fmt.Errorf("combat_profiles.%s must declare teleport in required_skills or optional_skills", profileID)
 		}
 	}
 	if _, ok := required[profileCfg.Combat.StandardAttack]; !ok {
@@ -755,12 +781,18 @@ func validatePaladinHammerdinContract(profileCfg ProfileConfig, slots map[string
 	if profileCfg.CharacterClass != "paladin" {
 		return fmt.Errorf("combat_profiles.paladin_hammerdin.character_class must be paladin")
 	}
+	// Teleport hängt an Enigma und ist deshalb optional: entweder klassisch in
+	// required_skills oder genau einmal als optional_skills-Eintrag. Ohne
+	// Teleport-Bindung laufen Teleport-Strecken als Laufweg-Schritte.
+	teleportRequired := slots["teleport"] == "right"
 	wantSlots := map[string]string{
-		"teleport":       "right",
 		"town_portal":    "right",
 		"blessed_hammer": "left",
 		"concentration":  "right",
 		"holy_shield":    "right",
+	}
+	if teleportRequired {
+		wantSlots["teleport"] = "right"
 	}
 	if len(slots) != len(wantSlots) {
 		return fmt.Errorf("combat_profiles.paladin_hammerdin.required_skills must contain exactly the Hammerdin duty skills")
@@ -769,6 +801,13 @@ func validatePaladinHammerdinContract(profileCfg ProfileConfig, slots map[string
 		if slots[skill] != wantSlot {
 			return fmt.Errorf("combat_profiles.paladin_hammerdin required skill %q must use slot %s", skill, wantSlot)
 		}
+	}
+	if teleportRequired {
+		if len(profileCfg.OptionalSkills) != 0 {
+			return fmt.Errorf("combat_profiles.paladin_hammerdin must not declare optional_skills while teleport stays required")
+		}
+	} else if len(profileCfg.OptionalSkills) != 1 || profileCfg.OptionalSkills[0].Skill != "teleport" || profileCfg.OptionalSkills[0].Slot != "right" {
+		return fmt.Errorf("combat_profiles.paladin_hammerdin must declare teleport in required_skills or as optional_skills teleport on right")
 	}
 	if !profileCfg.RequiresMercenary {
 		return fmt.Errorf("combat_profiles.paladin_hammerdin.requires_mercenary must be true")

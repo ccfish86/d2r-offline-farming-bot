@@ -104,7 +104,7 @@ Autoritative Quelle: `.tmp/d2r-excel/skills.txt`. Keine IDs aus d2go/Koolo.
 
 | Key | ID | Hinweis |
 |---|---:|---|
-| `teleport` | 54 | Pflicht |
+| `teleport` | 54 | Pflicht oder optional je Profil |
 | `amplify_damage` | 66 | Combat |
 | `bone_armor` | 68 | Hook / Maintenance |
 | `corpse_explosion` | 74 | Cow |
@@ -121,7 +121,7 @@ Für freigegebene Profile:
 
 1. `combat.standard_attack` existiert im Katalog und steht in `required_skills`.
 2. `required_skills` ist geordnet, eindeutig, höchstens acht Einträge und besitzt deutsche Labels.
-3. `teleport` und `town_portal` sind enthalten.
+3. `town_portal` ist in `required_skills` enthalten; `teleport` steht entweder in `required_skills` oder in `optional_skills`.
 4. Hook- und aktive Maintenance-Skills sind Teilmenge von `required_skills`.
 
 `necro_bone_spear` migriert die bisherigen Run-Combat-Tuningwerte in `combat_*` und deklariert die sieben Pflichtskills.

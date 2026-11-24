@@ -42,7 +42,7 @@ English: a Windows desktop app (Go core, Electron UI) for repeatable **offline**
 - Pickit 配置、城镇功能（鉴定、出售、仓库）、会话队列与有限的路线执行恢复（Run-Recovery）
 - 桌面 UI 支持德语、英语与简体中文，并提供 Windows 安装程序
 
-分辨率 1280×720。D2R 由使用者自行启动。
+支持分辨率：1280×720 与 1920×1080，根据已绑定窗口的实际客户区自动识别。D2R 由使用者自行启动。1080p 坐标是按 1.5 倍推导的初始值，需在真实 1080p 客户端上校准；相关 UI 锚点（Play、难度对话框、角色选择画面）需在 1080p 客户端重新采集（`configs/ui-1080/`），投影参数（`pathing.projection`）也应调整到 1080p 推荐值。
 
 ## 界面
 

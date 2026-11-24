@@ -51,7 +51,6 @@ func TestDefaultPaladinHammerdinProfileContract(t *testing.T) {
 		id   uint16
 		slot string
 	}{
-		{key: "teleport", id: 54, slot: "right"},
 		{key: "town_portal", id: 359, slot: "right"},
 		{key: "blessed_hammer", id: 112, slot: "left"},
 		{key: "concentration", id: 113, slot: "right"},
@@ -66,6 +65,12 @@ func TestDefaultPaladinHammerdinProfileContract(t *testing.T) {
 		if !ok || entry.Skill != want.key || catalog.ID != want.id || entry.Slot != want.slot {
 			t.Fatalf("required skill[%d] = %+v catalog=%+v", index, entry, catalog)
 		}
+	}
+	if len(got.OptionalSkills) != 1 || got.OptionalSkills[0].Skill != "teleport" || got.OptionalSkills[0].Slot != "right" {
+		t.Fatalf("optional skills = %+v", got.OptionalSkills)
+	}
+	if catalog, ok := memory.LookupSkillByKey(got.OptionalSkills[0].Skill); !ok || catalog.ID != 54 {
+		t.Fatalf("optional teleport catalog = %+v", catalog)
 	}
 	if len(got.OptionalSkillPairs) != 1 || len(got.OptionalSkillPairs[0].Skills) != 2 {
 		t.Fatalf("optional skill pairs = %+v", got.OptionalSkillPairs)
@@ -95,7 +100,15 @@ func TestPaladinHammerdinProfileRejectsContractDrift(t *testing.T) {
 		mutate func(ProfileConfig) ProfileConfig
 	}{
 		{name: "Blessed Hammer on right", mutate: func(value ProfileConfig) ProfileConfig {
-			value.RequiredSkills[2].Slot = "right"
+			value.RequiredSkills[1].Slot = "right"
+			return value
+		}},
+		{name: "teleport neither required nor optional", mutate: func(value ProfileConfig) ProfileConfig {
+			value.OptionalSkills = nil
+			return value
+		}},
+		{name: "teleport both required and optional", mutate: func(value ProfileConfig) ProfileConfig {
+			value.RequiredSkills = append([]RequiredSkillConfig{{Skill: "teleport", DisplayName: "Teleport", Slot: "right"}}, value.RequiredSkills...)
 			return value
 		}},
 		{name: "Mercenary optional", mutate: func(value ProfileConfig) ProfileConfig {
@@ -117,6 +130,20 @@ func TestPaladinHammerdinProfileRejectsContractDrift(t *testing.T) {
 				t.Fatal("invalid Hammerdin contract accepted")
 			}
 		})
+	}
+}
+
+func TestPaladinHammerdinProfileAcceptsRequiredTeleport(t *testing.T) {
+	// Bestandsconfigs führen Teleport weiterhin als Pflichtskill; die alte Form
+	// bleibt gültig, damit bestehende config.yaml unverändert lädt.
+	var profiles ProfilesConfig
+	profiles.applyDefaults()
+	value := profiles["paladin_hammerdin"]
+	value.RequiredSkills = append([]RequiredSkillConfig{{Skill: "teleport", DisplayName: "Teleport", Slot: "right"}}, value.RequiredSkills...)
+	value.OptionalSkills = nil
+	profiles["paladin_hammerdin"] = value
+	if err := profiles.validate("paladin_hammerdin", "test"); err != nil {
+		t.Fatal(err)
 	}
 }
 

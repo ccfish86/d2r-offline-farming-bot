@@ -89,6 +89,7 @@ func (f *combatDependencyFixture) TeleportToward(time.Time, world.Player, world.
 	f.teleportCalls++
 	return f.teleportSent, nil
 }
+func (*combatDependencyFixture) TeleportAvailable(world.Player) bool { return true }
 func (f *combatDependencyFixture) ForceMoveToward(time.Time, world.Position, world.Position) (bool, error) {
 	return false, nil
 }

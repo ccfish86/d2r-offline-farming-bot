@@ -195,18 +195,20 @@ combat_profiles:
       enabled: true
       default: true
     combat:
-      # Blessed Hammer nur aus Nahkampf: auf 1 Tile teleportieren, dann hämmern.
+      # Blessed Hammer nur aus Nahkampf: auf 1 Tile heran (Teleport oder Laufweg), dann hämmern.
       standard_attack: blessed_hammer
       attack_interval_ms: 300
       engage_distance_tiles: 1
       reposition_distance_tiles: 3
       kill_confirm_ticks: 3
     required_skills:
-      - {skill: teleport, display_name: Teleport, slot: right}
       - {skill: town_portal, display_name: Stadtportal, slot: right}
       - {skill: blessed_hammer, display_name: Gesegneter Hammer, slot: left}
       - {skill: concentration, display_name: Konzentration, slot: right}
       - {skill: holy_shield, display_name: Heiliger Schild, slot: right}
+    optional_skills:
+      # Teleport liefert erst Enigma; ohne Bindung läuft der Run zu Fuß.
+      - {skill: teleport, slot: right}
     optional_skill_pairs:
       - skills:
           - {skill: battle_command, slot: right}

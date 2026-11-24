@@ -104,7 +104,7 @@ Fehlt `route_maintenance.bone_armor` bei einem bestehenden `necro_bone_spear`-Pr
 
 Abschnitt 16.2 ergänzt ausschließlich Setup-Metadaten am bestehenden Profil. `setup.enabled` ist die ausdrückliche Produktfreigabe; `setup.default` markiert den Entwickler-Default der Klasse. Ein freigegebenes Profil benötigt einen getrimmten, steuerzeichenfreien Anzeigenamen mit höchstens 64 Zeichen. Jede Klasse mit mindestens einem freigegebenen Profil besitzt exakt einen freigegebenen Default; Klassen ohne Freigabe bleiben valide und im Charakter-Setup nicht unterstützt. `necro_bone_spear` ist als „Knochen-Speer“ freigegeben und der einzige Necromancer-Default. Experimentelle, nicht freigegebene Profile bleiben außerhalb der Setup-Projektion.
 
-Phase 21 ergänzt am freigegebenen Profil `combat.standard_attack`, Combat-Tuningwerte und eine geordnete `required_skills`-Liste. Teleport und Stadtportal sind Pflicht. Hook- und Maintenance-Skills müssen in derselben Liste stehen; jeder Eintrag wird gegen den generierten Skillkatalog geprüft. Die ausführbare Combat-Autorität pro Run ist die Code-`CombatStrategyRegistry` für `(profileID, runID)`; Run-YAML pinnen kein Profil mehr.
+Phase 21 ergänzt am freigegebenen Profil `combat.standard_attack`, Combat-Tuningwerte und eine geordnete `required_skills`-Liste. Stadtportal ist Pflicht; Teleport muss pro Profil entweder in `required_skills` oder in `optional_skills` deklariert sein. Hook- und Maintenance-Skills müssen in derselben Liste stehen; jeder Eintrag wird gegen den generierten Skillkatalog geprüft. Die ausführbare Combat-Autorität pro Run ist die Code-`CombatStrategyRegistry` für `(profileID, runID)`; Run-YAML pinnen kein Profil mehr.
 
 ### Modulregel für neue Profile
 

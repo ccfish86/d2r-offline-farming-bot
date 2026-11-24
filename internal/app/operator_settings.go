@@ -859,6 +859,11 @@ func validateOperatorProfileBindings(character string, bindings map[string]Opera
 }
 
 func profileOptionalSkill(profileCfg config.ProfileConfig, skill string) bool {
+	for _, entry := range profileCfg.OptionalSkills {
+		if entry.Skill == skill {
+			return true
+		}
+	}
 	for _, pair := range profileCfg.OptionalSkillPairs {
 		for _, entry := range pair.Skills {
 			if entry.Skill == skill {

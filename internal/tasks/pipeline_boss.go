@@ -500,11 +500,14 @@ func hoveredLivingMonster(w world.State) (world.Monster, bool) {
 }
 
 func (c *runPipeline) teleportHammerdinToTarget(deps pipelineBossDeps, w world.State, target world.Monster, now time.Time) stepResult {
+	teleporting := deps.Combat.TeleportAvailable(w.Player)
 	sent, err := deps.Combat.TeleportToward(now, w.Player, target.Position, c.core.combat.EngageDistanceTiles)
 	if err != nil {
 		return stepResult{failed: true, reason: "combat_action_failed"}
 	}
-	if sent {
+	// Laufweg-Fallbacks ohne Enigma dürfen das Teleport-Budget nicht aufbrauchen;
+	// nur echte Teleports zählen gegen hammerdinEngageMaxTeleports.
+	if sent && teleporting {
 		c.boss.engageTeleportCount++
 		if c.boss.engageTeleportCount >= hammerdinEngageMaxTeleports {
 			return stepResult{failed: true, reason: string(RunReasonBossCombatNoProgress)}
@@ -535,14 +538,17 @@ func (c *runPipeline) tickHammerdinBossReposition(deps pipelineBossDeps, w world
 		c.clearHammerdinBossReposition(false)
 		return stepResult{}
 	}
+	teleporting := deps.Combat.TeleportAvailable(w.Player)
 	sent, err := deps.Combat.TeleportToward(now, w.Player, repositionTarget.Position, c.core.combat.EngageDistanceTiles)
 	if err != nil {
 		return stepResult{failed: true, reason: "combat_action_failed"}
 	}
 	if sent {
-		c.boss.engageTeleportCount++
-		if c.boss.engageTeleportCount >= hammerdinEngageMaxTeleports {
-			return stepResult{failed: true, reason: string(RunReasonBossCombatNoProgress)}
+		if teleporting {
+			c.boss.engageTeleportCount++
+			if c.boss.engageTeleportCount >= hammerdinEngageMaxTeleports {
+				return stepResult{failed: true, reason: string(RunReasonBossCombatNoProgress)}
+			}
 		}
 		c.boss.hammerdinRepositionSent = true
 		c.boss.hammerdinRepositionOrigin = w.Player.Position

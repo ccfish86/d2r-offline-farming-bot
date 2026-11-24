@@ -34,18 +34,19 @@ func main() {
 	out := flag.String("out", filepath.Join("internal", "world", "item_catalog_data.go"), "generated Go file path")
 	gameDEOut := flag.String("game-de-out", "", "generated German game-name JSON path")
 	gameENOut := flag.String("game-en-out", "", "generated English game-name JSON path")
+	gameZHOut := flag.String("game-zh-out", "", "generated Simplified Chinese game-name JSON path")
 	flag.Parse()
-	if err := generateCatalogWithGameNames(*version, *src, *out, *gameDEOut, *gameENOut); err != nil {
+	if err := generateCatalogWithGameNames(*version, *src, *out, *gameDEOut, *gameENOut, *gameZHOut); err != nil {
 		fmt.Fprintf(os.Stderr, "generate item catalog: %v\n", err)
 		os.Exit(1)
 	}
 }
 
 func generateCatalog(version, src, out string) error {
-	return generateCatalogWithGameNames(version, src, out, "", "")
+	return generateCatalogWithGameNames(version, src, out, "", "", "")
 }
 
-func generateCatalogWithGameNames(version, src, out, gameDEOut, gameENOut string) error {
+func generateCatalogWithGameNames(version, src, out, gameDEOut, gameENOut, gameZHOut string) error {
 	if strings.TrimSpace(version) == "" {
 		return fmt.Errorf("-version is required")
 	}
@@ -67,11 +68,11 @@ func generateCatalogWithGameNames(version, src, out, gameDEOut, gameENOut string
 	if err := os.WriteFile(out, data, 0o644); err != nil {
 		return fmt.Errorf("write %s: %w", out, err)
 	}
-	if (gameDEOut == "") != (gameENOut == "") {
-		return fmt.Errorf("-game-de-out and -game-en-out must be provided together")
+	if (gameDEOut == "") != (gameENOut == "") || (gameDEOut == "") != (gameZHOut == "") {
+		return fmt.Errorf("-game-de-out, -game-en-out and -game-zh-out must be provided together")
 	}
 	if gameDEOut != "" {
-		if err := generateGameNames(version, src, rows, identities, gameDEOut, gameENOut); err != nil {
+		if err := generateGameNames(version, src, rows, identities, gameDEOut, gameENOut, gameZHOut); err != nil {
 			return fmt.Errorf("generate localized game names: %w", err)
 		}
 	}

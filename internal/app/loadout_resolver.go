@@ -276,6 +276,11 @@ func profileSkillSlot(profileCfg config.ProfileConfig, skill string) string {
 			return required.Slot
 		}
 	}
+	for _, optional := range profileCfg.OptionalSkills {
+		if optional.Skill == skill {
+			return optional.Slot
+		}
+	}
 	for _, pair := range profileCfg.OptionalSkillPairs {
 		for _, optional := range pair.Skills {
 			if optional.Skill == skill {

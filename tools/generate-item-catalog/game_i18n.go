@@ -16,6 +16,7 @@ type localizedString struct {
 	Key  string `json:"Key"`
 	EnUS string `json:"enUS"`
 	DeDE string `json:"deDE"`
+	ZhCN string `json:"zhCN"`
 }
 
 type gameNameManifest struct {
@@ -37,6 +38,7 @@ type gameNames struct {
 type localizedPair struct {
 	EN string
 	DE string
+	ZH string
 }
 
 var nonLocalizedLegacyItemKeys = map[string]struct{}{
@@ -69,7 +71,7 @@ var gameNameSources = []string{
 	"data/local/lng/strings/item-modifiers.json",
 }
 
-func generateGameNames(version, src string, baseRows []row, identities []identityRow, deOut, enOut string) error {
+func generateGameNames(version, src string, baseRows []row, identities []identityRow, deOut, enOut, zhOut string) error {
 	areas, err := readAreaNamePairs(src)
 	if err != nil {
 		return err
@@ -86,7 +88,7 @@ func generateGameNames(version, src string, baseRows []row, identities []identit
 	if err != nil {
 		return err
 	}
-	for locale, output := range map[string]string{"de": deOut, "en": enOut} {
+	for locale, output := range map[string]string{"de": deOut, "en": enOut, "zh": zhOut} {
 		catalog := gameNames{
 			Manifest: gameNameManifest{D2RVersion: version, Locale: locale, Sources: gameNameSources, KeyFields: []string{"area_id", "skill_key", "base_code", "identity_key", "set_key"}},
 			Areas:    selectLocale(areas, locale), Skills: selectLocale(skills, locale), Items: selectLocale(items, locale),
@@ -290,11 +292,11 @@ func readLocalizedStrings(path string, relevant map[string]struct{}) (map[string
 		if _, duplicate := out[key]; duplicate {
 			return nil, fmt.Errorf("%s duplicate relevant translation key %q", path, key)
 		}
-		en, de := cleanD2RName(item.EnUS), cleanD2RName(item.DeDE)
-		if en == "" || de == "" {
+		en, de, zh := cleanD2RName(item.EnUS), cleanD2RName(item.DeDE), cleanD2RName(item.ZhCN)
+		if en == "" || de == "" || zh == "" {
 			continue
 		}
-		out[key] = localizedPair{EN: en, DE: de}
+		out[key] = localizedPair{EN: en, DE: de, ZH: zh}
 	}
 	return out, nil
 }
@@ -372,9 +374,12 @@ func selectLocale(values map[string]localizedPair, locale string) map[string]str
 	sort.Strings(keys)
 	out := make(map[string]string, len(values))
 	for _, key := range keys {
-		if locale == "de" {
+		switch locale {
+		case "de":
 			out[key] = values[key].DE
-		} else {
+		case "zh":
+			out[key] = values[key].ZH
+		default:
 			out[key] = values[key].EN
 		}
 	}

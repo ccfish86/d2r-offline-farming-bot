@@ -249,6 +249,9 @@ func (d *replayDependencies) TeleportToward(time.Time, world.Player, world.Posit
 	call := d.consume("combat.teleport")
 	return boolValue(call.Result, "sent"), replayCallError(call)
 }
+func (d *replayDependencies) TeleportAvailable(world.Player) bool {
+	return boolValue(d.consume("combat.teleport_available").Result, "available")
+}
 func (d *replayDependencies) ForceMoveToward(time.Time, world.Position, world.Position) (bool, error) {
 	call := d.consume("combat.force_move")
 	return boolValue(call.Result, "sent"), replayCallError(call)

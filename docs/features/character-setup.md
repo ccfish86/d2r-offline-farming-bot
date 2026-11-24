@@ -55,7 +55,7 @@ Vorhandene Benutzerzuordnungen werden weder ergänzt noch sortiert noch übersch
 
 Fehlt der Bildbeleg, zeigt die Oberfläche klare Schritte: D2R starten, Offline-Charakterauswahl öffnen, den genannten Charakter markieren, markiert lassen, zur App zurückkehren und die Erfassung bestätigen. Erst nach der ausdrücklichen Checkbox-Freigabe wird der Command aktiv. Ein frisches Default-Bundle enthält absichtlich keinen namensgebundenen Charakterbeleg; nur ein expliziter Benutzer-Capture oder ein bewusst importierter bestehender Datenroot darf ihn bereitstellen.
 
-`POST /api/v1/characters/selection/capture` verlangt einen inaktiven Supervisor, kompatibles D2R, aktivierten Input, das gebundene Fenster mit einer unterstützten Clientfläche (exakt 1280×720 oder 1920×1080) und den eindeutig bestätigten Charakterbildschirm. Der Core löst daraus das aktive Auflösungsprofil, fokussiert D2R, sucht in den neun sichtbaren Listenzeilen (720p 210×60, 1080p 315×90) den goldenen Auswahlrahmen und veröffentlicht genau diese Zeile als valide PNG-Datei atomar im Unterordner des aktiven Profils (`ui/characters/` bzw. `ui-1080/characters/`). Dadurch darf der markierte Charakter an beliebiger sichtbarer Listenposition stehen. Der Core sendet dabei keine Navigations-, Auswahl-, Play- oder Difficulty-Eingabe und überschreibt keinen bereits gültigen Beleg.
+`POST /api/v1/characters/selection/capture` verlangt einen inaktiven Supervisor, kompatibles D2R, aktivierten Input, das gebundene Fenster mit einer unterstützten Clientfläche (exakt 1280×720 oder 1920×1080) und den eindeutig bestätigten Charakterbildschirm. Der Core löst daraus das aktive Auflösungsprofil, fokussiert D2R, sucht in den neun sichtbaren Listenzeilen (720p 210×60, 1080p 315×90) den goldenen Auswahlrahmen und veröffentlicht genau diese Zeile als valide PNG-Datei atomar im Unterordner des aktiven Profils (`ui/characters/` bzw. `ui-1080/characters/`). Dadurch darf der markierte Charakter an beliebiger sichtbarer Listenposition stehen. Der Core sendet dabei keine Navigations-, Auswahl-, Play- oder Difficulty-Eingabe und überschreibt keinen bereits gültigen Beleg. Die Bildschirmbestätigung normiert vor dem Ankervergleich die mittlere Helligkeit des Prüfausschnitts, weil die Charakterauswahl eine beleuchtete 3D-Szene ist und die Lichtstimmung des gewählten Charakters die gesamte Oberfläche verschiebt; ein geöffneter Difficulty-Dialog bleibt trotzdem ein klarer Fehler.
 
 ### Kataloginvalidierung
 
@@ -119,4 +119,4 @@ Die installierte Phase-16-Abnahme vom 28. Juli 2026 bestätigte den vollständig
 - [Lokale Core-API](local-core-api.md)
 
 ---
-*Zuletzt aktualisiert: 2026-09-28*
+*Zuletzt aktualisiert: 2026-10-14*

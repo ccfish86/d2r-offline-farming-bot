@@ -9,7 +9,7 @@ Phase 21 macht das am Charakter ausgewählte Kampfprofil zur einzigen Combat-Aut
 - **Paket:** `internal/memory`, `internal/config`, `internal/app`, `internal/profile/necrobonespear`
 - **Generator:** `tools/generate-skill-catalog/`
 - **Einstieg:** `go generate ./internal/memory`
-- **Config:** `configs/config.example.yaml` → `combat_profiles.*.combat`, `combat_profiles.*.required_skills`
+- **Config:** `configs/config.example.yaml` → `combat_profiles.*.combat`, `combat_profiles.*.required_skills`, `combat_profiles.*.optional_skills`
 - **Vertrag:** [phase-21-core-contract.md](phase-21-core-contract.md)
 
 ## Funktionalität
@@ -24,7 +24,7 @@ Phase 21 macht das am Charakter ausgewählte Kampfprofil zur einzigen Combat-Aut
 ### Profilvertrag (Gate 21.0)
 
 - Freigegebene Profile deklarieren `combat.standard_attack` und eine geordnete `required_skills`-Liste (max. 8).
-- Teleport und Stadtportal sind Pflicht. Standardangriff, Hook- und Maintenance-Skills müssen in derselben Liste stehen.
+- Stadtportal ist Pflicht; Teleport steht pro Profil in `required_skills` oder in `optional_skills` (Hammerdin: optional, Enigma). Standardangriff, Hook- und Maintenance-Skills müssen in `required_skills` stehen.
 - Jeder Eintrag braucht einen Katalogtreffer und einen getrimmten deutschen Anzeigenamen.
 
 ### Strategy Registry und Run-Entkopplung (Gate 21.1)
@@ -43,7 +43,7 @@ Phase 21 macht das am Charakter ausgewählte Kampfprofil zur einzigen Combat-Aut
 - Für Stadtportal gilt die Live-Entsprechung aus Aktionsskill `TownPortal` (359), buchgewährtem Listeneintrag `Book of Townportal` (220) und Slings itemgewährtem `Townportal O Skill` (411); alle drei belegen dieselbe Pflichtfähigkeit und dieselbe RMB-Auswahl vor dem Cast.
 - `verifyActiveQueueGame` pollt snapshot-only (kein Binding-/Readiness-/Task-Tick).
 - Combat, Profile-Casts, Teleport und Town Portal nutzen denselben RightSkillSelector: F-Key nur bei Bedarf, RMB erst nach frischem `RightSkillID` (Stadtportal akzeptiert 359/220/411). Eine laufende Skill-Auswahl wird nicht von einem anderen RMB-Skill (z. B. Teleport während Amplify Damage) verdrängt; erst Timeout oder Bestätigung gibt den Selector frei.
-- Setup-Preview/API liefern `standard_attack`, geordnete `required_skills` (Key/ID/Label) und Registry-`supported_runs` read-only.
+- Setup-Preview/API liefern `standard_attack`, geordnete `required_skills` (Key/ID/Label), einzeln optionale `optional_skills`, das optionale Paar `optional_skill_pairs` und Registry-`supported_runs` read-only.
 
 ### Slotbewusster SkillSelector (Gate 22.4)
 
@@ -56,7 +56,7 @@ Phase 21 macht das am Charakter ausgewählte Kampfprofil zur einzigen Combat-Aut
 
 - Persistente `profile_bindings` (F1–F8, Gürtel, optionales `belt_layout` und optionales `potion_restock`) und presence-sensitives `inventory_lock` (4×10) pro Charakter.
 - Partielle Bindings speicherbar (Onboarding „Später“); Queue-Start verlangt vollständige Pflichtskills + vier Gürtelslots.
-- Gemeinsam optionale Profilpaare bleiben leer/leer oder vollständig; Hammerdin-CTA lehnt BC-only und BO-only im Core ab. Ein separates `cta.enabled` existiert nicht.
+- Gemeinsam optionale Profilpaare bleiben leer/leer oder vollständig; Hammerdin-CTA lehnt BC-only und BO-only im Core ab. Ein separates `cta.enabled` existiert nicht. Einzeln optionale Skills (`optional_skills`) dürfen dagegen einzeln fehlen und beeinflussen die Loadout-Readiness nicht.
 - `CharacterLoadoutResolver` friert Bindings für Queue-Sessions; `app.New` nimmt keinen globalen BindingSource mehr aus `config.Input.Bindings`.
 - Dashboard-Aufnahmen und Kandidatentests frieren beim Start ebenfalls den Schema-3-Loadout des aktuell bestätigten Charakters ein; der passive Desktop-Monitor ist keine Binding-Autorität.
 - Settings-Tab „Charaktere“ und gemeinsamer BindingEditor; Katalog liefert `farm_ready` / `farm_ready_reasons`.

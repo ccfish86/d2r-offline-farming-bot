@@ -108,10 +108,11 @@ export function bindingsToDTO(value: BindingEditorValue): OperatorProfileBinding
 
 /** BindingEditor belegt profilautorisierte Pflicht- und optionale Skills sowie den Gürtel. */
 export function BindingEditor({
-  profileName, requiredSkills, optionalSkillPairs = [], standardAttack, requiresMercenary = false,
+  profileName, requiredSkills, optionalSkills = [], optionalSkillPairs = [], standardAttack, requiresMercenary = false,
   bindingsReady, bindingReasons = [], value, mutable, onChange,
 }: {
   requiredSkills: CharacterSetupRequiredSkillDTO[];
+  optionalSkills?: CharacterSetupRequiredSkillDTO[];
   optionalSkillPairs?: CharacterSetupOptionalSkillPairDTO[];
   standardAttack?: string;
   profileName: string;
@@ -128,6 +129,31 @@ export function BindingEditor({
   const manaColumns = layoutKindCount(value.belt_layout, "mana");
   const healingMax = restockMax(healingColumns);
   const manaMax = restockMax(manaColumns);
+
+  const optionalSkillField = (skill: CharacterSetupRequiredSkillDTO) => {
+    const selected = value.skills[skill.skill] ?? "";
+    const collision = selected ? collisions[selected] : undefined;
+    return <label key={skill.skill} className={collision ? "binding-collision" : undefined}>
+      <span className="binding-skill-label">
+        <strong>{gameSkillName(skill.skill, skill.skill, i18n.resolvedLanguage)}</strong>
+        <StatusBadge tone="neutral">{t("characters.optionalSlot", { slot: skillSlotLabel(skill.slot, t) })}</StatusBadge>
+      </span>
+      <select
+        value={selected}
+        disabled={!mutable}
+        aria-label={t("characters.keyAria", { skill: gameSkillName(skill.skill, skill.skill, i18n.resolvedLanguage) })}
+        aria-invalid={!!collision}
+        onChange={(event) => onChange({
+          ...value,
+          skills: { ...value.skills, [skill.skill]: event.target.value },
+        })}
+      >
+        <option value="">{t("characters.unassigned")}</option>
+        {skillKeys.map((key) => <option key={key} value={key}>{key.toUpperCase()}</option>)}
+      </select>
+      {collision ? <small role="alert">{collision}</small> : null}
+    </label>;
+  };
 
   return <div className="binding-editor">
     {bindingsReady !== undefined && <div className="binding-readiness" role="status" aria-label={t("characters.bindingsCoreAria")}>
@@ -172,6 +198,19 @@ export function BindingEditor({
       })}
     </div>
 
+    {optionalSkills.length > 0 && <section className="binding-optional-pair">
+      <div className="binding-optional-heading">
+        <div>
+          <h4>{t("characters.optionalSkills")}</h4>
+          <p>{t("characters.optionalSkillsDetail")}</p>
+        </div>
+        <StatusBadge tone="neutral">{t("characters.optionalSkillsBadge")}</StatusBadge>
+      </div>
+      <div className="binding-skill-grid" role="group" aria-label={t("characters.optionalSkillsAria")}>
+        {optionalSkills.map(optionalSkillField)}
+      </div>
+    </section>}
+
     {optionalSkillPairs.map((pair, pairIndex) => <section className="binding-optional-pair" key={pair.skills.map((skill) => skill.skill).join("-") || pairIndex}>
       <div className="binding-optional-heading">
         <div>
@@ -181,30 +220,7 @@ export function BindingEditor({
         <StatusBadge tone="neutral">{t("characters.optionalCtaBadge")}</StatusBadge>
       </div>
       <div className="binding-skill-grid" role="group" aria-label={t("characters.optionalCtaAria")}>
-        {pair.skills.map((skill) => {
-          const selected = value.skills[skill.skill] ?? "";
-          const collision = selected ? collisions[selected] : undefined;
-          return <label key={skill.skill} className={collision ? "binding-collision" : undefined}>
-            <span className="binding-skill-label">
-              <strong>{gameSkillName(skill.skill, skill.skill, i18n.resolvedLanguage)}</strong>
-              <StatusBadge tone="neutral">{t("characters.optionalSlot", { slot: skillSlotLabel(skill.slot, t) })}</StatusBadge>
-            </span>
-            <select
-              value={selected}
-              disabled={!mutable}
-              aria-label={t("characters.keyAria", { skill: gameSkillName(skill.skill, skill.skill, i18n.resolvedLanguage) })}
-              aria-invalid={!!collision}
-              onChange={(event) => onChange({
-                ...value,
-                skills: { ...value.skills, [skill.skill]: event.target.value },
-              })}
-            >
-              <option value="">{t("characters.unassigned")}</option>
-              {skillKeys.map((key) => <option key={key} value={key}>{key.toUpperCase()}</option>)}
-            </select>
-            {collision ? <small role="alert">{collision}</small> : null}
-          </label>;
-        })}
+        {pair.skills.map(optionalSkillField)}
       </div>
     </section>)}
 

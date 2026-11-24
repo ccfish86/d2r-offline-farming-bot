@@ -78,10 +78,12 @@ describe("BindingEditor", () => {
         { skill: "blessed_hammer", skill_id: 112, slot: "left" },
         { skill: "concentration", skill_id: 113, slot: "right" },
       ]}
-      optionalSkillPairs={[{ skills: [
-        { skill: "battle_command", skill_id: 155, slot: "right" },
-        { skill: "battle_orders", skill_id: 149, slot: "right" },
-      ] }]}
+      optionalSkillPairs={[{
+        skills: [
+          { skill: "battle_command", skill_id: 155, slot: "right" },
+          { skill: "battle_orders", skill_id: 149, slot: "right" },
+        ]
+      }]}
       standardAttack="blessed_hammer"
       requiresMercenary
       bindingsReady={false}
@@ -111,6 +113,25 @@ describe("BindingEditor", () => {
       belt_layout: { slot_1: "healing", slot_2: "mana", slot_3: "mana", slot_4: "rejuvenation" },
       potion_restock: { healing: 2, mana: 4 },
     });
+  });
+
+  it("zeigt optionales Teleport ohne Enigma für Hammerdine", () => {
+    const onChange = vi.fn();
+    render(<BindingEditor
+      profileName="Hammerdin"
+      requiredSkills={[
+        { skill: "blessed_hammer", skill_id: 112, slot: "left" },
+        { skill: "concentration", skill_id: 113, slot: "right" },
+      ]}
+      optionalSkills={[{ skill: "teleport", skill_id: 54, slot: "right" }]}
+      value={bindingsFromDTO({ skills: {}, belt: {} })}
+      mutable
+      onChange={onChange}
+    />);
+    expect(screen.getByText(/Runenwort Enigma/)).toBeInTheDocument();
+    expect(screen.getByText("Ohne Enigma leer lassen")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Teleport Taste"), { target: { value: "f5" } });
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ skills: { teleport: "f5" } }));
   });
 
   it("zeigt Nachkaufschwellen nur für zugewiesene Heil- und Manaspalten", () => {

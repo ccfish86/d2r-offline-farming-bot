@@ -107,6 +107,7 @@ export interface CharacterSetupProfileDTO {
   is_selected: boolean;
   standard_attack?: string;
   required_skills?: Array<CharacterSetupRequiredSkillDTO>;
+  optional_skills?: Array<CharacterSetupRequiredSkillDTO>;
   optional_skill_pairs?: Array<CharacterSetupOptionalSkillPairDTO>;
   requires_mercenary: boolean;
   bindings_ready: boolean;
