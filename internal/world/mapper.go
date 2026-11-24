@@ -213,6 +213,8 @@ func mapObject(o memory.ObjectUnit, hover HoverInfo) Object {
 		IsHovered: hover.Matches(HoverUnitTypeObject, o.UnitID),
 		Mode:      o.Mode,
 		ModeKnown: o.ModeKnown,
+		AreaID:    o.AreaID,
+		AreaKnown: o.AreaKnown,
 	}
 }
 

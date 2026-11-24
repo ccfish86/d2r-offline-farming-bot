@@ -31,7 +31,8 @@ func (f *fakeChestOperate) Tick(_ world.State, target world.Object, _ float64) C
 	return ChestOperateResult{Status: ChestOperateClicked, Done: true}
 }
 
-func (f *fakeChestOperate) Reset() { f.resets++ }
+func (f *fakeChestOperate) OperateRangeTiles() float64 { return 0 }
+func (f *fakeChestOperate) Reset()                     { f.resets++ }
 
 type blockerChestOperate struct {
 	world *world.State
@@ -56,7 +57,8 @@ func (f *blockerChestOperate) Tick(state world.State, target world.Object, _ flo
 	return ChestOperateResult{Status: ChestOperateClicked, Done: true}
 }
 
-func (f *blockerChestOperate) Reset() {}
+func (f *blockerChestOperate) OperateRangeTiles() float64 { return 0 }
+func (f *blockerChestOperate) Reset()                     {}
 
 type hoverFailChestOperate struct {
 	blockerUnitID uint32
@@ -68,7 +70,8 @@ func (f *hoverFailChestOperate) Tick(world.State, world.Object, float64) ChestOp
 	return ChestOperateResult{Status: ChestOperateHoverNotFound, Done: true, BlockerUnitID: f.blockerUnitID}
 }
 
-func (f *hoverFailChestOperate) Reset() {}
+func (f *hoverFailChestOperate) OperateRangeTiles() float64 { return 0 }
+func (f *hoverFailChestOperate) Reset()                     {}
 
 type sequencedChestOperate struct {
 	world   *world.State
@@ -93,7 +96,51 @@ func (f *sequencedChestOperate) Tick(_ world.State, target world.Object, _ float
 	return res
 }
 
-func (f *sequencedChestOperate) Reset() {}
+func (f *sequencedChestOperate) OperateRangeTiles() float64 { return 0 }
+func (f *sequencedChestOperate) Reset()                     {}
+
+// rangedChestOperate reports a raised operate range, e.g. sorceress Telekinesis.
+type rangedChestOperate struct {
+	fakeChestOperate
+	rangeTiles float64
+}
+
+func (f *rangedChestOperate) OperateRangeTiles() float64 { return f.rangeTiles }
+
+func TestChestSweepOpensWithinOperatorRangeWithoutApproach(t *testing.T) {
+	definition, _ := DefaultRunRegistry().Definition(RunIDLowerKurast)
+	target := closedObject(world.JungleChest2ID, world.ObjectKindSuperChest, 183, 5032, 3010)
+	for _, tc := range []struct {
+		name     string
+		rangeTl  float64
+		click    int
+		approach bool
+	}{
+		{name: "telekinesis range", rangeTl: 18, click: 1, approach: false},
+		{name: "walking range", rangeTl: 0, click: 0, approach: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pipeline := &runPipeline{definition: definition}
+			state := lowerKurastSweepState([]world.Object{target}, 5)
+			state.At = time.Now()
+			start := state.Player.Position
+			chest := &rangedChestOperate{rangeTiles: tc.rangeTl}
+			combat := &teleportingCombat{state: &state}
+			handled, res := pipeline.tickChestWork(context.Background(), pipelineChestDeps{
+				Chest: chest, Combat: combat, Loot: &mockLootActions{},
+			}, state, state.At, chestSelectSweep)
+			if !handled || res.failed {
+				t.Fatalf("handled=%t result=%+v", handled, res)
+			}
+			if len(chest.clicks) != tc.click {
+				t.Fatalf("clicks=%d, want %d", len(chest.clicks), tc.click)
+			}
+			if approached := state.Player.Position != start; approached != tc.approach {
+				t.Fatalf("approached=%t, want %t", approached, tc.approach)
+			}
+		})
+	}
+}
 
 type chestLocalClear struct {
 	state  *world.State

@@ -7,6 +7,15 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// pathingMaxPreferredOffsetPixels mirrors the bound in internal/pathing so a
+// mistyped calibration entry fails at config load instead of at click time.
+const pathingMaxPreferredOffsetPixels = 128
+
+// pathingMaxTelekinesisDistanceTiles caps the Telekinesis chest range. One
+// client screen spans roughly 20 tiles vertically, so a larger value would aim
+// past the visible sprite and fail every hover confirmation.
+const pathingMaxTelekinesisDistanceTiles = 40
+
 // PathingConfig holds YAML tuning for the teleport navigator (`pathing:`).
 // Zero/absent values fall back to Phase-4.3 defaults in applyDefaults.
 type PathingConfig struct {
@@ -16,6 +25,7 @@ type PathingConfig struct {
 	ArrivalDistance    float64                 `yaml:"arrival_distance"`
 	Projection         PathingProjectionConfig `yaml:"projection"`
 	Click              PathingClickConfig      `yaml:"click"`
+	Chest              PathingChestConfig      `yaml:"chest"`
 	Explore            PathingExploreConfig    `yaml:"explore"`
 	Waypoint           PathingWaypointConfig   `yaml:"waypoint"`
 	TownPortal         PathingTownPortalConfig `yaml:"town_portal"`
@@ -37,6 +47,26 @@ type PathingClickConfig struct {
 	MaxHoverAttempts  int     `yaml:"max_hover_attempts"`
 	SpiralStep        float64 `yaml:"spiral_step"`
 	AnchorOffsetTiles float64 `yaml:"anchor_offset_tiles"`
+	// PreferredOffsets are calibrated hover probes in reference pixels at
+	// 1280 px client width; the click loop scales them with the live client
+	// width. Values come from `offset_ref_x`/`offset_ref_y` of a confirmed
+	// `entity click confirmed` log line.
+	PreferredOffsets []PathingClickOffset `yaml:"preferred_offsets"`
+}
+
+// PathingClickOffset is one calibrated hover-probe offset in reference pixels.
+type PathingClickOffset struct {
+	X int `yaml:"x"`
+	Y int `yaml:"y"`
+}
+
+// PathingChestConfig tunes hover-confirmed chest and rack opening.
+type PathingChestConfig struct {
+	// TelekinesisDistanceTiles is the tile distance within which a sorceress
+	// profile opens chests and racks with Telekinesis on the right mouse slot
+	// instead of approaching into left-click range. Zero keeps 18 tiles; a
+	// negative value disables the Telekinesis path.
+	TelekinesisDistanceTiles float64 `yaml:"telekinesis_distance_tiles"`
 }
 
 // PathingExploreConfig tunes bearing exploration and the entity-click distance gate.
@@ -108,6 +138,18 @@ func (c *PathingConfig) validate() error {
 	}
 	if c.Click.AnchorOffsetTiles < 0 {
 		return fmt.Errorf("pathing.click.anchor_offset_tiles must be >= 0")
+	}
+	if len(c.Click.PreferredOffsets) > c.Click.MaxHoverAttempts {
+		return fmt.Errorf("pathing.click.preferred_offsets must not exceed max_hover_attempts")
+	}
+	for _, offset := range c.Click.PreferredOffsets {
+		if offset.X < -pathingMaxPreferredOffsetPixels || offset.X > pathingMaxPreferredOffsetPixels ||
+			offset.Y < -pathingMaxPreferredOffsetPixels || offset.Y > pathingMaxPreferredOffsetPixels {
+			return fmt.Errorf("pathing.click.preferred_offsets entries must stay within ±%d reference pixels", pathingMaxPreferredOffsetPixels)
+		}
+	}
+	if c.Chest.TelekinesisDistanceTiles > pathingMaxTelekinesisDistanceTiles {
+		return fmt.Errorf("pathing.chest.telekinesis_distance_tiles must be <= %g", float64(pathingMaxTelekinesisDistanceTiles))
 	}
 	if c.Explore.BearingCount <= 0 {
 		return fmt.Errorf("pathing.explore.bearing_count must be > 0")
@@ -181,6 +223,9 @@ func (c *PathingConfig) applyDefaults() {
 	}
 	if c.Click.AnchorOffsetTiles == 0 {
 		c.Click.AnchorOffsetTiles = 2
+	}
+	if c.Chest.TelekinesisDistanceTiles == 0 {
+		c.Chest.TelekinesisDistanceTiles = 18
 	}
 	if c.Explore.BearingCount == 0 {
 		c.Explore.BearingCount = 8

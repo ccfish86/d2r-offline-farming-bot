@@ -48,6 +48,9 @@ type modifierHoldInput interface {
 
 func newCombatAdapter(log *slog.Logger, in inputController, bindings configBindingSource, cfg pathing.Config, interval time.Duration) *combatAdapter {
 	hoverProbe := cfg.Click
+	// Calibrated offsets are measured on static object sprites. Monsters move
+	// and are primed on attempt 0, so they keep the plain projected anchor.
+	hoverProbe.PreferredOffsets = nil
 	if hoverProbe.MaxHoverAttempts > combatMonsterMaxHoverAttempts {
 		// Moving monsters invalidate projected sprite positions much faster than
 		// static UI entities. Keep the shared click configuration as an upper

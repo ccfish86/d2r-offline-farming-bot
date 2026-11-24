@@ -8,6 +8,7 @@ const generatedSkillCatalogVersion = "3.2.92777"
 const (
 	SkillAttack          uint16 = 0   // attack
 	SkillThrow           uint16 = 2   // throw
+	SkillTelekinesis     uint16 = 43  // telekinesis
 	SkillTeleport        uint16 = 54  // teleport
 	SkillAmplifyDamage   uint16 = 66  // amplify_damage
 	SkillBoneArmor       uint16 = 68  // bone_armor

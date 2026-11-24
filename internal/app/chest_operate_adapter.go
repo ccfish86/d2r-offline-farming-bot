@@ -9,20 +9,36 @@ import (
 )
 
 // chestOperateAdapter wraps the shared hover-confirmed entity clicker for hut
-// Supertruhen and nearby racks. Approach and Mode settle stay in the task pipeline.
+// Supertruhen and nearby racks. Approach and Mode settle stay in the task
+// pipeline. Sorceress profiles open from Telekinesis range instead of walking
+// into left-click range.
 type chestOperateAdapter struct {
 	log           *slog.Logger
 	clicker       *pathing.EntityClicker
+	telekinesis   *chestTelekinesis
 	targetUnitID  uint32
 	probeActive   bool
 	blockerUnitID uint32
 }
 
-func newChestOperateAdapter(log *slog.Logger, driver pathing.InputDriver, pathCfg pathing.Config) *chestOperateAdapter {
+func newChestOperateAdapter(log *slog.Logger, driver pathing.InputDriver, pathCfg pathing.Config, telekinesis *chestTelekinesis) *chestOperateAdapter {
 	// Supertruhen sitzen über ihrer Bodenkachel. Der normale Objekt-Anker
 	// (Default 2 Kacheln) legt die Hover-Spirale auf den Sprite, nicht auf den
 	// Boden; Offset 0 traf den Deckel erst bei Versuch 11–12 von 15.
-	return &chestOperateAdapter{log: log, clicker: pathing.NewEntityClicker(log, driver, pathCfg.Projector(), pathCfg.Click)}
+	return &chestOperateAdapter{
+		log:         log,
+		clicker:     pathing.NewEntityClicker(log, driver, pathCfg.Projector(), pathCfg.Click),
+		telekinesis: telekinesis,
+	}
+}
+
+// OperateRangeTiles reports the Telekinesis open range, or 0 while chests are
+// opened inside the walking click range.
+func (a *chestOperateAdapter) OperateRangeTiles() float64 {
+	if a == nil || a.telekinesis == nil {
+		return 0
+	}
+	return a.telekinesis.maxDistance
 }
 
 // Tick advances one hover-confirmed object click toward target.
@@ -37,13 +53,11 @@ func (a *chestOperateAdapter) Tick(state world.State, target world.Object, maxDi
 	if a.probeActive && state.Hover.IsHovered && state.Hover.UnitType == world.HoverUnitTypeMonster {
 		a.blockerUnitID = state.Hover.UnitID
 	}
-	result, err := a.clicker.Tick(state, pathing.ClickTarget{
-		UnitID:   target.UnitID,
-		UnitType: world.HoverUnitTypeObject,
-		Position: target.Position,
-		Name:     target.Name,
-	}, maxDistance)
+	result, err := a.clicker.Tick(state, a.clickTarget(state, target), maxDistance)
 	if err != nil {
+		if a.telekinesis != nil {
+			return a.degradeTelekinesis(target.UnitID, err)
+		}
 		if a.log != nil {
 			a.log.Error("chest interaction failed", "unit_id", target.UnitID, "error", err)
 		}
@@ -64,6 +78,35 @@ func (a *chestOperateAdapter) Tick(state world.State, target world.Object, maxDi
 	return tasks.ChestOperateResult{
 		Status: status, Done: result.Done, Attempt: result.Attempt, BlockerUnitID: a.blockerUnitID,
 	}
+}
+
+// clickTarget binds the object click and, for sorceress profiles, the
+// Telekinesis confirm hook to the current snapshot.
+func (a *chestOperateAdapter) clickTarget(state world.State, target world.Object) pathing.ClickTarget {
+	click := pathing.ClickTarget{
+		UnitID:   target.UnitID,
+		UnitType: world.HoverUnitTypeObject,
+		Position: target.Position,
+		Name:     target.Name,
+	}
+	if a.telekinesis != nil {
+		click.Confirm = func() (bool, error) { return a.telekinesis.confirm(state) }
+	}
+	return click
+}
+
+// degradeTelekinesis disables the skill after a failed select or click and
+// reports the target as too far, so the task approaches into walking click
+// range and opens it with the plain left click. Telekinesis only accelerates
+// the sweep; a wrong select key must not abandon a super chest.
+func (a *chestOperateAdapter) degradeTelekinesis(unitID uint32, cause error) tasks.ChestOperateResult {
+	if a.log != nil {
+		a.log.Warn("chest telekinesis disabled, falling back to walking click", "unit_id", unitID, "error", cause)
+	}
+	a.telekinesis = nil
+	a.clicker.Reset()
+	a.probeActive = false
+	return tasks.ChestOperateResult{Status: tasks.ChestOperateTooFar, Done: true}
 }
 
 // Reset clears hover-search state between UnitIDs.

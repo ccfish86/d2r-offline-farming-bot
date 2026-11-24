@@ -137,3 +137,39 @@ func TestObjectIsClosedAllowsUnknownModeForOneShotFallback(t *testing.T) {
 		t.Fatal("opened must not count as closed")
 	}
 }
+
+// A snapshot may miss the armoury stands; the runes chest must still open
+// instead of ending in chest_sweep_empty.
+func TestHutEligibleSuperChestsSeedsJungleChest2WithoutRacks(t *testing.T) {
+	objects := []world.Object{
+		closedObject(world.JungleChest2ID, world.ObjectKindSuperChest, 183, 5032, 2994),
+		closedObject(world.JungleChest2ID, world.ObjectKindSuperChest, 181, 5027, 3012),
+		closedObject(world.JungleChestID, world.ObjectKindSuperChest, 159, 5060, 2972),
+	}
+	ids := eligibleUnitIDs(hutEligibleSuperChests(objects))
+	if !ids[183] || !ids[181] {
+		t.Fatalf("eligible = %v, want both JungleChest2 super chests without racks", ids)
+	}
+	if ids[159] {
+		t.Fatal("unpaired JungleChest 181 must not seed without a rack or a JungleChest2 neighbour")
+	}
+}
+
+func TestObjectsInAreaDropsForeignMarkersAndKeepsUnknown(t *testing.T) {
+	foreign := closedObject(world.JungleChest2ID, world.ObjectKindSuperChest, 183, 5032, 2994)
+	foreign.AreaID = uint32(world.LowerKurast) + 1
+	foreign.AreaKnown = true
+	local := closedObject(world.JungleChestID, world.ObjectKindSuperChest, 159, 5060, 2972)
+	local.AreaID = uint32(world.LowerKurast)
+	local.AreaKnown = true
+	unknown := closedObject(world.ArmorStand1ID, world.ObjectKindRack, 182, 5012, 2983)
+
+	got := objectsInArea([]world.Object{foreign, local, unknown}, world.LowerKurast)
+	ids := eligibleUnitIDs(got)
+	if ids[183] {
+		t.Fatal("foreign area object must be filtered out")
+	}
+	if !ids[159] || !ids[182] {
+		t.Fatalf("kept = %v, want local 159 and unknown-area 182", ids)
+	}
+}

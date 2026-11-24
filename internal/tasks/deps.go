@@ -40,6 +40,10 @@ type Deps struct {
 // ChestOperateActions is the hover-confirmed object click used by chest_sweep.
 type ChestOperateActions interface {
 	Tick(state world.State, target world.Object, maxDistance float64) ChestOperateResult
+	// OperateRangeTiles reports the tile distance within which Tick can open a
+	// target without an approach. Sorceress Telekinesis raises it above the
+	// walking click range; values <= 0 keep the task default.
+	OperateRangeTiles() float64
 	Reset()
 }
 

@@ -51,6 +51,7 @@ func mapPathingConfig(cfg config.PathingConfig) pathing.Config {
 			MaxHoverAttempts:  cfg.Click.MaxHoverAttempts,
 			SpiralStepDegrees: cfg.Click.SpiralStep,
 			AnchorOffsetTiles: cfg.Click.AnchorOffsetTiles,
+			PreferredOffsets:  mapPreferredOffsets(cfg.Click.PreferredOffsets),
 		},
 		Explore: pathing.ExploreConfig{
 			BearingCount:             cfg.Explore.BearingCount,
@@ -72,4 +73,16 @@ func mapPathingConfig(cfg config.PathingConfig) pathing.Config {
 			ArrivalDistance: cfg.TownWalk.ArrivalDistance,
 		},
 	}
+}
+
+// mapPreferredOffsets copies calibrated hover offsets into the click config.
+func mapPreferredOffsets(offsets []config.PathingClickOffset) []pathing.ClickOffset {
+	if len(offsets) == 0 {
+		return nil
+	}
+	out := make([]pathing.ClickOffset, 0, len(offsets))
+	for _, offset := range offsets {
+		out = append(out, pathing.ClickOffset{X: offset.X, Y: offset.Y})
+	}
+	return out
 }

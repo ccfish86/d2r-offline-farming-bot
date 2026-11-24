@@ -42,10 +42,26 @@ Die Projektion liefert nur den **Startpunkt** — geklickt wird erst nach Bestä
 
 1. Distanz-Gate: Ziel weiter als `max_entrance_click_distance` → `too_far` (Navigator nähert erst an)
 2. Projektion von `target.Position − anchor_offset_tiles` (Klickpunkt = sichtbarer Körper, nicht Boden-Tile)
-3. Spiral-Offset für Versuch N (archimedische Spirale, `spiral_step` Grad pro Versuch)
+3. Probe-Offset für Versuch N: zuerst die kalibrierten `preferred_offsets`, danach die archimedische Spirale (`spiral_step` Grad pro Versuch)
 4. `MoveTo(clientX, clientY)`
 5. Nächster Tick: `state.Hover` matcht **UnitID und UnitType** → `Click(left)` → `hit`
-6. Nach `max_hover_attempts` ohne Match → `hover_not_found` — **kein blinder Klick**. Das Warn-Log nennt `hovered`, `hover_unit_type` und `hover_unit_id` der letzten Probe, damit ein verdeckter Sprite von einem reinen Miss unterscheidbar ist.
+6. Nach `max_hover_attempts` ohne Match → `hover_not_found` — **kein blinder Klick**. Das Warn-Log nennt `hovered`, `hover_unit_type`, `hover_unit_id` sowie den zuletzt versuchten Offset, damit ein verdeckter Sprite von einem reinen Miss unterscheidbar ist.
+
+**Alternativer Abschluss (Confirm-Hook):** `ClickTarget.Confirm` ersetzt in Schritt 5 den Linksklick, wenn die Zielaktion einen Skill braucht — derzeit Telekinese der Zauberin an Truhen und Gestellen. Der Hook läuft nur bei bestätigtem Hover und darf das Cursor-Ziel nicht verändern. Liefert er `sent=false` ohne Fehler (z. B. Skill-Auswahl noch nicht bestätigt), bleibt der bestätigte Hover stehen, das Mausziel wird **nicht** neu gesucht und der Versuch **nicht** verbraucht; der Tick liefert `pending`. Ein Fehler bricht den Loop als Fehler ab; das Log führt dann `click=confirm` statt `click=left_click`.
+
+### Kalibrierte Hover-Offsets
+
+Ein bestätigter Klick loggt den Offset, der tatsächlich funktioniert hat:
+
+```text
+entity click confirmed target="Jungle Chest" unit_id=1234 offset_ref_x=7 offset_ref_y=-13
+                        probe_scale=1.5 client_width=1920 client_height=1080 hover_attempt=2
+```
+
+- `offset_ref_x/y` ist der **Referenzpixel-Offset** zum projizierten Anker bei 1280 px Client-Breite; `offset_ref_x * probe_scale` ergibt den gesendeten Client-Pixel-Offset. Damit sind 720p- und 1080p-Messungen direkt vergleichbar.
+- Die Werte gehen in `pathing.click.preferred_offsets` (`{x, y}`-Liste, maximal `max_hover_attempts` Einträge, Betrag ≤ 128 Referenzpixel). Der Click-Loop versucht sie vor der Spirale und skaliert sie mit der Client-Breite wie die Spirale; eine leere Liste behält das reine Spiralverhalten.
+- Gilt nur für Objektklicks. `newCombatAdapter` verwirft die Liste für Monster-Zielen, weil bewegte Sprites bei Versuch 0 auf den projizierten Anker zielen.
+- Kandidaten aus dem Log nach Offset gruppieren (gleicher `target`/`unit_type`), nicht den Einzelwert eines Ausreißers übernehmen.
 
 Der Hover-Offset kommt — wie UnitTable und UI — per **Signature-Scan** (d2go-Pattern) aus `ScanProbeOffsets`. Schlägt der Scan fehl, bleibt `Hover=0`: Lesen ist fail-open (`HoverState` leer), Klicken fail-closed (nie ohne Bestätigung).
 
@@ -93,6 +109,10 @@ pathing:
     max_hover_attempts: 15
     spiral_step: 40
     anchor_offset_tiles: 2
+    # preferred_offsets:
+    #   - {x: 7, y: -13}
+  chest:
+    telekinesis_distance_tiles: 18   # 0 = 18, negativ = aus
   explore:
     bearing_count: 8
     step_distance_tiles: 25
@@ -104,6 +124,8 @@ Fehlende Keys erhalten die obigen Defaults (`applyDefaults`); ungültige Werte b
 ### Skill-Bindings (Abhängigkeit Phase 3.6)
 
 Teleport wird über den Charakter-Loadout (`profile_bindings` → Teleport-F-Key) gecastet — keine Kalibrierung, keine Sorc-Hardcodierung. `BindingsPrecheck` erzwingt beim Start: Teleport im Loadout und Cast auf RMB (Hard-Stop), Town Portal nur Warnung. Für `hover:watch` (read-only) entfällt der Precheck.
+
+Telekinese (`Telekinesis`, Skill-ID 43) ist kein Start-Gate: Der Truhen-Adapter in `internal/app` nutzt sie nur bei `character_class: sorceress`, wenn der Charakter-Loadout einen Rechtsklick-Slot dafür hat. Fehlt die Bindung, schaltet der Adapter den Hook beim ersten Fehlversuch ab und öffnet weiter mit Hinlaufen plus Linksklick.
 
 ## Operator / CLI
 
@@ -202,4 +224,4 @@ go run ./cmd/d2rbot --data-root $dataRoot --town-test waypoint:lower_kurast
 - [Input Controller](input-controller.md) — führt alle Maus-/Tastatur-Aktionen aus
 
 ---
-*Zuletzt aktualisiert: 2026-08-28*
+*Zuletzt aktualisiert: 2026-11-24*

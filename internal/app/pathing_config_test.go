@@ -22,6 +22,7 @@ func TestMapPathingConfigMapsWaypointSettings(t *testing.T) {
 			MaxHoverAttempts:  15,
 			SpiralStep:        40,
 			AnchorOffsetTiles: 2,
+			PreferredOffsets:  []config.PathingClickOffset{{X: 7, Y: -13}},
 		},
 		Explore: config.PathingExploreConfig{
 			BearingCount:             8,
@@ -49,5 +50,8 @@ func TestMapPathingConfigMapsWaypointSettings(t *testing.T) {
 	}
 	if got.TownWalk.ArrivalDistance != 9 {
 		t.Fatalf("TownWalk mapped = %+v", got.TownWalk)
+	}
+	if len(got.Click.PreferredOffsets) != 1 || got.Click.PreferredOffsets[0].X != 7 || got.Click.PreferredOffsets[0].Y != -13 {
+		t.Fatalf("PreferredOffsets mapped = %+v", got.Click.PreferredOffsets)
 	}
 }

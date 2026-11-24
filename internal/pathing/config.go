@@ -5,6 +5,11 @@ import (
 	"time"
 )
 
+// maxPreferredOffsetPixels bounds calibrated hover offsets in reference pixels.
+// A larger value is a typo, not a sprite offset: the click anchor already sits
+// on the visible body and one tile is ~20×10 reference pixels.
+const maxPreferredOffsetPixels = 128
+
 // Config holds tuning parameters for the navigator, projection, entity clicks,
 // and exploration. Use [DefaultConfig] and overlay YAML values via internal/config.
 type Config struct {
@@ -42,6 +47,13 @@ type ClickConfig struct {
 	// AnchorOffsetTiles shifts the click point from the ground tile toward the
 	// visible body of entrances/objects (Koolo uses ~2 tiles).
 	AnchorOffsetTiles float64
+	// PreferredOffsets are calibrated hover-probe offsets in reference pixels
+	// at [projectionReferenceWidth]. They are tried before the spiral and are
+	// meant to be taken from `offset_ref_x`/`offset_ref_y` of a confirmed
+	// `entity click confirmed` log line, so a known object sprite is reached on
+	// the first probe instead of after several spiral steps. An empty list
+	// keeps the pure spiral behaviour.
+	PreferredOffsets []ClickOffset
 }
 
 // ExploreConfig tunes bearing-based layout exploration.
@@ -152,6 +164,15 @@ func (c Config) Validate() error {
 	}
 	if c.Click.AnchorOffsetTiles < 0 {
 		return fmt.Errorf("pathing.click.anchor_offset_tiles must be >= 0")
+	}
+	if len(c.Click.PreferredOffsets) > c.Click.MaxHoverAttempts {
+		return fmt.Errorf("pathing.click.preferred_offsets must not exceed max_hover_attempts")
+	}
+	for _, offset := range c.Click.PreferredOffsets {
+		if offset.X < -maxPreferredOffsetPixels || offset.X > maxPreferredOffsetPixels ||
+			offset.Y < -maxPreferredOffsetPixels || offset.Y > maxPreferredOffsetPixels {
+			return fmt.Errorf("pathing.click.preferred_offsets entries must stay within ±%d reference pixels", maxPreferredOffsetPixels)
+		}
 	}
 	if c.Explore.BearingCount <= 0 {
 		return fmt.Errorf("pathing.explore.bearing_count must be > 0")

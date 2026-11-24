@@ -432,6 +432,19 @@ pathing:
     max_hover_attempts: 15
     spiral_step: 40          # Grad pro Versuch (Koolo-Spirale)
     anchor_offset_tiles: 2   # Klickpunkt-Versatz für Entrances/Objects
+    # Gemessene Hover-Offsets in Referenzpixeln (Client-Breite 1280) aus
+    # "entity click confirmed" im Log (offset_ref_x/offset_ref_y). Sie werden
+    # vor der Spirale versucht und mit der Client-Breite skaliert; nur
+    # Objektklicks, Monster-Zielen behält den projizierten Anker.
+    # preferred_offsets:
+    #   - {x: 0, y: -12}
+  chest:
+    # Zauberer-Profile (character_class: sorceress) öffnen Truhen und
+    # Rüstungsständer per Telekinese (Rechtsklick, Skill-ID 43) aus der Ferne.
+    # 0 = Standard 18 Kacheln, negativer Wert = aus (dann immer hinlaufen).
+    # Der Skill muss im OperatorSettings-Profil auf einen Rechtsklick-Slot
+    # gebunden sein, sonst fällt der Bot auf Hinlaufen + Linksklick zurück.
+    telekinesis_distance_tiles: 18
   explore:
     bearing_count: 8
     step_distance_tiles: 25

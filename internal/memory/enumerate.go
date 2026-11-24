@@ -108,9 +108,42 @@ func (p *ProbeReader) enumerateObjects(moduleBase uintptr, off OffsetSet, visite
 			object.Mode = mode
 			object.ModeKnown = true
 		}
+		// The level chain marks the map area the object belongs to. A missing
+		// link keeps the object enumerable because Mode and hover evidence are
+		// still useful; only cross-area filtering needs the ID.
+		if area, areaOK := p.readObjectArea(uintptr(pathPtr), off); areaOK {
+			object.AreaID = area
+			object.AreaKnown = true
+		}
 		snap.Objects = append(snap.Objects, object)
 		return unitWalkContinue, nil
 	})
+}
+
+// readObjectArea resolves the level AreaID behind an object path pointer. The
+// chain path → Room1 → Room2 → Level mirrors [ProbeReader.readAreaAndPosition],
+// only without re-reading the position. Any unreadable link reports false.
+func (p *ProbeReader) readObjectArea(pathPtr uintptr, off OffsetSet) (uint32, bool) {
+	if pathPtr == 0 || off.Unit.PathRoom1 == 0 {
+		return 0, false
+	}
+	room1, err := p.reader.ReadUint64(pathPtr + off.Unit.PathRoom1)
+	if err != nil || room1 == 0 {
+		return 0, false
+	}
+	room2, err := p.reader.ReadUint64(uintptr(room1) + off.Unit.Room2)
+	if err != nil || room2 == 0 {
+		return 0, false
+	}
+	level, err := p.reader.ReadUint64(uintptr(room2) + off.Unit.Level)
+	if err != nil || level == 0 {
+		return 0, false
+	}
+	area, err := p.reader.ReadUint32(uintptr(level) + off.Unit.Area)
+	if err != nil {
+		return 0, false
+	}
+	return area, true
 }
 
 func (p *ProbeReader) enumerateEntrances(moduleBase uintptr, off OffsetSet, visited *int, snap *Snapshot) error {

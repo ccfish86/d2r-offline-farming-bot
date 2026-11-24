@@ -69,10 +69,32 @@ func closestObject(player world.Position, objects []world.Object) (world.Object,
 	return best, found
 }
 
+// objectsInArea keeps only objects whose map marker resolves to the live area.
+// Object enumeration walks the process unit table, which can still hold units
+// from a room the player just left; opening one of those would pin the sweep to
+// a chest that is no longer reachable. Objects without readable area evidence
+// are kept so a failed level read never stops the run.
+func objectsInArea(objects []world.Object, area world.AreaID) []world.Object {
+	if area == world.None {
+		return objects
+	}
+	out := make([]world.Object, 0, len(objects))
+	for _, object := range objects {
+		if object.AreaKnown && object.AreaID != uint32(area) {
+			continue
+		}
+		out = append(out, object)
+	}
+	return out
+}
+
 // hutEligibleSuperChests returns catalog Supertruhen that belong to a hut camp.
-// A Supertruhe seeds only when a rack is within chestRackSeedTiles. A second
-// Supertruhe joins when it is within chestPairTiles of a seed. The extra
-// JungleChest 181 beside the west hut may join so the far west pair is not dropped.
+// A JungleChest2 Supertruhe is the Lower-Kurast hut class itself and always
+// seeds: a snapshot that misses the armoury stands (they are ordinary objects,
+// not map markers) must still open the runes chest instead of failing with
+// chest_sweep_empty. A JungleChest 181 seeds only when a rack is within
+// chestRackSeedTiles. A second Supertruhe joins when it is within
+// chestPairTiles of a seed, so the far west pair is not dropped.
 func hutEligibleSuperChests(objects []world.Object) []world.Object {
 	var chests []world.Object
 	var racks []world.Object
@@ -87,12 +109,17 @@ func hutEligibleSuperChests(objects []world.Object) []world.Object {
 			racks = append(racks, object)
 		}
 	}
-	if len(chests) == 0 || len(racks) == 0 {
+	if len(chests) == 0 {
 		return nil
 	}
 	seed := make(map[uint32]bool, len(chests))
 	var seeds []world.Object
 	for _, chest := range chests {
+		if chest.ID == world.JungleChest2ID {
+			seed[chest.UnitID] = true
+			seeds = append(seeds, chest)
+			continue
+		}
 		for _, rack := range racks {
 			if world.Distance(chest.Position, rack.Position) <= chestRackSeedTiles {
 				if !seed[chest.UnitID] {

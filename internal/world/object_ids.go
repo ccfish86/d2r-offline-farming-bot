@@ -59,6 +59,8 @@ const ObjectModeOpened uint32 = 2
 // Object is an interpreted world object with resolved kind and display name.
 // Mode is UnitAny+0x0C. ModeKnown is false when that read failed; consumers
 // must not treat Mode 0 as closed in that case.
+// AreaID is the map area the object's level chain resolves to. AreaKnown is
+// false when that read failed, so AreaID 0 never means "another area".
 type Object struct {
 	Kind      ObjectKind
 	ID        uint32 // TxtFileNo / object ID.
@@ -68,6 +70,8 @@ type Object struct {
 	IsHovered bool // True when the hover buffer confirms this unit under the cursor.
 	Mode      uint32
 	ModeKnown bool
+	AreaID    uint32
+	AreaKnown bool
 }
 
 // LookupObjectKind resolves an object ID to its semantic kind.

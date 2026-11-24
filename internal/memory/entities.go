@@ -3,6 +3,9 @@ package memory
 // ObjectUnit is a minimal object entity from the unit table object segment.
 // Mode is UnitAny+0x0C, the same field object-inspect and hirelings use.
 // ModeKnown is false when that read failed; Mode 0 is then not "closed".
+// AreaID is the level the object currently belongs to (path → Room1 → Room2 →
+// Level). AreaKnown is false when that chain was unreadable; consumers must not
+// treat AreaID 0 as "another area".
 type ObjectUnit struct {
 	TxtFileNo uint32
 	UnitID    uint32
@@ -10,6 +13,8 @@ type ObjectUnit struct {
 	PosY      uint32
 	Mode      uint32
 	ModeKnown bool
+	AreaID    uint32
+	AreaKnown bool
 }
 
 // EntranceUnit is a minimal entrance entity from the unit table entrance segment.

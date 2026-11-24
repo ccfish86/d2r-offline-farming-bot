@@ -1,6 +1,10 @@
 package config
 
-import "testing"
+import (
+	"testing"
+
+	"gopkg.in/yaml.v3"
+)
 
 func TestPathingConfigDefaults(t *testing.T) {
 	var cfg PathingConfig
@@ -60,6 +64,43 @@ func TestPathingConfigPartialOverrideKeepsDefaults(t *testing.T) {
 	}
 }
 
+func TestPathingConfigDefaultTelekinesisDistance(t *testing.T) {
+	var cfg PathingConfig
+	cfg.applyDefaults()
+	if cfg.Chest.TelekinesisDistanceTiles != 18 {
+		t.Fatalf("telekinesis distance = %v, want default 18", cfg.Chest.TelekinesisDistanceTiles)
+	}
+	if err := cfg.validate(); err != nil {
+		t.Fatalf("validate() error = %v", err)
+	}
+}
+
+func TestPathingConfigPreferredOffsetsFromYAML(t *testing.T) {
+	var cfg PathingConfig
+	yamlDoc := `click:
+  max_hover_attempts: 15
+  spiral_step: 40
+  anchor_offset_tiles: 2
+  preferred_offsets:
+    - {x: 7, y: -13}
+    - {x: -4, y: -18}
+`
+	if err := yaml.Unmarshal([]byte(yamlDoc), &cfg); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	cfg.applyDefaults()
+	if len(cfg.Click.PreferredOffsets) != 2 {
+		t.Fatalf("preferred offsets = %+v, want 2 entries", cfg.Click.PreferredOffsets)
+	}
+	if cfg.Click.PreferredOffsets[0] != (PathingClickOffset{X: 7, Y: -13}) ||
+		cfg.Click.PreferredOffsets[1] != (PathingClickOffset{X: -4, Y: -18}) {
+		t.Fatalf("preferred offsets = %+v", cfg.Click.PreferredOffsets)
+	}
+	if err := cfg.validate(); err != nil {
+		t.Fatalf("validate() error = %v", err)
+	}
+}
+
 func TestPathingConfigValidateRejectsInvalid(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -74,6 +115,13 @@ func TestPathingConfigValidateRejectsInvalid(t *testing.T) {
 		{"negative hover attempts", func(c *PathingConfig) { c.Click.MaxHoverAttempts = -1 }},
 		{"negative spiral step", func(c *PathingConfig) { c.Click.SpiralStep = -1 }},
 		{"negative anchor offset", func(c *PathingConfig) { c.Click.AnchorOffsetTiles = -1 }},
+		{"too many preferred offsets", func(c *PathingConfig) {
+			c.Click.PreferredOffsets = make([]PathingClickOffset, c.Click.MaxHoverAttempts+1)
+		}},
+		{"preferred offset out of bounds", func(c *PathingConfig) {
+			c.Click.PreferredOffsets = []PathingClickOffset{{X: 400, Y: 0}}
+		}},
+		{"telekinesis distance beyond screen", func(c *PathingConfig) { c.Chest.TelekinesisDistanceTiles = 48 }},
 		{"negative bearing count", func(c *PathingConfig) { c.Explore.BearingCount = -1 }},
 		{"negative step distance", func(c *PathingConfig) { c.Explore.StepDistanceTiles = -1 }},
 		{"negative click distance", func(c *PathingConfig) { c.Explore.MaxEntranceClickDistance = -1 }},

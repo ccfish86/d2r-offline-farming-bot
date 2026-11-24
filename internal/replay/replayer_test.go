@@ -327,7 +327,8 @@ func (f *replayChestBlockerFixture) Tick(_ world.State, target world.Object, _ f
 	return tasks.ChestOperateResult{Status: tasks.ChestOperateClicked, Done: true, Attempt: 1}
 }
 
-func (*replayChestBlockerFixture) Reset() {}
+func (*replayChestBlockerFixture) OperateRangeTiles() float64 { return 0 }
+func (*replayChestBlockerFixture) Reset()                     {}
 
 type replayChestClearFixture struct{ state *world.State }
 

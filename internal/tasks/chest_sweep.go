@@ -229,6 +229,9 @@ func (c *runPipeline) tickRouteChestOperate(ctx context.Context, deps pipelineTr
 }
 
 func (c *runPipeline) tickChestWork(ctx context.Context, deps pipelineChestDeps, w world.State, now time.Time, mode chestSelectMode) (bool, stepResult) {
+	// Drop objects whose map marker still resolves to a room the player left.
+	// The pin lookup and the operate adapter then only ever see this area.
+	w.Objects = objectsInArea(w.Objects, w.Area.ID)
 	c.observeEligibleChests(w.Objects)
 	switch c.chest.phase {
 	case chestPhaseClearBlocker:
@@ -301,23 +304,36 @@ func (c *runPipeline) beginChestClick(deps pipelineChestDeps, w world.State, now
 	c.chest.phase = chestPhaseClick
 	c.chest.settleTicks = 0
 	distance := world.Distance(w.Player.Position, target.Position)
-	if distance > defaultLootPickupDistance {
+	if distance > c.chestOperateDistance(deps) {
 		return c.tickChestApproach(deps, w, now, target)
 	}
 	c.chest.approachAttempts = 0
 	return c.tickChestClick(deps, w, now)
 }
 
+// chestOperateDistance is the distance at which the wired chest operator can
+// open a target without an approach. Sorceress Telekinesis raises it; every
+// other loadout keeps the walking click range.
+func (c *runPipeline) chestOperateDistance(deps pipelineChestDeps) float64 {
+	if deps.Chest != nil {
+		if distance := deps.Chest.OperateRangeTiles(); distance > 0 {
+			return distance
+		}
+	}
+	return defaultLootPickupDistance
+}
+
 func (c *runPipeline) tickChestApproach(deps pipelineChestDeps, w world.State, now time.Time, target world.Object) stepResult {
 	if deps.Combat == nil {
 		return stepResult{failed: true, reason: "combat_not_wired"}
 	}
+	operateDistance := c.chestOperateDistance(deps)
 	distance := world.Distance(w.Player.Position, target.Position)
-	if distance <= defaultLootPickupDistance {
+	if distance <= operateDistance {
 		c.chest.approachAttempts = 0
 		return c.tickChestClick(deps, w, now)
 	}
-	if c.chest.approachAttempts >= chestApproachMaxAttempts && distance > defaultLootPickupDistance {
+	if c.chest.approachAttempts >= chestApproachMaxAttempts && distance > operateDistance {
 		return c.abandonChest(deps, target, "chest_approach_exhausted")
 	}
 	if !lootRepositionReady(now, w.At, c.chest.approachAt, c.chest.approachSnapshot) {
@@ -344,11 +360,11 @@ func (c *runPipeline) tickChestClick(deps pipelineChestDeps, w world.State, now 
 		return c.abandonChest(deps, c.chest.pin, "chest_unit_lost")
 	}
 	c.chest.pin = fresh
-	distance := world.Distance(w.Player.Position, fresh.Position)
-	if distance > defaultLootPickupDistance {
+	operateDistance := c.chestOperateDistance(deps)
+	if world.Distance(w.Player.Position, fresh.Position) > operateDistance {
 		return c.tickChestApproach(deps, w, now, fresh)
 	}
-	result := deps.Chest.Tick(w, fresh, defaultLootPickupDistance)
+	result := deps.Chest.Tick(w, fresh, operateDistance)
 	if result.BlockerUnitID != 0 {
 		c.chest.blockerUnitID = result.BlockerUnitID
 	}

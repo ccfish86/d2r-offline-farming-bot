@@ -540,6 +540,14 @@ func (t *traceChest) Tick(state world.State, target world.Object, maxDistance fl
 	recordIntent(t.recorder, "chest_operate", map[string]any{"unit_id": target.UnitID, "object_id": target.ID}, result.Status == tasks.ChestOperateClicked, nil)
 	return result
 }
+
+// OperateRangeTiles is a task-visible query, so replay needs its recorded
+// answer: the range decides between approach and operate before Tick runs.
+func (t *traceChest) OperateRangeTiles() float64 {
+	tiles := t.next.OperateRangeTiles()
+	recordResult(t.recorder, "chest.operate_range", nil, map[string]any{"tiles": tiles}, nil)
+	return tiles
+}
 func (t *traceChest) Reset() { t.next.Reset() }
 
 func cowResult(result tasks.CowSetupActionResult) map[string]any {

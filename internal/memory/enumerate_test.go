@@ -255,6 +255,52 @@ func TestProbeSnapshotReadsSuperChestMode(t *testing.T) {
 	}
 }
 
+// The object map marker comes from the same path → Room1 → Room2 → Level chain
+// the player uses. Chest selection filters on it so a unit from a room the
+// player left is not opened as a camp Supertruhe.
+func TestProbeSnapshotReadsObjectAreaMarker(t *testing.T) {
+	access, probe, moduleBase := setupProbeMock(t)
+	off := testOffsetSet()
+
+	const (
+		objUnit = uintptr(0x60000)
+		objData = uintptr(0x61000)
+		objPath = uintptr(0x62000)
+		room1   = uintptr(0x70000)
+		room2   = uintptr(0x71000)
+		level   = uintptr(0x72000)
+	)
+	writeSegmentHead(access, moduleBase, off.UnitTable, unitSegmentObject, objUnit)
+	setupObjectUnit(access, objUnit, objData, objPath, 183, 306)
+
+	pathBuf := make([]byte, 0x40)
+	binary.LittleEndian.PutUint16(pathBuf[pathOffsetObjectX:], 5032)
+	binary.LittleEndian.PutUint16(pathBuf[pathOffsetObjectY:], 2994)
+	binary.LittleEndian.PutUint64(pathBuf[off.Unit.PathRoom1:], uint64(room1))
+	access.setBytes(objPath, pathBuf)
+
+	room1Buf := make([]byte, 0x40)
+	binary.LittleEndian.PutUint64(room1Buf[off.Unit.Room2:], uint64(room2))
+	access.setBytes(room1, room1Buf)
+
+	room2Buf := make([]byte, 0x100)
+	binary.LittleEndian.PutUint64(room2Buf[off.Unit.Level:], uint64(level))
+	access.setBytes(room2, room2Buf)
+
+	levelBuf := make([]byte, 0x200)
+	binary.LittleEndian.PutUint32(levelBuf[off.Unit.Area:], 79)
+	access.setBytes(level, levelBuf)
+
+	snap := probe.Snapshot()
+	if len(snap.Objects) != 1 {
+		t.Fatalf("Objects = %+v, want one super chest", snap.Objects)
+	}
+	got := snap.Objects[0]
+	if !got.AreaKnown || got.AreaID != 79 {
+		t.Fatalf("object area = %d known=%t, want Lower Kurast 79", got.AreaID, got.AreaKnown)
+	}
+}
+
 func TestProbeSnapshotKeepsUnknownObjectIDsOut(t *testing.T) {
 	access, probe, moduleBase := setupProbeMock(t)
 	off := testOffsetSet()

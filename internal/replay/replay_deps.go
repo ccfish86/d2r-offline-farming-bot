@@ -371,7 +371,8 @@ type replayChest struct{ deps *replayDependencies }
 func (c replayChest) Tick(state world.State, target world.Object, maxDistance float64) tasks.ChestOperateResult {
 	return c.deps.TickChest(state, target, maxDistance)
 }
-func (c replayChest) Reset() {}
+func (c replayChest) OperateRangeTiles() float64 { return c.deps.ChestOperateRange() }
+func (c replayChest) Reset()                     {}
 
 func (d *replayDependencies) TickChest(world.State, world.Object, float64) tasks.ChestOperateResult {
 	call := d.consume("chest.tick")
@@ -380,6 +381,10 @@ func (d *replayDependencies) TickChest(world.State, world.Object, float64) tasks
 		Reason: stringValue(call.Result, "reason"), Attempt: int(uint64Value(call.Result, "attempt")),
 		BlockerUnitID: uint32(uint64Value(call.Result, "blocker_unit_id")),
 	}
+}
+
+func (d *replayDependencies) ChestOperateRange() float64 {
+	return float64Value(d.consume("chest.operate_range").Result, "tiles")
 }
 
 func (d *replayDependencies) Emit(telemetry.Event) error {

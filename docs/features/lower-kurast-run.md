@@ -32,13 +32,27 @@ Playback ist eine Teleport-Einzelroute in Area 79. `RequiresRouteClear()` bleibt
 
 Nur `ObjectKindSuperChest` und `ObjectKindRack` der live belegten Klassen. Andere Act-3-Kisten bleiben unbekannt. Gestelle nur neben einer Supertruhe (Nähe 34/32 Kacheln, Extra-JungleChest 181 an der Westhütte darf mitlaufen). Gestelle auf dem Weg vor dem Feuer bleiben unberührt.
 
-Der Klick zielt auf den Objektkörper (`anchor_offset_tiles` Default 2), nicht auf die Bodenkachel. Höchstens sechs Approach-Teleports. Mode bekannt: geschlossen klicken, geöffnet nicht erneut. Ein Retry ohne Mode-Änderung, dann Skip. Ohne lesbaren Mode wird die UnitID genau einmal bedient, anschließend als erledigt markiert und nur noch das Drop-Fenster ausgewertet. Telemetrie: `chest_opened`, `rack_operated`, `chest_skipped`, `rack_skipped`; keine Boss-Kills.
+Jede Objekteinheit trägt ihre Kartenmarkierung: `enumerateObjects` liest über die Level-Kette (`PathRoom1 -> Room2 -> Level -> Area`) die AreaID der Einheit und `chest_sweep` verwirft vor jedem Scan Objekte, deren Markierung nicht Area 79 ist (`objectsInArea`). Ohne lesbare Markierung bleibt das Objekt erhalten, damit ein fehlgeschlagener Level-Read den Lauf nicht blockiert.
+
+`JungleChest2` (183) ist die Hüttenklasse selbst und wird ohne Gestell-Nachbarschaft als Supertruhe erkannt. Fehlt in einem Snapshot das Rüstungs- oder Waffengestell, öffnet der Lauf trotzdem die Runentruhe statt mit `chest_sweep_empty` zu enden. `JungleChest` (181) braucht weiterhin ein Gestell innerhalb von 34 Kacheln oder ein bereits erkanntes Seed innerhalb von 32 Kacheln.
+
+Der Klick zielt auf den Objektkörper (`anchor_offset_tiles` Default 2), nicht auf die Bodenkachel. Fehlt der Hover, tastet `ProjectHoverProbe` die Umgebung in einer archimedischen Spirale ab; die Schrittweite ist in Referenzpixeln für 1280×720 hinterlegt und wird mit `ClientWidth / 1280` skaliert. Bei 1920×1080 deckt der Probe damit dieselbe Fläche relativ zum Sprite ab (vorher nur rund 44 %), sodass große Supertruhen nicht mehr fälschlich als `chest_hover_not_found` übersprungen werden. Höchstens sechs Approach-Teleports. Mode bekannt: geschlossen klicken, geöffnet nicht erneut. Ein Retry ohne Mode-Änderung, dann Skip. Ohne lesbaren Mode wird die UnitID genau einmal bedient, anschließend als erledigt markiert und nur noch das Drop-Fenster ausgewertet. Telemetrie: `chest_opened`, `rack_operated`, `chest_skipped`, `rack_skipped`; keine Boss-Kills.
 
 Verdeckt ein Monster-Hover die Objektsuche oder das Pickup, folgt genau ein lokaler, objektgebundener Clear im 12-Kachel-Kreis. Der Hammerdin setzt Blessed Hammer ein. Der Bone-Spear-Necro eröffnet sein Ziel einmal mit Amplify Damage und spammt danach Bone Spear wie beim Nihlathak-Trash-Clear. Sitzt der Hover auf einem Söldner oder einer Leiche, gilt der nächste lebende Gegner in dem Kreis. Ohne lebenden Gegner kein Kampf. Danach ein neuer Hover- bzw. Pickup-Versuch statt Teleport-Recovery. Beide Profile behalten `RequiresRouteClear() == false`; die gebundene Combat-Strategie ist nur für diesen lokalen Recovery-Pfad da.
 
+### Telekinese (Zauberin)
+
+Ist das aktive Profil eine Zauberin (`character_class: sorceress`), öffnen Supertruhen und Gestelle per Telekinese (Skill-ID 43) auf dem Rechtsklick-Slot; alle anderen Klassen laufen wie bisher heran und klicken links. Voraussetzung ist eine Telekinese-Bindung im Charakter-Loadout (`profile_bindings`, OperatorSettings).
+
+- **Zwei-Tick-Ablauf:** Der Tick bestätigt zuerst den Hover (Cursor bleibt auf dem Objektkörper), dann wählt `EnsureAndCast` den Rechtsklick-Slot. Erst wenn der nächste Snapshot `Player.RightSkillID == 43` zeigt, geht der Rechtsklick raus. Solange die Auswahl läuft, bleibt der Hover stehen (kein neues Mausziel, kein verbrauchter Versuch).
+- **Reichweite:** `pathing.chest.telekinesis_distance_tiles` (Default 18, `0` = 18, negativ = aus, Maximum 40) hebt das Distanz-Gate des Chest-Sweeps an; der Wert kommt als `ChestOperateActions.OperateRangeTiles()` aus dem Adapter, damit der Sweep zwischen Hinlaufen und Operate entscheidet, bevor der erste Klick fällt. Die Drop-Aufnahme selbst bleibt bei der normalen Pickup-Distanz — nach dem Öffnen wird also aufgesammelt wie gehabt.
+- **Rückfall statt Abbruch:** Fehlt die Bindung, läuft die Skill-Auswahl in den Timeout oder schlägt der Cast fehl, loggt der Adapter einmal `chest telekinesis disabled, falling back to walking click`, schaltet Telekinese für den Rest der Session ab und meldet `ChestOperateTooFar`; die Pipeline nimmt denselben Ziel mit Approach-Teleports plus Linksklick. Kein `chest_skipped` wegen Telekinese.
+- **Logs:** erfolgreicher Cast `chest telekinesis cast` (mit `right_skill_id`), erfolgreicher Abschluss `entity click confirmed` mit `click=confirm` statt `click=left_click`.
+- **Replay:** `chest.operate_range` zeichnet die gemeldete Reichweite auf, weil sie die Entscheidung Hinlaufen/Operate beeinflusst; ohne den Eintrag wäre ein alter Trace nicht reproduzierbar.
+
 ### Loot und Rückkehr
 
-Pickit-Default `[gems, lk-superchests]`: Pul bis Ber (`r21`–`r30`) sowie Elite-Unique und Elite-Set, `keep`. Nach jedem bestätigten Operate an einer Truhe oder einem Gestell wartet die Pipeline auf Drops und hebt Keep-Treffer auf. Danach setzt sie denselben Hütten-Cluster fort. Town Portal, Kurast Docks, Act-3-Egress, Rogue Encampment, Personal Stash. Bleibt der Charakter nach dem ersten Portal-Klick stabil in Lower Kurast, räumt die gemeinsame Portal-Recovery einmal Gegner im 12-Kachel-Kreis, teleportiert zum gepinnten Portal und klickt es erneut. Nur die Memory-bestätigten Kurast Docks schließen `wait_origin_town` erfolgreich ab.
+Pickit-Default `[gems, lk-superchests]`: Pul bis Ber (`r21`–`r30`), alle Juwelen (`[type] == jewl`), kleine und große Zauber (`[type] == scha`, `[type] == lcha`) sowie Elite-Unique und Elite-Set, `keep`. Magische, seltene und Unique-Zauber sind damit abgedeckt; mittlere Zauber (`mcha`) bleiben bewusst außen vor, weil sie keinen Runen-Charm tragen. Nach jedem bestätigten Operate an einer Truhe oder einem Gestell wartet die Pipeline auf Drops und hebt Keep-Treffer auf. Danach setzt sie denselben Hütten-Cluster fort. Town Portal, Kurast Docks, Act-3-Egress, Rogue Encampment, Personal Stash. Bleibt der Charakter nach dem ersten Portal-Klick stabil in Lower Kurast, räumt die gemeinsame Portal-Recovery einmal Gegner im 12-Kachel-Kreis, teleportiert zum gepinnten Portal und klickt es erneut. Nur die Memory-bestätigten Kurast Docks schließen `wait_origin_town` erfolgreich ab.
 
 ## Datenmodell
 
@@ -47,6 +61,7 @@ Pickit-Default `[gems, lk-superchests]`: Pul bis Ber (`r21`–`r30`) sowie Elite
 - `RecordingTerminalEndpoint` — Area 79, Maximaldistanz 60
 - `ReturnOrigin` — `act3`
 - `world.JungleChestID` / `JungleChest2ID` / `ArmorStand1ID` / `WeaponRack2ID`
+- `world.Object.AreaID` / `AreaKnown` — Kartenmarkierung aus der Level-Kette; `AreaKnown == false` heißt unbekannt, nicht fremde Area
 - `town.KeyRestockThreshold` 6, `KeyRestockTarget` 12, `KeyItemCode` `key`
 
 ## Operator / CLI
@@ -83,4 +98,4 @@ Session `session-20260820t183916999999999z-a7b983e6`, MrHammer Hell, Route `lowe
 - [Mephisto-Run](mephisto-run.md)
 
 ---
-*Zuletzt aktualisiert: 2026-08-22*
+*Zuletzt aktualisiert: 2026-11-24*

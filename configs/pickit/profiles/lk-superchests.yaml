@@ -1,11 +1,22 @@
 schema_version: 1
-revision: 1
+revision: 2
 id: lk-superchests
 name: Supertruhen Unteres Kurast
 rules:
   - id: pul-through-ber
     action: keep
     expression: '[name] == r21 || [name] == r22 || [name] == r23 || [name] == r24 || [name] == r25 || [name] == r26 || [name] == r27 || [name] == r28 || [name] == r29 || [name] == r30'
+  # Juwelen sind ein eigenes Ziel der Supertruhen; auf Hell mit erhöhter
+  # Spielerzahl lohnt eine Inventarzelle pro Juwel.
+  - id: jewels
+    action: keep
+    expression: '[type] == jewl'
+  # Kleine und große Zauber aus Unteres Kurast auf Hell erreichen hohe
+  # Gegenstandsstufen. Mittlere Zauber bleiben draußen, ihr Affix-Pool ist den
+  # Platz nicht wert.
+  - id: charms
+    action: keep
+    expression: '[type] == scha || [type] == lcha'
   - id: elite-unique-set
     action: keep
     expression: '([quality] == unique || [quality] == set) && [tier] == elite'
