@@ -191,6 +191,56 @@ func TestSorceressNoCTAPrebuffBuffsInPrimaryAndRestoresNova(t *testing.T) {
 	}
 }
 
+// TestSorceressPrebuffSkipsUnboundDefenseBuffs: Eisrüstung und Energieschild sind
+// einzeln optional. Ohne ihre Tasten entfällt nur der jeweilige Cast; der
+// Field-Ready-Prebuff stellt Nova wieder her, statt den Hook scheitern zu lassen.
+func TestSorceressPrebuffSkipsUnboundDefenseBuffs(t *testing.T) {
+	novaID := memory.MustSkillID("nova")
+	onlyNova := configBindingSource{skills: map[uint16]input.SkillCast{
+		novaID: {SkillID: novaID, SelectKey: "f3", CastButton: input.MouseRight},
+	}}
+	in := &hammerdinPrebuffInputMock{window: input.WindowInfo{ClientWidth: 1280, ClientHeight: 720}}
+	prebuff, err := newSorceressPrebuff(onlyNova, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(prebuff.plan.tail) != 0 {
+		t.Fatalf("unbound defense buffs stayed in the plan: %+v", prebuff.plan.tail)
+	}
+	state := hammerdinTownState(time.Unix(300, 0), 1, world.WeaponSetPrimary, 0, 0)
+	state.Player.RightSkillID = novaID
+	done := false
+	for tick := 0; tick < 6 && !done; tick++ {
+		state.Generation++
+		state.At = state.At.Add(400 * time.Millisecond)
+		result, tickErr := prebuff.tick(state, state.At)
+		if tickErr != nil {
+			t.Fatalf("tick state=%d: %v", prebuff.state, tickErr)
+		}
+		done = result.Done
+	}
+	if !done {
+		t.Fatalf("prebuff did not finish without defense buffs: state=%d", prebuff.state)
+	}
+	if len(in.clicks) != 0 || len(in.moves) != 0 || len(in.keys) != 0 {
+		t.Fatalf("clicks=%v moves=%v keys=%v", in.clicks, in.moves, in.keys)
+	}
+
+	// Nur eine der beiden Tasten belegt: genau dieser Buff bleibt im Plan.
+	armorID := memory.MustSkillID("frozen_armor")
+	partial := configBindingSource{skills: map[uint16]input.SkillCast{
+		novaID:  {SkillID: novaID, SelectKey: "f3", CastButton: input.MouseRight},
+		armorID: {SkillID: armorID, SelectKey: "f5", CastButton: input.MouseRight},
+	}}
+	prebuff, err = newSorceressPrebuff(partial, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(prebuff.plan.tail) != 1 || prebuff.plan.tail[0].skillID != armorID {
+		t.Fatalf("partial defense buffs=%+v", prebuff.plan.tail)
+	}
+}
+
 // TestAttachSorceressFieldReadyPrebuffGuardsClassTownAndPassesOtherHooks: der Wrapper
 // gibt nur HookFieldReady an den Prebuff, alle anderen an den Basisträger; Klasse
 // und Stadt werden fail-closed abgewiesen, Profile ohne Nova bleiben unverändert.

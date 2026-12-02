@@ -834,37 +834,75 @@ func TestLargeItemSegmentDoesNotStarveCountessEntities(t *testing.T) {
 	}
 }
 
-func TestMaxItemsPerSnapshotCountsAcceptedItems(t *testing.T) {
+// Ein voller Stash füllt das Item-Segment. Container-Items des Spielers müssen
+// trotzdem im Snapshot bleiben, auch wenn das Ground-Budget längst erschöpft ist.
+func TestEnumerateItemsKeepsContainerBeyondGroundBudget(t *testing.T) {
 	access, probe, moduleBase := setupProbeMock(t)
 	off := testOffsetSet()
 
-	firstAccepted := uintptr(0xC00000)
-	writeJunkItemChain(access, moduleBase, off, 10)
-	writeU64(access, 0xB00000+uintptr(9*0x200)+off.Unit.NextUnit, uint64(firstAccepted))
-	seg := make([]byte, unitTableListHeads*unitTableHeadStride)
-	binary.LittleEndian.PutUint64(seg[0:], uint64(0xB00000))
-	binary.LittleEndian.PutUint64(seg[unitTableHeadStride:], uint64(firstAccepted+uintptr(246*0x200)))
-	binary.LittleEndian.PutUint64(seg[2*unitTableHeadStride:], uint64(firstAccepted+uintptr(502*0x200)))
-	access.setBytes(unitSegmentBase(moduleBase, off.UnitTable, unitSegmentItem), seg)
-
-	prev := firstAccepted
-	for i := 0; i < maxItemsPerSnapshot+2; i++ {
-		unitAddr := firstAccepted + uintptr(i*0x200)
-		dataAddr := uintptr(0xD00000 + uintptr(i*0x200))
-		pathAddr := uintptr(0xE00000 + uintptr(i*0x200))
-		setupGroundItemUnit(access, unitAddr, dataAddr, pathAddr, 0, 0, 610, uint32(5000+i), 2, 0)
-		if i+1 < maxItemsPerSnapshot+2 {
-			writeU64(access, unitAddr+off.Unit.NextUnit, uint64(unitAddr+0x200))
+	firstUnit := uintptr(0x1000000)
+	segment := make([]byte, unitTableListHeads*unitTableHeadStride)
+	// Das Ground-Budget liegt in einem eigenen Bucket, damit das Bucket-Limit
+	// nicht schon vor dem Container-Item greift.
+	for i := 0; i < maxGroundItemsPerSnapshot; i++ {
+		unitAddr := firstUnit + uintptr(i*0x200)
+		setupGroundItemUnit(access, unitAddr, uintptr(0x2000000+i*0x200), uintptr(0x3000000+i*0x200), 0, 0, 610, uint32(5000+i), 2, 0)
+		if i == 0 {
+			binary.LittleEndian.PutUint64(segment[0:], uint64(unitAddr))
+		} else {
+			writeU64(access, unitAddr-0x200+off.Unit.NextUnit, uint64(unitAddr))
 		}
-		prev = unitAddr
 	}
-	writeU64(access, prev+off.Unit.NextUnit, 0)
+	const containerUnitID = 9001
+	containerUnit := firstUnit + uintptr(maxGroundItemsPerSnapshot*0x200)
+	setupItemUnit(access, containerUnit, uintptr(0x4000000), uintptr(0x5000000), 0, 0, 533, containerUnitID, 2, 0, itemRawLocationInventory, itemOwnerPlayerSentinel, 0, 1, 1)
+	binary.LittleEndian.PutUint64(segment[unitTableHeadStride:], uint64(containerUnit))
+	access.setBytes(unitSegmentBase(moduleBase, off.UnitTable, unitSegmentItem), segment)
+
+	snap := probe.Snapshot()
+	if len(snap.Items) != maxGroundItemsPerSnapshot+1 {
+		t.Fatalf("Items len = %d, want %d", len(snap.Items), maxGroundItemsPerSnapshot+1)
+	}
+	found := false
+	for _, item := range snap.Items {
+		if item.UnitID == containerUnitID {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("inventory unit %d missing from snapshot", containerUnitID)
+	}
+	if snap.ItemCoverage.ContainersTruncated {
+		t.Fatal("container truncation reported for a single inventory item")
+	}
+}
+
+// Mehr Container-Items als erlaubt dürfen den Lauf nicht stillschweigend
+// beschneiden: Der Operator muss über die unvollständige Liste informiert sein.
+func TestEnumerateItemsReportsContainerTruncation(t *testing.T) {
+	access, probe, moduleBase := setupProbeMock(t)
+	off := testOffsetSet()
+
+	total := maxItemsPerSnapshot + 1
+	firstUnit := uintptr(0x1000000)
+	segment := make([]byte, unitTableListHeads*unitTableHeadStride)
+	for i := 0; i < total; i++ {
+		unitAddr := firstUnit + uintptr(i*0x200)
+		setupItemUnit(access, unitAddr, uintptr(0x2000000+i*0x200), uintptr(0x3000000+i*0x200), 0, 0, 533, uint32(5000+i), 2, 0, itemRawLocationInventory, itemOwnerPlayerSentinel, 0, uint16(i%10), 0)
+		bucket := i / maxUnitsPerBucket
+		if i%maxUnitsPerBucket == 0 {
+			binary.LittleEndian.PutUint64(segment[bucket*unitTableHeadStride:], uint64(unitAddr))
+			continue
+		}
+		writeU64(access, unitAddr-0x200+off.Unit.NextUnit, uint64(unitAddr))
+	}
+	access.setBytes(unitSegmentBase(moduleBase, off.UnitTable, unitSegmentItem), segment)
 
 	snap := probe.Snapshot()
 	if len(snap.Items) != maxItemsPerSnapshot {
-		t.Fatalf("Items len = %d, want cap %d", len(snap.Items), maxItemsPerSnapshot)
+		t.Fatalf("Items len = %d, want %d", len(snap.Items), maxItemsPerSnapshot)
 	}
-	if snap.Items[0].UnitID != 5000 {
-		t.Fatalf("first accepted item unit = %d, want junk units ignored before cap", snap.Items[0].UnitID)
+	if !snap.ItemCoverage.ContainersTruncated {
+		t.Fatal("container truncation not reported")
 	}
 }

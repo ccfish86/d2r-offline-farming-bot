@@ -21,11 +21,23 @@
 | Blizzard | Standardangriff auf die aktuelle Monsterposition | Rechts |
 | Eisstoß | Einzelzielangriff während Blizzards Cooldown | Rechts |
 | Teleport | Routenwiedergabe und Kampfannäherung | Rechts |
-| Statikfeld | Drei Casts gegen Mephisto vor Blizzard | Rechts |
 | Stadtportal | Gemeinsame Rückkehr- und Recovery-Abläufe | Rechts |
-| Eisrüstung | Prebuff beim Town-Ready-Schritt | Rechts |
 
-Alle sechs Skills benötigen eine eigene gültige Tastenbelegung. Die vorhandene Skill-Auswahl wartet auf die Bestätigung im Memory, bevor sie klickt. Blizzard verwendet einzelne Rechtsklicks standardmäßig im Abstand von 1800 ms. Die Config akzeptiert keine kürzeren Intervalle, entsprechend `Blizzard.localdelay=45` Frames aus dem lokalen CASC-Extrakt. Während des Cooldowns greift Eisstoß das vom Task im aktuellen Snapshot gewählte lebende Ziel an. Jeder Tick bewertet dieses Ziel neu; eine Burst-Sequenz speichert kein möglicherweise inzwischen totes Monster. Auswahl und erster Zielversuch können im selben Tick erfolgen. Nach bestätigter Skillauswahl folgen einzelne Eisstoß-Klicks ohne zusätzliche künstliche Wartefrist, höchstens einer pro Tick. Die tatsächliche Zauberrate hängt weiterhin von Spielanimation, Ausrüstung und Polling ab. Sobald Blizzard bereit ist, erhält er Vorrang, auch vor einer noch unbestätigten Eisstoß-Auswahl.
+Diese vier Skills benötigen eine eigene gültige Tastenbelegung.
+
+### Optionale Skills
+
+Es gibt nur acht F-Tasten, und ein CTA-Paar belegt zwei davon. Eisrüstung, Statikfeld und Telekinese stehen deshalb in `optional_skills` und dürfen leer bleiben:
+
+| Skill | Aufgabe | Ohne Taste |
+|---|---|---|
+| Eisrüstung | Town-Ready-Prebuff beim Betreten der Stadt | Der Town-Ready-Buff entfällt; Blizzard und Eisstoß laufen unverändert |
+| Statikfeld | Drei Casts gegen Mephisto vor Blizzard | Der Mephisto-Hook entfällt vollständig, auch die Annäherung auf drei Tiles; Blizzard greift direkt an |
+| Telekinese | Supertruhen und Gestelle aus der Entfernung öffnen | Truhen werden nach Hinlaufen mit Linksklick geöffnet |
+
+Diese Skills dürfen weiterhin in `required_skills` stehen (ältere Configs) oder ganz fehlen; der Vertrag verlangt nur die vier Basisskills und prüft bei deklarierten optionalen Skills den Rechtsklick-Slot. Ein nicht deklarierter optionaler Skill gilt einfach als unbelegt. Eine bestehende Config, die Eisrüstung oder Statikfeld noch in `required_skills` führt, stuft der Loader beim Start automatisch nach `optional_skills` herab.
+
+Die vorhandene Skill-Auswahl wartet auf die Bestätigung im Memory, bevor sie klickt. Blizzard verwendet einzelne Rechtsklicks standardmäßig im Abstand von 1800 ms. Die Config akzeptiert keine kürzeren Intervalle, entsprechend `Blizzard.localdelay=45` Frames aus dem lokalen CASC-Extrakt. Während des Cooldowns greift Eisstoß das vom Task im aktuellen Snapshot gewählte lebende Ziel an. Jeder Tick bewertet dieses Ziel neu; eine Burst-Sequenz speichert kein möglicherweise inzwischen totes Monster. Auswahl und erster Zielversuch können im selben Tick erfolgen. Nach bestätigter Skillauswahl folgen einzelne Eisstoß-Klicks ohne zusätzliche künstliche Wartefrist, höchstens einer pro Tick. Die tatsächliche Zauberrate hängt weiterhin von Spielanimation, Ausrüstung und Polling ab. Sobald Blizzard bereit ist, erhält er Vorrang, auch vor einer noch unbestätigten Eisstoß-Auswahl.
 
 Nur ein gesendeter Blizzard-Cast startet dessen Cooldown. Teleport und Skillauswahl starten ihn nicht erneut; sonst könnte das lokale Drei-Sekunden-Budget schon vor dem ersten Angriff verstreichen. Ein Route-Clear-Reset hebt das Angriffsintervall nicht auf.
 
@@ -57,7 +69,7 @@ Boss-Zielbindung, Nihlathaks Anker und die begrenzten lokalen Clears in Lower Ku
 
 ### Statikfeld gegen Aktbosse
 
-Mephisto ist der einzige Aktboss unter den aktuellen Routen. Der Profil-Executor prüft seine gepinnte UnitID gegen die lebenden Monster im aktuellen World State. Gräfin, Beschwörer, Nihlathak und Kühe erhalten keinen Statikfeld-Opener.
+Mephisto ist der einzige Aktboss unter den aktuellen Routen. Der Profil-Executor prüft seine gepinnte UnitID gegen die lebenden Monster im aktuellen World State. Gräfin, Beschwörer, Nihlathak und Kühe erhalten keinen Statikfeld-Opener. Der gesamte Abschnitt gilt nur mit belegter Statikfeld-Taste: Der Begegnungs-Wrapper wird beim Aufbau nur aktiviert, wenn der `boss_engage`-Hook nach dem Bindungsfilter noch Aktionen enthält.
 
 Außerhalb von vier Tiles teleportiert der bestehende Kampfadapter auf drei Tiles an Mephisto heran. Vor dem Cast müssen ein neuerer Snapshot und 500 ms Settle vorliegen. Der World State enthält keine effektiven Skill-Level; die konservative Reichweite stützt sich deshalb auf `Static Field.aurarangecalc=ln12`, `Param1=5`, `Param2=1` aus `skills.txt`.
 
@@ -65,7 +77,7 @@ Anschließend führt der gemeinsame Hook-Executor drei selbstzentrierte Statikfe
 
 ### Eisrüstung in der Stadt
 
-Eisrüstung verwendet denselben `town_ready`-Hook wie Knochenrüstung beim Totenbeschwörer. Der Default wartet 5000 ms, bestätigt den rechten Skill, wirkt auf die neutrale Clientmitte und wartet 1500 ms. `once_per_game: false` erlaubt den erneuten Prebuff beim nächsten Town-Ready-Ablauf. Die bestehende Queue-Fortsetzung kann die anfängliche Wartezeit überspringen. Während einer Route gibt es keine automatische Eisrüstungs-Erneuerung.
+Eisrüstung verwendet denselben `town_ready`-Hook wie Knochenrüstung beim Totenbeschwörer. Der Default wartet 5000 ms, bestätigt den rechten Skill, wirkt auf die neutrale Clientmitte und wartet 1500 ms. `once_per_game: false` erlaubt den erneuten Prebuff beim nächsten Town-Ready-Ablauf. Die bestehende Queue-Fortsetzung kann die anfängliche Wartezeit überspringen. Während einer Route gibt es keine automatische Eisrüstungs-Erneuerung. Ohne Eisrüstungs-Taste entfernt der Bindungsfilter die Town-Ready-Aktion beim Aufbau des Profil-Executors; der Run startet trotzdem.
 
 ### Routen und lokale Kämpfe
 
@@ -94,13 +106,13 @@ Der Operator hat die Zauberin am 1. Oktober 2026 als fertig implementiert bestä
 
 ## Datenmodell
 
-Der Profilvertrag verlangt Klasse `sorceress`, Standardangriff `blizzard`, die sechs rechten Pflichtskills und einen lebenden Söldner. Setup und Bindings werden über die bestehenden Charakter- und OperatorSettings-Daten gespeichert. Es gibt kein neues Config-Schema und keine zweite Binding-Datei.
+Der Profilvertrag verlangt Klasse `sorceress`, Standardangriff `blizzard`, die vier rechten Pflichtskills und einen lebenden Söldner; Eisrüstung, Statikfeld und Telekinese stehen in `optional_skills`. Setup und Bindings werden über die bestehenden Charakter- und OperatorSettings-Daten gespeichert. Es gibt kein neues Config-Schema und keine zweite Binding-Datei.
 
 Die Skill-IDs stammen aus dem generierten CASC-Katalog. `testdata/skills.tsv` im Profilpaket hält die verwendeten Spalten aus `.tmp/d2r-excel/skills.txt` anhand der stabilen `skill`-Zeilenschlüssel fest. Tests prüfen IDs, Slot-Fähigkeiten, Town-Cast und die Annahmen zu Verzögerung und Reichweite.
 
 ## Operator / CLI
 
-Im Charaktersetup die Zauberin bestätigen, alle sechs Skills belegen und die benötigten Routenaufzeichnungen für diesen Charakter veröffentlichen. Für den Kuh-Level werden beide Rollen `leg_acquisition` und `cow_sweep` benötigt. Danach startet die bestehende Queue oder `--run cows` mit dem eingefrorenen Charakter-Loadout.
+Im Charaktersetup die Zauberin bestätigen, die vier Pflichtskills belegen und die benötigten Routenaufzeichnungen für diesen Charakter veröffentlichen. Eisrüstung, Statikfeld und Telekinese sind freiwillig; jede belegte Taste muss aber im Profilvertrag stehen. Für den Kuh-Level werden beide Rollen `leg_acquisition` und `cow_sweep` benötigt. Danach startet die bestehende Queue oder `--run cows` mit dem eingefrorenen Charakter-Loadout.
 
 Die Electron-Oberfläche verwendet denselben Setup-Wizard, Binding-Editor und Charakterbereich wie die anderen Klassen. Profilname und Klassenname sind auf Deutsch und Englisch verfügbar. Das vorhandene Blizzard-Medaillon erscheint in den Einstellungen auch bei allein bekannter Profil-ID. Skillnamen stammen über den bestehenden Generator aus den lokalen `skills.txt`, `skilldesc.txt` und `skills.json`.
 
@@ -120,4 +132,4 @@ Lokale CASC-Extrakte und generierter Skill-/Monsterkatalog, World Model, gemeins
 - [Söldnerunterstützung](mercenary-support.md)
 
 ---
-*Zuletzt aktualisiert: 2026-10-01*
+*Zuletzt aktualisiert: 2026-11-25*

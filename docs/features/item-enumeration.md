@@ -15,9 +15,13 @@ Phase 5.1 brachte Items read-only aus dem D2R-Speicher in das World Model. Der F
 
 ### Memory-Enumeration
 
-Items werden nur bei `Valid && Phase=in_game` enumeriert. Die Probe läuft über das UnitTable-Segment `4` mit eigenen Limits (`maxItemUnitVisits=4096`, `maxItemsPerSnapshot=128`) und verbraucht nicht das bestehende Entity-Budget für Countess-Objekte, Entrances und Monster.
+Items werden nur bei `Valid && Phase=in_game` enumeriert. Die Probe läuft über das UnitTable-Segment `4` mit eigenen Limits (`maxItemUnitVisits=4096`, `maxItemsPerSnapshot=2048` für Container-Items, `maxGroundItemsPerSnapshot=256` für Ground-, Sockel- und Fremd-Units) und verbraucht nicht das bestehende Entity-Budget für Countess-Objekte, Entrances und Monster.
 
 Für 5.1 wurden live nur plausible Ground-Items akzeptiert (`RawLocation` 3 oder 5) und sie mussten eine lesbare Path-Position haben. Ab 5.2 bleibt diese Ground-Regel bestehen; zusätzlich werden persönliche Inventar-Items mit lesbaren Grid-/Page-Feldern modelliert. Nicht-persönliche Container, unbekannte Pages und unbekannte Owner bleiben sichtbar, zählen aber nicht als Pickup-Kapazität.
+
+### Vollständigkeit des Item-Walks
+
+Der Walk bricht nicht am ersten akzeptierten N-ten Unit ab. Ein Charakter mit großem geteiltem Lager füllt das Item-Segment mit hunderten Lager-, Sockel- und Fremd-Units; ein früher Abbruch ließ Inventar-Items wie Stadtportal-Buch, Schriftrollen oder den Horadrischen Würfel je nach Hash-Bucket-Reihenfolge verschwinden. Stattdessen behält der Walk alle Container-Items des Spielers (`RawLocation` inventory/equipped/belt mit `PlayerOwned` oder Vendor-Bestand, plus Cursor) bis `maxItemsPerSnapshot`; Ground-, Sockel- und Fremd-Units werden auf die `maxGroundItemsPerSnapshot` dem Spieler nächsten reduziert, weil nur diese für Pickup relevant sind. Überschreitet der Container-Anteil sein Budget, setzt die Probe `ItemCoverage.ContainersTruncated`; das World Model reicht das als `State.ItemsTruncated` weiter. Verbraucher dürfen die Item-Liste dann nicht als vollständig lesen — ein fehlendes `tbk` beweist in diesem Fall kein fehlendes Buch.
 
 Item-Fehler sind fail-open: Ein kaputter Item-Walk liefert eine leere Item-Liste und Debug-Logs, löscht aber keine bereits gelesenen Countess-Entities. Einzelne nicht lesbare Items werden übersprungen. Die ab Abschnitt 13.2 gelesene rohe Set-/Unique-Referenz ist dagegen optional: Scheitert nur dieser Read, bleibt das Item erhalten und ausschließlich seine Identität wird als `item_identity_unavailable` markiert.
 
@@ -65,6 +69,7 @@ Die Phase-20.0-Diagnose schreibt für alle sichtbaren Inventory-/Cube-Items eine
 | Typ | Rolle |
 |-----|-------|
 | `memory.ItemUnit` | Rohe Item-Daten aus dem Item-Segment: `TxtFileNo`, `UnitID`, `Quality`, optionale `UniqueSetID`, `RawLocation`, Position, Flags, Identified/Ethereal, `Sockets`/`SocketsAvailable`/`Socketed`, `Quantity`/`QuantityKnown`, rohe Stats, Gate-19.0 Active-/Base-Stat-194-Evidenz |
+| `memory.ItemCoverage` | Vollständigkeit eines Item-Walks: `UnitsVisited` und `ContainersTruncated`; wird im World State zu `State.ItemsTruncated` |
 | `memory.RawStat` | Bounded Raw-Stat-Eintrag ohne Life/Mana-Skalierung |
 | `world.Item` | Semantisches Item mit streng validierter Set-/Unique-Identität, `Sockets`/`SocketsAvailable`/`Socketed`, `Quantity`/`QuantityKnown` und explizitem Validitätsgrund im World State |
 | `world.ItemQuality` | Qualität: normal, magic, rare, unique, set usw. |
@@ -106,4 +111,4 @@ Nach einem Countess-Kill sollen Ground-Drops im `world state` erscheinen, z. B. 
 - [Sockel-Support für Pickit](socket-pickit.md)
 
 ---
-*Zuletzt aktualisiert: 2026-08-20*
+*Zuletzt aktualisiert: 2026-11-24*

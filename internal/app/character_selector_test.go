@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/input"
-	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 )
 
 func TestCharacterNavigationHomeDownAndStableMatch(t *testing.T) {
@@ -78,107 +77,6 @@ func TestCharacterScreenFixtureClassifiesCompetingAnchors(t *testing.T) {
 		var ambiguous *characterScreenAmbiguousError
 		if !errors.As(err, &ambiguous) {
 			t.Fatalf("ambiguous screen error = %T, want retryable classification", err)
-		}
-	}
-}
-
-func TestCharacterNameAnchorIgnoresMutableLevelAndRejectsDifferentName(t *testing.T) {
-	directory := t.TempDir()
-	anchorPath := filepath.Join(directory, "character.png")
-	background := color.RGBA{R: 35, G: 31, B: 31, A: 255}
-	text := color.RGBA{R: 220, G: 220, B: 210, A: 255}
-	anchorImage := solidCapture(210, 60, background)
-	nameGlyphs := image.Rect(12, 21, 82, 31)
-	fillRect(anchorImage, nameGlyphs, text)
-	mutableLevel := image.Rect(12, 40, 145, 51)
-	fillRect(anchorImage, mutableLevel, text)
-	writePNG(t, anchorPath, anchorImage)
-	anchor := screenAnchor{
-		name: "selected_character", path: anchorPath, rect: image.Rect(1035, 48, 1245, 108),
-		comparisonRegion: characterNameAnchorRegion, maxMeanDifference: characterNameAnchorMaxDifference,
-		brightThreshold: characterNameAnchorBrightThreshold, brightShiftRadius: characterNameAnchorShiftRadius,
-	}
-
-	sameNameNewLevel := solidCapture(1280, 720, background)
-	fillRect(sameNameNewLevel, anchor.rect, background)
-	fillRect(sameNameNewLevel, nameGlyphs.Add(anchor.rect.Min), text)
-	fillRect(sameNameNewLevel, mutableLevel.Add(anchor.rect.Min), color.RGBA{R: 90, G: 45, B: 20, A: 255})
-	score, err := matchScreenAnchor(sameNameNewLevel, anchor)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if score > characterNameAnchorMaxDifference {
-		t.Fatalf("same name with changed level score=%f, want <= %f", score, characterNameAnchorMaxDifference)
-	}
-
-	differentName := solidCapture(1280, 720, background)
-	fillRect(differentName, anchor.rect, background)
-	fillRect(differentName, image.Rect(90, 21, 150, 31).Add(anchor.rect.Min), text)
-	score, err = matchScreenAnchor(differentName, anchor)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if score <= characterNameAnchorMaxDifference {
-		t.Fatalf("different name score=%f, want > %f", score, characterNameAnchorMaxDifference)
-	}
-}
-
-func TestCharacterSelectionRowRectFollowsVisibleSelection(t *testing.T) {
-	profile720 := screen.Profile720()
-	cases := map[int]image.Rectangle{
-		0: phase16CharacterAnchorRect,
-		1: image.Rect(1035, 108, 1245, 168),
-		2: image.Rect(1035, 168, 1245, 228),
-		8: image.Rect(1035, 528, 1245, 588),
-		9: image.Rect(1035, 528, 1245, 588),
-	}
-	for downSteps, want := range cases {
-		if got := characterSelectionRowRect(profile720, downSteps); got != want {
-			t.Fatalf("downSteps=%d rect=%v, want %v", downSteps, got, want)
-		}
-	}
-	// 1080p: 1,5× abgeleitete Ankergeometrie (210×60 → 315×90, stride 60 → 90).
-	profile1080 := screen.Profile1080()
-	if got := characterSelectionRowRect(profile1080, 0); got != profile1080.Menu.CharacterAnchorRect {
-		t.Fatalf("1080p row0 rect=%v, want %v", got, profile1080.Menu.CharacterAnchorRect)
-	}
-	if got, want := characterSelectionRowRect(profile1080, 1), profile1080.Menu.CharacterAnchorRect.Add(image.Pt(0, profile1080.Menu.CharacterRowStride)); got != want {
-		t.Fatalf("1080p row1 rect=%v, want %v", got, want)
-	}
-}
-
-func TestCharacterSelectionRequiresSelectedBorder(t *testing.T) {
-	directory := t.TempDir()
-	anchorPath := filepath.Join(directory, "selected.png")
-	background := color.RGBA{R: 35, G: 31, B: 31, A: 255}
-	gold := color.RGBA{R: 190, G: 135, B: 60, A: 255}
-	anchorImage := solidCapture(210, 60, background)
-	fillCharacterBorder(anchorImage, anchorImage.Bounds(), gold)
-	writePNG(t, anchorPath, anchorImage)
-	anchor := screenAnchor{name: "selected_character", path: anchorPath, rect: phase16CharacterAnchorRect}
-
-	selected := solidCapture(1280, 720, background)
-	fillCharacterBorder(selected, anchor.rect, gold)
-	matched, err := matchSelectedCharacterBorder(selected, anchor)
-	if err != nil || !matched {
-		t.Fatalf("selected border matched=%t err=%v", matched, err)
-	}
-
-	unselected := solidCapture(1280, 720, background)
-	matched, err = matchSelectedCharacterBorder(unselected, anchor)
-	if err != nil || matched {
-		t.Fatalf("unselected border matched=%t err=%v", matched, err)
-	}
-}
-
-func fillCharacterBorder(img *image.RGBA, rect image.Rectangle, value color.Color) {
-	for y := rect.Min.Y; y < rect.Max.Y; y++ {
-		for x := rect.Min.X; x < rect.Max.X; x++ {
-			localX, localY := x-rect.Min.X, y-rect.Min.Y
-			if localX < characterSelectionBorderWidth || localX >= rect.Dx()-characterSelectionBorderWidth ||
-				localY < characterSelectionBorderWidth || localY >= rect.Dy()-characterSelectionBorderWidth {
-				img.Set(x, y, value)
-			}
 		}
 	}
 }

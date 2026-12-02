@@ -21,7 +21,14 @@ const (
 	maxTotalUnitVisits     = 4096
 	maxEntitiesPerCategory = 32
 	maxItemUnitVisits      = 4096
-	maxItemsPerSnapshot    = 512
+	// maxItemsPerSnapshot bounds the stored container items. A session with a
+	// large shared stash holds far more item units than the legacy bound, so the
+	// walk keeps every player-owned container item instead of dropping whichever
+	// units the hash-bucket order happens to place past the bound.
+	maxItemsPerSnapshot = 2048
+	// maxGroundItemsPerSnapshot bounds ground, socket and foreign units; only the
+	// ones nearest to the player matter for pickup.
+	maxGroundItemsPerSnapshot = 256
 
 	// Per-segment visit budgets for entity enumeration (entrances/monsters before objects).
 	maxVisitsEntranceSegment = 1024

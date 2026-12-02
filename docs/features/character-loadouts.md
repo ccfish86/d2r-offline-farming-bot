@@ -24,7 +24,7 @@ Phase 21 macht das am Charakter ausgewählte Kampfprofil zur einzigen Combat-Aut
 ### Profilvertrag (Gate 21.0)
 
 - Freigegebene Profile deklarieren `combat.standard_attack` und eine geordnete `required_skills`-Liste (max. 8).
-- Stadtportal ist Pflicht; Teleport steht pro Profil in `required_skills` oder in `optional_skills` (Hammerdin: optional, Enigma). Standardangriff, Hook- und Maintenance-Skills müssen in `required_skills` stehen.
+- Stadtportal ist Pflicht; Teleport, Statikfeld und Telekinese stehen je nach Profil in `required_skills` oder in `optional_skills` (Hammerdin-Teleport ohne Enigma, Zauberin-Statikfeld/Telekinese neben einem belegten CTA-Paar). Standardangriff und Maintenance-Skills müssen in `required_skills` stehen; Hook-Aktionen dürfen auch einzeln optionale Skills tragen und entfallen ohne Bindung.
 - Jeder Eintrag braucht einen Katalogtreffer und einen getrimmten deutschen Anzeigenamen.
 
 ### Strategy Registry und Run-Entkopplung (Gate 21.1)

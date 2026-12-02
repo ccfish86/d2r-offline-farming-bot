@@ -252,13 +252,20 @@ func New(cfg *config.Config, opts Options) (rt *Runtime, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("profile config: %w", err)
 	}
+	// Ohne gebundenes Statikfeld bleibt der Boss-Hook leer; dann entfällt auch
+	// die Mephisto-Annäherung, statt ohne Cast in die Nahkampfreichweite zu laufen.
 	if combatProfileID == sorceressblizzard.ID {
-		profileActions = sorceressblizzard.NewEncounterExecutor(profileExecutor, combat)
+		if profileExecutor.HookConfigured(profile.HookBossEngage) {
+			profileActions = sorceressblizzard.NewEncounterExecutor(profileExecutor, combat)
+		}
 	} else if combatProfileID == sorceressnova.ID {
 		// Die Statikfeld-Begegnung bleibt Träger aller Hooks; der CTA-Prebuff
-		// leg sich als FieldReady-Wrapper darüber und reicht andere Hooks durch.
-		encounter := sorceressnova.NewEncounterExecutor(profileExecutor, combat)
-		profileActions, err = attachSorceressFieldReadyPrebuff(combatProfileID, encounter, bindings, inputCtrl)
+		// legt sich als FieldReady-Wrapper darüber und reicht andere Hooks durch.
+		encounterBase := profileActions
+		if profileExecutor.HookConfigured(profile.HookBossEngage) {
+			encounterBase = sorceressnova.NewEncounterExecutor(profileExecutor, combat)
+		}
+		profileActions, err = attachSorceressFieldReadyPrebuff(combatProfileID, encounterBase, bindings, inputCtrl)
 		if err != nil {
 			return nil, fmt.Errorf("profile config: %w", err)
 		}

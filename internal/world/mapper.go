@@ -76,6 +76,7 @@ func FromSnapshot(snap memory.Snapshot) State {
 			CowCorpsesComplete: false,
 			MonsterCoverage:    mapMonsterCoverage(snap.MonsterCoverage),
 			Items:              items,
+			ItemsTruncated:     incompleteItemWalk(snap.ItemCoverage),
 			Hover:              hover,
 			UI:                 mapUIState(snap.UI),
 		}
@@ -113,10 +114,18 @@ func FromSnapshot(snap memory.Snapshot) State {
 		CowCorpsesComplete: cowCorpsesComplete,
 		MonsterCoverage:    mapMonsterCoverage(snap.MonsterCoverage),
 		Items:              items,
+		ItemsTruncated:     incompleteItemWalk(snap.ItemCoverage),
 		Hover:              hover,
 		UI:                 mapUIState(snap.UI),
 		Collection:         mapCollection(snap),
 	}
+}
+
+// incompleteItemWalk reports an item list that cannot be read as complete: the
+// container bound cut it short, or units were skipped after a failed field read.
+// Both cases leave the contents unknown, so absence checks must stay permissive.
+func incompleteItemWalk(coverage memory.ItemCoverage) bool {
+	return coverage.ContainersTruncated || coverage.UnreadableUnits > 0
 }
 
 func mapWeaponSet(active memory.WeaponSetSnapshot) WeaponSetState {

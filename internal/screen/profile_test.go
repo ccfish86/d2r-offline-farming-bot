@@ -26,14 +26,8 @@ func TestResolve720ReturnsExactHistoricalValues(t *testing.T) {
 	if got, want := p.Menu.PlayAnchorRect, image.Rect(538, 624, 741, 671); got != want {
 		t.Fatalf("playAnchor=%v want %v", got, want)
 	}
-	if got, want := p.Menu.CharacterAnchorRect, image.Rect(1035, 48, 1245, 108); got != want {
-		t.Fatalf("charAnchor=%v want %v", got, want)
-	}
 	if got, want := p.Menu.CharacterAnchorSize, image.Pt(210, 60); got != want {
 		t.Fatalf("charSize=%v want %v", got, want)
-	}
-	if got, want := p.Menu.CharacterRowStride, 60; p.Menu.CharacterRowStride != want {
-		t.Fatalf("stride=%d want %d (got-check %d)", got, want, p.Menu.CharacterRowStride)
 	}
 	if got, want := p.Town.CharsiRepairAll, image.Pt(390, 510); got != want {
 		t.Fatalf("charsi=%v want %v", got, want)
@@ -70,24 +64,11 @@ func TestResolve1080IsDerivedByScale(t *testing.T) {
 	if got, want := p.Menu.PlayAnchorRect, image.Rect(807, 936, 1112, 1007); got != want {
 		t.Fatalf("playAnchor=%v want %v", got, want)
 	}
-	if got, want := p.Menu.CharacterAnchorRect, image.Rect(1553, 72, 1868, 162); got != want {
-		t.Fatalf("charAnchor=%v want %v", got, want)
-	}
 	if got, want := p.Menu.CharacterAnchorSize, image.Pt(315, 90); got != want {
 		t.Fatalf("charSize=%v want %v", got, want)
 	}
 	if got, want := p.Town.CharsiRepairAll, image.Pt(585, 765); got != want {
 		t.Fatalf("charsi=%v want %v", got, want)
-	}
-}
-
-func TestCharacterRowRectFollowsStride(t *testing.T) {
-	p720, _ := Resolve(1280, 720)
-	if got, want := p720.CharacterRowRect(0), p720.Menu.CharacterAnchorRect; got != want {
-		t.Fatalf("row0=%v want %v", got, want)
-	}
-	if got, want := p720.CharacterRowRect(1), image.Rect(1035, 108, 1245, 168); got != want {
-		t.Fatalf("row1=%v want %v", got, want)
 	}
 }
 

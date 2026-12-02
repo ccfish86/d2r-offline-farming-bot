@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -22,6 +23,25 @@ import (
 type liveBackendQueueRunner struct {
 	started chan app.SupervisorRunRequest
 	release chan app.SupervisorRunResult
+}
+
+// Der Workflow-Grund muss den konkreten Code aus dem Laufzeitfehler tragen,
+// damit die Oberfläche den abgelehnten Schritt erklären kann.
+func TestRouteWorkflowFailureReasonKeepsConcreteCode(t *testing.T) {
+	cases := []struct {
+		err  error
+		want string
+	}{
+		{fmt.Errorf("%s: %w", app.RouteReasonSafetyReturnFailed, errors.New("right_skill_selection_unconfirmed")), string(app.RouteReasonSafetyReturnFailed)},
+		{fmt.Errorf("%s", app.RouteReasonCandidateInvalid), string(app.RouteReasonCandidateInvalid)},
+		{errors.New("guided recording cancelled: context canceled"), "route_workflow_failed"},
+		{errors.New("window not bound"), "route_workflow_failed"},
+	}
+	for _, tc := range cases {
+		if got := routeWorkflowFailureReason(tc.err); got != tc.want {
+			t.Fatalf("err=%v reason=%s, want %s", tc.err, got, tc.want)
+		}
+	}
 }
 
 func (r *liveBackendQueueRunner) Run(ctx context.Context, request app.SupervisorRunRequest) app.SupervisorRunResult {

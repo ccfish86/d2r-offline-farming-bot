@@ -158,6 +158,17 @@ func (e *Executor) SkipInitialDelay(hook Hook) {
 	e.skipDelay[hook] = true
 }
 
+// HookConfigured meldet, ob für hook mindestens eine Aktion definiert ist.
+// Aufrufer nutzen das, um profil-spezifische Wrapper wie die Mephisto-Annahe-
+// rung nur dann zu aktivieren, wenn der Hook nach dem Bindungsfilter noch
+// Aktionen enthält.
+func (e *Executor) HookConfigured(hook Hook) bool {
+	if e == nil {
+		return false
+	}
+	return len(e.definition.Hooks[hook]) > 0
+}
+
 // TickHook advances an ordered semantic hook by at most one input action.
 func (e *Executor) TickHook(ctx context.Context, hook Hook, state world.State, target EncounterTarget, now time.Time) Result {
 	if ctx.Err() != nil {

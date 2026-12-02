@@ -219,23 +219,28 @@ func verifyOfflineAnchor(ctrl offlineDifficultyController, anchors ...screenAnch
 	}
 	scores := make(map[string]float64, len(anchors))
 	for _, anchor := range anchors {
+		if anchor.characterName {
+			// Die markierte Zeile wird über den goldenen Auswahlrahmen gefunden und
+			// über ihr Namensband mit der Katalogvorlage verglichen. Das ist
+			// unabhängig von Auflösung, Fensterskalierung und UI-Mod; ein fehlender
+			// Rahmen liefert die maximale Differenz und damit eine Ablehnung.
+			difference, differenceErr := matchSelectedCharacterName(img, anchor.path)
+			if differenceErr != nil {
+				return nil, differenceErr
+			}
+			scores[anchor.name] = difference
+			if difference > characterNameMaxDifference {
+				return scores, &screenAnchorMismatchError{name: anchor.name, difference: difference, maximum: characterNameMaxDifference}
+			}
+			continue
+		}
 		score, err := matchScreenAnchor(img, anchor)
 		if err != nil {
 			return nil, err
 		}
 		scores[anchor.name] = score
-		maximum := anchor.maximumMeanDifference()
-		if score > maximum {
-			return scores, &screenAnchorMismatchError{name: anchor.name, difference: score, maximum: maximum}
-		}
-		if anchor.requireSelectedBorder {
-			borderMatched, borderErr := matchSelectedCharacterBorder(img, anchor)
-			if borderErr != nil {
-				return scores, borderErr
-			}
-			if !borderMatched {
-				return scores, &screenAnchorMismatchError{name: anchor.name + "_selected_border", difference: 1, maximum: 0}
-			}
+		if score > screenAnchorMaxMeanDifference {
+			return scores, &screenAnchorMismatchError{name: anchor.name, difference: score, maximum: screenAnchorMaxMeanDifference}
 		}
 	}
 	return scores, nil
@@ -267,10 +272,10 @@ func (rt *Runtime) runOfflineDifficultyTest(parent context.Context, rawDifficult
 	if err != nil {
 		return err
 	}
-	return rt.runOfflineDifficultyForCharacter(parent, difficulty, character, 0, false, image.Rectangle{})
+	return rt.runOfflineDifficultyForCharacter(parent, difficulty, character, 0, false)
 }
 
-func (rt *Runtime) runOfflineDifficultyForCharacter(parent context.Context, difficulty offlineDifficulty, character string, expectedClass world.CharacterClass, verifyClass bool, characterAnchorRect image.Rectangle) error {
+func (rt *Runtime) runOfflineDifficultyForCharacter(parent context.Context, difficulty offlineDifficulty, character string, expectedClass world.CharacterClass, verifyClass bool) error {
 	ctrl, ok := rt.Input.(offlineDifficultyController)
 	if !ok {
 		return fmt.Errorf("offline game start: controller lacks click or screenshot support")
@@ -327,17 +332,9 @@ func (rt *Runtime) runOfflineDifficultyForCharacter(parent context.Context, diff
 				return profileErr
 			}
 			characterSlug := strings.ToLower(character)
-			characterRect := characterAnchorRect
-			if characterRect.Empty() {
-				// Legacy RunOfflineDifficultyTest path has no selector-derived row rect;
-				// fall back to the resolved profile's character anchor.
-				characterRect = profile.Menu.CharacterAnchorRect
-			}
 			characterAnchor = screenAnchor{
-				name: "selected_character", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "characters", characterSlug+"-selected.png")), rect: characterRect,
-				comparisonRegion: profile.Menu.CharacterNameRegion, maxMeanDifference: characterNameAnchorMaxDifference,
-				brightThreshold: characterNameAnchorBrightThreshold, brightShiftRadius: characterNameAnchorShiftRadius,
-				requireSelectedBorder: true,
+				name: "selected_character", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "characters", characterSlug+"-selected.png")),
+				characterName: true,
 			}
 			playAnchor = screenAnchor{name: "active_play", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "character-play.png")), rect: profile.Menu.PlayAnchorRect}
 			difficultyAnchor = screenAnchor{name: "difficulty_dialog", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "difficulty-dialog.png")), rect: profile.Menu.DiaglogRect}

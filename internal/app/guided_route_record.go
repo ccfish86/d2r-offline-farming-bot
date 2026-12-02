@@ -16,6 +16,16 @@ import (
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
+// guidedPortalSelectionAttempts bounds how often the safety return repeats the
+// town portal select key before it reports `route_safety_return_failed`.
+const guidedPortalSelectionAttempts = 3
+
+// guidedRecordingTomeGrace lässt einen einzelnen Snapshot ohne Stadtportal-Buch
+// nicht sofort scheitern. Item-Reads können mitten im Spiel kurzzeitig
+// unvollständig sein; erst nach dieser Frist entscheidet der Coordinator, damit
+// ein Aussetzer nicht die gesamte Aufnahme verwirft.
+const guidedRecordingTomeGrace = 5 * time.Second
+
 func (rt *Runtime) runGuidedRouteRecord(runID tasks.RunID, routeRole pathing.RouteRole, difficultyLabel, expectedCharacter string, finishRequests <-chan struct{}, reporter RouteWorkflowReporter) error {
 	definition, ok := tasks.DefaultRunRegistry().Definition(runID)
 	if !ok {
@@ -37,6 +47,8 @@ func (rt *Runtime) runGuidedRouteRecord(runID tasks.RunID, routeRole pathing.Rou
 	if err != nil {
 		return err
 	}
+	// Abgelehnte Vorgänge müssen im Dateilog auftauchen, nicht nur im Snapshot.
+	coordinator.logger = rt.Log
 	lifecycle, err := NewRouteLifecycleStore(rt.Config)
 	if err != nil {
 		return err
@@ -85,8 +97,12 @@ func (rt *Runtime) runGuidedRouteRecord(runID tasks.RunID, routeRole pathing.Rou
 	started := false
 	returnStage := 0
 	portalClicked := false
+	// Ein einzelner Select-Key kann ins Leere gehen; erst nach diesen Wiederholungen
+	// gilt die Skill-Wahl als gescheitert.
+	portalAttempts := 0
 	var frozen RouteCandidate
 	lastWaitingReport := time.Time{}
+	tomeWaitSince := time.Time{}
 	requestFinish := func() error {
 		if !started {
 			err := fmt.Errorf("%s", RouteReasonRecordingPreflightFailed)
@@ -151,6 +167,20 @@ func (rt *Runtime) runGuidedRouteRecord(runID tasks.RunID, routeRole pathing.Rou
 					}
 					continue
 				}
+				if !current.ItemsTruncated && !recordingTownPortalAvailable(current) {
+					// Ein einzelner Snapshot ohne Buch darf die Aufnahme nicht sofort
+					// beenden; nach der Schonfrist entscheidet der Coordinator endgültig.
+					if tomeWaitSince.IsZero() {
+						tomeWaitSince = time.Now()
+					}
+					if lastWaitingReport.IsZero() || time.Since(lastWaitingReport) >= 2*time.Second {
+						lastWaitingReport = time.Now()
+						rt.Log.Warn("guided route recording waiting for town portal tome", "run_id", runID, "route_role", routeRole, "inventory_item_count", len(current.InventoryItems()), "items_truncated", current.ItemsTruncated, "inventory_codes", recordingInventoryCodes(current))
+					}
+					if time.Since(tomeWaitSince) < guidedRecordingTomeGrace {
+						continue
+					}
+				}
 				if err := rt.Input.Focus(); err != nil {
 					return fmt.Errorf("guided recording focus: %w", err)
 				}
@@ -186,6 +216,15 @@ func (rt *Runtime) runGuidedRouteRecord(runID tasks.RunID, routeRole pathing.Rou
 				rt.taskDeps.Portal.Reset()
 				if err := rt.taskDeps.Actions.CastTownPortal(time.Now(), current); err != nil {
 					if errors.Is(err, charprofile.ErrSkillSelectionPending) {
+						continue
+					}
+					// Der Kandidat ist bereits eingefroren. Eine unbestätigte Skill-Wahl
+					// wird deshalb begrenzt wiederholt, statt den Lauf sofort zu verwerfen.
+					if skillSelectionUnconfirmed(err) && portalAttempts < guidedPortalSelectionAttempts {
+						portalAttempts++
+						rt.Log.Warn("guided route safety return retrying town portal selection",
+							"attempt", portalAttempts, "maximum", guidedPortalSelectionAttempts,
+							"area_id", current.Area.ID, "inventory_open", current.UI.InventoryOpen, "error", err)
 						continue
 					}
 					return rt.completeRecordingReturnFailure(coordinator, err)
@@ -297,7 +336,32 @@ func recordingOriginTownArea(act town.OriginAct) world.AreaID {
 	return area
 }
 
+// recordingInventoryCodes lists the page-0 item codes of one snapshot so a
+// rejected start stays diagnosable without a live probe. An empty entry marks an
+// item whose catalog row did not resolve.
+func recordingInventoryCodes(state world.State) string {
+	const maximumCodes = 40
+	items := state.InventoryItems()
+	codes := make([]string, 0, len(items))
+	for i, item := range items {
+		if i >= maximumCodes {
+			codes = append(codes, "...")
+			break
+		}
+		codes = append(codes, item.Code)
+	}
+	return strings.Join(codes, ",")
+}
+
 func (rt *Runtime) completeRecordingReturnFailure(coordinator *RecordingCoordinator, cause error) error {
+	snapshot := coordinator.Snapshot()
+	// Der Snapshot trägt nur den Code; der konkrete Auslöser gehört ins Dateilog.
+	rt.Log.Warn("guided route safety return failed", "candidate_id", snapshot.CandidateID, "run_id", snapshot.RunID, "error", cause)
 	_ = coordinator.CompleteSafetyReturn(cause)
 	return fmt.Errorf("%s: %w", RouteReasonSafetyReturnFailed, cause)
+}
+
+// skillSelectionUnconfirmed reports a select key that never changed the mouse slot.
+func skillSelectionUnconfirmed(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "_skill_selection_unconfirmed")
 }

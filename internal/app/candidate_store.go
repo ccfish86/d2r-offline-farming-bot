@@ -3,6 +3,7 @@ package app
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -144,7 +145,12 @@ func (s *CandidateStore) Delete(candidateID string, expectedState RouteCandidate
 }
 
 // List returns integrity-checked candidates in stable newest-first order.
+// It serialises against Freeze: metadata is the last file a freeze writes, so a
+// directory that appears without `candidate.yaml` belongs to a freeze in
+// progress (or one aborted before metadata) and is not a candidate yet.
 func (s *CandidateStore) List() ([]RouteCandidate, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	entries, err := os.ReadDir(s.root)
 	if os.IsNotExist(err) {
 		return nil, nil
@@ -157,7 +163,10 @@ func (s *CandidateStore) List() ([]RouteCandidate, error) {
 		if !entry.IsDir() {
 			continue
 		}
-		candidate, _, loadErr := s.Load(entry.Name())
+		candidate, _, loadErr := s.loadLocked(entry.Name())
+		if errors.Is(loadErr, os.ErrNotExist) {
+			continue
+		}
 		if loadErr != nil {
 			return nil, loadErr
 		}

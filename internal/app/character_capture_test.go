@@ -2,6 +2,7 @@ package app
 
 import (
 	"image"
+	"image/color"
 	"path/filepath"
 	"testing"
 
@@ -25,8 +26,11 @@ func TestWriteCharacterAnchorPNGIsAtomicAndDimensionBound(t *testing.T) {
 	}
 }
 
-func TestPhase16CharacterAnchorCropIsExact(t *testing.T) {
-	if phase16CharacterAnchorRect != image.Rect(1035, 48, 1245, 108) || phase16CharacterAnchorRect.Size() != phase16CharacterAnchorSize {
-		t.Fatalf("rect=%v size=%v", phase16CharacterAnchorRect, phase16CharacterAnchorSize)
+func TestResizeCharacterFrameMatchesAnchorSize(t *testing.T) {
+	anchorSize := screen.Profile720().Menu.CharacterAnchorSize
+	source := solidCapture(1280, 720, color.RGBA{R: 35, G: 31, B: 31, A: 255})
+	crop := resizeCharacterFrame(source, image.Rect(500, 100, 804, 192), anchorSize)
+	if crop.Bounds() != image.Rect(0, 0, anchorSize.X, anchorSize.Y) {
+		t.Fatalf("crop bounds=%v, want %dx%d", crop.Bounds(), anchorSize.X, anchorSize.Y)
 	}
 }

@@ -115,7 +115,7 @@ describe("BindingEditor", () => {
     });
   });
 
-  it("zeigt optionales Teleport ohne Enigma für Hammerdine", () => {
+  it("zeigt einzeln optionale Skills als freiwillige Tasten", () => {
     const onChange = vi.fn();
     render(<BindingEditor
       profileName="Hammerdin"
@@ -128,8 +128,9 @@ describe("BindingEditor", () => {
       mutable
       onChange={onChange}
     />);
-    expect(screen.getByText(/Runenwort Enigma/)).toBeInTheDocument();
-    expect(screen.getByText("Ohne Enigma leer lassen")).toBeInTheDocument();
+    expect(screen.getByText("Weitere optionale Skills")).toBeInTheDocument();
+    expect(screen.getByText(/ohne Taste lässt der Bot die zugehörigen Aktionen aus/)).toBeInTheDocument();
+    expect(screen.getByText("Tasten freiwillig")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Teleport Taste"), { target: { value: "f5" } });
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ skills: { teleport: "f5" } }));
   });

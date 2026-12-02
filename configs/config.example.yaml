@@ -255,8 +255,14 @@ combat_profiles:
       - {skill: town_portal, display_name: Stadtportal, slot: right}
       - {skill: blizzard, display_name: Blizzard, slot: right}
       - {skill: ice_blast, display_name: Eisstoß, slot: right}
-      - {skill: static_field, display_name: Statikfeld, slot: right}
-      - {skill: frozen_armor, display_name: Eisrüstung, slot: right}
+    # Einzeln optional: Eisrüstung, Statikfeld und Telekinese. Es gibt nur acht
+    # F-Tasten, und das CTA-Paar belegt zwei davon. Ohne Eisrüstungs-Taste
+    # entfällt der Town-Ready-Buff, ohne Statikfeld-Taste die Mephisto-Casts,
+    # ohne Telekinese öffnen Truhen per Linksklick.
+    optional_skills:
+      - {skill: frozen_armor, slot: right}
+      - {skill: static_field, slot: right}
+      - {skill: telekinesis, slot: right}
     hooks:
       town_ready:
         - {skill: frozen_armor, target: self, once_per_game: false, delay_ms: 5000, settle_ms: 1500}
@@ -291,9 +297,15 @@ combat_profiles:
       - {skill: teleport, display_name: Teleport, slot: right}
       - {skill: town_portal, display_name: Stadtportal, slot: right}
       - {skill: nova, display_name: Nova, slot: right}
-      - {skill: static_field, display_name: Statikfeld, slot: right}
-      - {skill: frozen_armor, display_name: Eisrüstung, slot: right}
-      - {skill: energy_shield, display_name: Energieschild, slot: right}
+    # Einzeln optional wie bei Blizzard: Eisrüstung, Energieschild, Statikfeld und
+    # Telekinese passen neben dem CTA-Paar nicht mehr in die acht F-Tasten und
+    # bleiben frei wählbar. Ohne Taste entfällt der jeweilige Buff bzw. die
+    # Truhenöffnung.
+    optional_skills:
+      - {skill: frozen_armor, slot: right}
+      - {skill: energy_shield, slot: right}
+      - {skill: static_field, slot: right}
+      - {skill: telekinesis, slot: right}
     # Optionale CTA-Offhand-Paarung (wie Hammerdin). Beide gebunden → der Field-Ready-
     # Prebuff schaltet die Waffe und wirkt Battle Command/Battle Orders vor
     # Eisrüstung/Energieschild. Unvollständig gebunden → Prebuff bufft direkt.

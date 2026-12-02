@@ -433,3 +433,77 @@ func TestCandidateStoreDetectsImmutableRouteTampering(t *testing.T) {
 	}
 	coordinator.EmergencyCancel()
 }
+
+// Ohne Stadtportal-Buch kann der versprochene Sicherheitsrückweg nie gecastet
+// werden. Die Aufnahme wird deshalb vor dem Freeze abgelehnt.
+func TestRecordingCoordinatorRejectsRecordingWithoutTownPortalTome(t *testing.T) {
+	store, _ := newRecordingTestStore(t)
+	coordinator, _ := NewRecordingCoordinator(store, tasks.DefaultRunRegistry())
+	state := recordingState(world.BlackMarsh, 100, 100)
+	state.Items = []world.Item{{Code: "hp1", PlayerOwned: true, Page: 0, Location: world.ItemLocationInventory}}
+	if err := coordinator.Start(validRecordingPreflight(), state); err == nil {
+		t.Fatal("recording without town portal tome was accepted")
+	}
+	if got := coordinator.Snapshot().Reason; got != RouteReasonRecordingTownPortalMissing {
+		t.Fatalf("reason=%s, want %s", got, RouteReasonRecordingTownPortalMissing)
+	}
+	state.Items = append(state.Items, world.Item{Code: "tbk", PlayerOwned: true, Page: 0, Location: world.ItemLocationInventory})
+	// Ein Coordinator ist einläufig; der positive Fall braucht eine frische Instanz.
+	coordinator, _ = NewRecordingCoordinator(store, tasks.DefaultRunRegistry())
+	if err := coordinator.Start(validRecordingPreflight(), state); err != nil {
+		t.Fatal(err)
+	}
+	coordinator.EmergencyCancel()
+}
+
+// Ein abgeschnittener Item-Read kann ein fehlendes Buch nicht beweisen, weil
+// Inventar-Items hinter dem Container-Bound liegen können. Die Aufnahme bleibt
+// deshalb erlaubt; der Sicherheitsrückweg scheitert ohnehin fail-closed.
+func TestRecordingCoordinatorAcceptsTruncatedItemRead(t *testing.T) {
+	store, _ := newRecordingTestStore(t)
+	coordinator, _ := NewRecordingCoordinator(store, tasks.DefaultRunRegistry())
+	state := recordingState(world.BlackMarsh, 100, 100)
+	state.ItemsTruncated = true
+	state.Items = []world.Item{{Code: "hp1", PlayerOwned: true, Page: 0, Location: world.ItemLocationInventory}}
+	if err := coordinator.Start(validRecordingPreflight(), state); err != nil {
+		t.Fatal(err)
+	}
+	coordinator.EmergencyCancel()
+}
+
+// Ein Operator, der direkt am Startwegpunkt F9 drückt, erzeugt keine Route.
+// Der eigene Grund muss bis in den Snapshot durchschlagen.
+func TestRecordingCoordinatorReportsTooShortRouteSeparately(t *testing.T) {
+	store, _ := newRecordingTestStore(t)
+	coordinator, _ := NewRecordingCoordinator(store, tasks.DefaultRunRegistry())
+	start := recordingState(world.LowerKurast, 100, 100)
+	request := validRecordingPreflight()
+	request.RunID = tasks.RunIDLowerKurast
+	if err := coordinator.Start(request, start); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coordinator.Finish(RecordingTerminalEvidence{World: start}); err == nil {
+		t.Fatal("freeze without movement was accepted")
+	}
+	if got := coordinator.Snapshot().Reason; got != RouteReasonRecordingRouteTooShort {
+		t.Fatalf("reason=%s, want %s", got, RouteReasonRecordingRouteTooShort)
+	}
+}
+
+// Während Freeze existiert das Kandidatenverzeichnis schon vor `candidate.yaml`.
+// Ein solcher halbfertiger Eintrag darf die Liste nicht unbrauchbar machen.
+func TestCandidateStoreListSkipsDirectoryWithoutMetadata(t *testing.T) {
+	store, cfg := newRecordingTestStore(t)
+	root := cfg.ResolvePath(cfg.Routes.CandidateRoot)
+	half := filepath.Join(root, "candidate-0123456789abcdef")
+	if err := os.MkdirAll(half, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(half, "route.yaml"), []byte("version: 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	list, err := store.List()
+	if err != nil || len(list) != 0 {
+		t.Fatalf("list=%v err=%v", list, err)
+	}
+}

@@ -1,5 +1,5 @@
 schema_version: 1
-revision: 2
+revision: 3
 id: lk-superchests
 name: Supertruhen Unteres Kurast
 rules:
@@ -20,3 +20,10 @@ rules:
   - id: elite-unique-set
     action: keep
     expression: '([quality] == unique || [quality] == set) && [tier] == elite'
+  # Stadt-Schlüssel für verschlossene Supertruhen. Der Akara-Nachkauf bleibt die
+  # Hauptversorgung; liegengelassene Schlüssel werden mitgenommen, weil ein Lauf
+  # ohne Schlüssel seine Truhen mit `chest_locked_no_key` überspringt. Uber-
+  # Schlüssel `pk1`–`pk3` gehören weiterhin nur ins Profil `keys`.
+  - id: city-keys
+    action: keep
+    expression: '[name] == key'

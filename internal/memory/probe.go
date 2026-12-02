@@ -47,6 +47,7 @@ type Snapshot struct {
 	MonsterCoverage       MonsterCoverage
 	Mercenary             MercenarySnapshot
 	Items                 []ItemUnit
+	ItemCoverage          ItemCoverage
 	Collection            CollectionSnapshot
 	PlayerSkills          PlayerSkills
 	ActiveWeaponSet       WeaponSetSnapshot

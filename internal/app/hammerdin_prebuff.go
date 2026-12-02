@@ -225,6 +225,21 @@ func sorceressPrebuffPlan() prebuffPlan {
 	}
 }
 
+// skipUnboundTail entfernt Abschluss-Buffs ohne Bindung aus dem Plan. Frozen
+// Armor und Energy Shield sind für die Zauberin einzeln optional; ohne Taste
+// entfällt nur der Buff, statt den Field-Ready-Hook scheitern zu lassen.
+func (p prebuffPlan) skipUnboundTail(bindings configBindingSource) prebuffPlan {
+	kept := make([]prebuffTailStep, 0, len(p.tail))
+	for _, step := range p.tail {
+		if _, err := bindings.Resolve(step.skillID); err != nil {
+			continue
+		}
+		kept = append(kept, step)
+	}
+	p.tail = kept
+	return p
+}
+
 // newPrebuff baut den klassenneutralen Field-Ready-Prebuff mit dem übergebenen Plan.
 // CTA wird über die Battle-Command/Battle-Orders-Bindung erkannt (paarweise).
 func newPrebuff(bindings configBindingSource, in hammerdinPrebuffInput, plan prebuffPlan) (*hammerdinPrebuff, error) {
@@ -257,8 +272,9 @@ func newInferredHammerdinPrebuff(bindings configBindingSource, in hammerdinPrebu
 }
 
 // newSorceressPrebuff baut den Field-Ready-Prebuff für die Nova-Zauberin.
+// Nicht gebundene Verteidigungs-Buffs fallen vor dem Aufbau aus dem Plan.
 func newSorceressPrebuff(bindings configBindingSource, in hammerdinPrebuffInput) (*hammerdinPrebuff, error) {
-	return newPrebuff(bindings, in, sorceressPrebuffPlan())
+	return newPrebuff(bindings, in, sorceressPrebuffPlan().skipUnboundTail(bindings))
 }
 
 func hammerdinCTAEnabled(bindings configBindingSource) (bool, error) {
@@ -406,15 +422,20 @@ func (p *hammerdinPrebuff) step(state world.State, now time.Time) (hammerdinPreb
 	case prebuffTailCasts:
 		// Tail gliedert die klassenspezifischen Abschluss-Buffs; castRight prüft
 		// das erwartete Waffenset (Sekundär bei CTA, sonst Primär) selbst.
+		// Ohne gebundenen Buff entfällt der Abschnitt vollständig.
+		if p.tailIndex >= len(p.plan.tail) {
+			if p.cta {
+				// Der Waffenwechsel nach CTA wartet weiterhin die Cast-Animation ab.
+				p.settleUntil = now.Add(p.scaled(prebuffWeaponSwapSettle))
+			}
+			p.state = p.afterTail()
+			return hammerdinPrebuffResult{}, nil
+		}
 		step := p.plan.tail[p.tailIndex]
 		last := p.tailIndex == len(p.plan.tail)-1
 		next := prebuffTailCasts
 		if last {
-			if p.cta {
-				next = prebuffRestorePrimary
-			} else {
-				next = prebuffRestoreSelections
-			}
+			next = p.afterTail()
 		}
 		res, sent, err := p.castRight(state, now, step.skillID, next, step.reason, false)
 		if err != nil {
@@ -468,6 +489,15 @@ func (p *hammerdinPrebuff) step(state world.State, now time.Time) (hammerdinPreb
 	default:
 		return hammerdinPrebuffResult{}, fmt.Errorf("hammerdin prebuff invalid state")
 	}
+}
+
+// afterTail liefert den Zustand nach dem letzten Abschluss-Buff: mit CTA zuerst
+// zurück auf das Primär-Set, sonst direkt zur Kampfslot-Wiederherstellung.
+func (p *hammerdinPrebuff) afterTail() hammerdinPrebuffState {
+	if p.cta {
+		return prebuffRestorePrimary
+	}
+	return prebuffRestoreSelections
 }
 
 func (p *hammerdinPrebuff) handleStepError(now time.Time, err error) (hammerdinPrebuffResult, error) {

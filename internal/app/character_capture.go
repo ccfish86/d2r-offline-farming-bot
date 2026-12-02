@@ -10,13 +10,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
-
-var phase16CharacterAnchorRect = image.Rect(1035, 48, 1245, 108)
-
-const characterCaptureMinimumGoldPixels = 80
 
 // CaptureCharacterSelectionAnchor fokussiert ausschließlich das kompatible D2R-Fenster, prüft den Charakterbildschirm und schreibt den markierten Beleg in der Größe des aufgelösten Auflösungsprofils.
 func (rt *Runtime) CaptureCharacterSelectionAnchor(parent context.Context, targetPath string) error {
@@ -109,11 +104,13 @@ func (rt *Runtime) CaptureCharacterSelectionAnchor(parent context.Context, targe
 			if err := verifyCharacterScreenCapture(capture, play, dialog); err != nil {
 				return err
 			}
-			selectedRect, selectionErr := selectedCharacterCaptureRect(capture, profile)
-			if selectionErr != nil {
-				return selectionErr
+			frame, found := characterSelectionFrame(capture)
+			if !found {
+				return fmt.Errorf("der markierte Charakter konnte nicht eindeutig gefunden werden; markiere ihn in D2R und versuche es erneut")
 			}
-			crop := capture.SubImage(selectedRect)
+			// Der Anker wird auf die Profilgröße skaliert abgelegt; die Zeile selbst
+			// liefert der goldene Auswahlrahmen, nicht ein festes Zeilenraster.
+			crop := resizeCharacterFrame(capture, frame, profile.Menu.CharacterAnchorSize)
 			if err := writeCharacterAnchorPNG(effectiveTarget, crop, profile.Menu.CharacterAnchorSize); err != nil {
 				return err
 			}
@@ -124,22 +121,6 @@ func (rt *Runtime) CaptureCharacterSelectionAnchor(parent context.Context, targe
 			return nil
 		}
 	}
-}
-
-func selectedCharacterCaptureRect(capture image.Image, profile screen.Profile) (image.Rectangle, error) {
-	selected, mostGold := image.Rectangle{}, 0
-	for row := 0; row < profile.Menu.CharacterVisibleRows; row++ {
-		rect := profile.CharacterRowRect(row)
-		if rect.In(capture.Bounds()) {
-			if gold := countCharacterBorderGold(capture, rect); gold > mostGold {
-				selected, mostGold = rect, gold
-			}
-		}
-	}
-	if selected.Empty() || mostGold < characterCaptureMinimumGoldPixels {
-		return image.Rectangle{}, fmt.Errorf("der markierte Charakter konnte nicht eindeutig gefunden werden; markiere ihn in D2R und versuche es erneut")
-	}
-	return selected, nil
 }
 
 func writeCharacterAnchorPNG(path string, value image.Image, expected image.Point) error {

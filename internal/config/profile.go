@@ -14,14 +14,15 @@ type ProfilesConfig map[string]ProfileConfig
 
 // ProfileConfig defines class-gated hooks, setup metadata and in-run resource policies.
 type ProfileConfig struct {
-	CharacterClass     string                        `yaml:"character_class"`
-	DisplayName        string                        `yaml:"display_name,omitempty"`
-	Setup              ProfileSetupConfig            `yaml:"setup,omitempty"`
-	Combat             ProfileCombatConfig           `yaml:"combat,omitempty"`
-	RequiredSkills     []RequiredSkillConfig         `yaml:"required_skills,omitempty"`
-	// OptionalSkills listet einzeln optionale Skills (z. B. Teleport ohne Enigma);
-	// eine fehlende Bindung bricht den Run nicht ab, betroffene Bewegungen
-	// degradieren zu begrenzten Laufweg-Schritten.
+	CharacterClass string                `yaml:"character_class"`
+	DisplayName    string                `yaml:"display_name,omitempty"`
+	Setup          ProfileSetupConfig    `yaml:"setup,omitempty"`
+	Combat         ProfileCombatConfig   `yaml:"combat,omitempty"`
+	RequiredSkills []RequiredSkillConfig `yaml:"required_skills,omitempty"`
+	// OptionalSkills listet einzeln optionale Skills (z. B. Teleport ohne Enigma,
+	// Statikfeld oder Telekinese); eine fehlende Bindung bricht den Run nicht ab.
+	// Betroffene Bewegungen degradieren zu Laufweg-Schritten, Hook-Aktionen
+	// werden übersprungen.
 	OptionalSkills     []ProfileSkillSlotConfig      `yaml:"optional_skills,omitempty"`
 	OptionalSkillPairs []OptionalSkillPairConfig     `yaml:"optional_skill_pairs,omitempty"`
 	RequiresMercenary  bool                          `yaml:"requires_mercenary,omitempty"`
@@ -180,7 +181,15 @@ func (c *ProfilesConfig) applyDefaults() {
 }
 
 func (c *ProfilesConfig) applySorceressBlizzardDefaults() {
-	if _, ok := (*c)["sorceress_blizzard"]; ok {
+	if existing, ok := (*c)["sorceress_blizzard"]; ok {
+		changed := demoteOptionalDutySkill(&existing, "frozen_armor")
+		changed = demoteOptionalDutySkill(&existing, "static_field") || changed
+		changed = ensureOptionalDutySkill(&existing, "frozen_armor") || changed
+		changed = ensureOptionalDutySkill(&existing, "static_field") || changed
+		changed = ensureOptionalDutySkill(&existing, "telekinesis") || changed
+		if changed {
+			(*c)["sorceress_blizzard"] = existing
+		}
 		return
 	}
 	(*c)["sorceress_blizzard"] = ProfileConfig{
@@ -195,8 +204,15 @@ func (c *ProfilesConfig) applySorceressBlizzardDefaults() {
 			{Skill: "town_portal", DisplayName: "Stadtportal", Slot: "right"},
 			{Skill: "blizzard", DisplayName: "Blizzard", Slot: "right"},
 			{Skill: "ice_blast", DisplayName: "Eisstoß", Slot: "right"},
-			{Skill: "static_field", DisplayName: "Statikfeld", Slot: "right"},
-			{Skill: "frozen_armor", DisplayName: "Eisrüstung", Slot: "right"},
+		},
+		// Eisrüstung, Statikfeld und Telekinese bleiben einzeln optional: Es gibt
+		// nur acht F-Tasten, und das CTA-Paar belegt zwei davon. Ohne
+		// Eisrüstungs-Taste entfällt der Town-Ready-Buff, ohne Statikfeld-Bindung
+		// die Mephisto-Casts, ohne Telekinese öffnen Truhen per Linksklick.
+		OptionalSkills: []ProfileSkillSlotConfig{
+			{Skill: "frozen_armor", Slot: "right"},
+			{Skill: "static_field", Slot: "right"},
+			{Skill: "telekinesis", Slot: "right"},
 		},
 		Hooks: ProfileHooksConfig{
 			TownReady: []ProfileActionConfig{{Skill: "frozen_armor", Target: "self", DelayMs: 5000, SettleMs: 1500}},
@@ -221,7 +237,17 @@ func (c *ProfilesConfig) applySorceressBlizzardDefaults() {
 // abgeleiteter Mindestwert; Nova hat keine echte Zauberverzögerung und braucht
 // keine Brücke. Frozen Armor und Energy Shield wirken über den Field-Ready-Prebuff.
 func (c *ProfilesConfig) applySorceressNovaDefaults() {
-	if _, ok := (*c)["sorceress_nova"]; ok {
+	if existing, ok := (*c)["sorceress_nova"]; ok {
+		changed := demoteOptionalDutySkill(&existing, "frozen_armor")
+		changed = demoteOptionalDutySkill(&existing, "energy_shield") || changed
+		changed = demoteOptionalDutySkill(&existing, "static_field") || changed
+		changed = ensureOptionalDutySkill(&existing, "frozen_armor") || changed
+		changed = ensureOptionalDutySkill(&existing, "energy_shield") || changed
+		changed = ensureOptionalDutySkill(&existing, "static_field") || changed
+		changed = ensureOptionalDutySkill(&existing, "telekinesis") || changed
+		if changed {
+			(*c)["sorceress_nova"] = existing
+		}
 		return
 	}
 	(*c)["sorceress_nova"] = ProfileConfig{
@@ -235,9 +261,16 @@ func (c *ProfilesConfig) applySorceressNovaDefaults() {
 			{Skill: "teleport", DisplayName: "Teleport", Slot: "right"},
 			{Skill: "town_portal", DisplayName: "Stadtportal", Slot: "right"},
 			{Skill: "nova", DisplayName: "Nova", Slot: "right"},
-			{Skill: "static_field", DisplayName: "Statikfeld", Slot: "right"},
-			{Skill: "frozen_armor", DisplayName: "Eisrüstung", Slot: "right"},
-			{Skill: "energy_shield", DisplayName: "Energieschild", Slot: "right"},
+		},
+		// Wie bei Blizzard bleiben Eisrüstung, Energieschild, Statikfeld und
+		// Telekinese einzeln optional, damit das CTA-Paar und die frei wählbare
+		// Truhenöffnung in die acht F-Tasten passen. Ohne Bindung überspringt der
+		// Field-Ready-Prebuff den betroffenen Buff.
+		OptionalSkills: []ProfileSkillSlotConfig{
+			{Skill: "frozen_armor", Slot: "right"},
+			{Skill: "energy_shield", Slot: "right"},
+			{Skill: "static_field", Slot: "right"},
+			{Skill: "telekinesis", Slot: "right"},
 		},
 		OptionalSkillPairs: []OptionalSkillPairConfig{{Skills: []ProfileSkillSlotConfig{
 			{Skill: "battle_command", Slot: "right"},
@@ -659,9 +692,15 @@ func validateProfileCombatAndRequiredSkills(profileID string, profileCfg Profile
 			if skill == "" {
 				continue
 			}
-			if _, ok := required[skill]; !ok {
-				return fmt.Errorf("combat_profiles.%s.hooks.%s[%d].skill %q must be listed in required_skills", profileID, hook, i, skill)
+			if _, ok := required[skill]; ok {
+				continue
 			}
+			// Einzeln optionale Skills (z. B. Statikfeld) dürfen Hook-Aktionen
+			// tragen; ohne Bindung überspringt der Executor diese Aktion.
+			if _, optional := optionalSkills[skill]; optional {
+				continue
+			}
+			return fmt.Errorf("combat_profiles.%s.hooks.%s[%d].skill %q must be listed in required_skills or optional_skills", profileID, hook, i, skill)
 		}
 	}
 	maintenance := profileCfg.RouteMaintenance.BoneArmor
@@ -694,12 +733,17 @@ func validateSorceressBlizzardContract(cfg ProfileConfig, slots map[string]strin
 	if cfg.Combat.AttackIntervalMs < 1800 {
 		return fmt.Errorf("combat_profiles.sorceress_blizzard.combat.attack_interval_ms must be >= 1800")
 	}
-	if len(slots) != 6 {
-		return fmt.Errorf("combat_profiles.sorceress_blizzard requires exactly six duty skills")
+	if err := validateSorceressDutySlots("sorceress_blizzard", slots, map[string]string{
+		"teleport": "right", "town_portal": "right", "blizzard": "right", "ice_blast": "right",
+	}, []string{"frozen_armor", "static_field", "telekinesis"}); err != nil {
+		return err
 	}
-	for _, skill := range []string{"teleport", "town_portal", "blizzard", "ice_blast", "static_field", "frozen_armor"} {
-		if slots[skill] != "right" {
-			return fmt.Errorf("combat_profiles.sorceress_blizzard required skill %q must use slot right", skill)
+	// Eisrüstung, Statikfeld und Telekinese sind einzeln optional (acht F-Tasten,
+	// CTA-Paar); sie dürfen deklariert werden, damit die Setup-UI eine Taste
+	// anbietet, und bleiben ohne Bindung wirkungslos.
+	for _, skill := range []string{"frozen_armor", "static_field", "telekinesis"} {
+		if err := validateSorceressOptionalDutySkill("sorceress_blizzard", cfg, slots, skill); err != nil {
+			return err
 		}
 	}
 	if len(cfg.Hooks.TownReady) != 1 || cfg.Hooks.TownReady[0].Skill != "frozen_armor" || cfg.Hooks.TownReady[0].Target != "self" {
@@ -724,12 +768,17 @@ func validateSorceressNovaContract(cfg ProfileConfig, slots map[string]string) e
 	if cfg.CharacterClass != "sorceress" || cfg.Combat.StandardAttack != "nova" || !cfg.RequiresMercenary {
 		return fmt.Errorf("combat_profiles.sorceress_nova requires sorceress, Nova and a mercenary")
 	}
-	if len(slots) != 6 {
-		return fmt.Errorf("combat_profiles.sorceress_nova requires exactly six duty skills")
+	if err := validateSorceressDutySlots("sorceress_nova", slots, map[string]string{
+		"teleport": "right", "town_portal": "right", "nova": "right",
+	}, []string{"frozen_armor", "energy_shield", "static_field", "telekinesis"}); err != nil {
+		return err
 	}
-	for _, skill := range []string{"teleport", "town_portal", "nova", "static_field", "frozen_armor", "energy_shield"} {
-		if slots[skill] != "right" {
-			return fmt.Errorf("combat_profiles.sorceress_nova required skill %q must use slot right", skill)
+	// Eisrüstung, Energieschild, Statikfeld und Telekinese bleiben einzeln
+	// optional; eine Deklaration hält die Tastenauswahl im Charakter-Setup
+	// verfügbar, ohne eine Belegung zu erzwingen.
+	for _, skill := range []string{"frozen_armor", "energy_shield", "static_field", "telekinesis"} {
+		if err := validateSorceressOptionalDutySkill("sorceress_nova", cfg, slots, skill); err != nil {
+			return err
 		}
 	}
 	// Frozen Armor und Energy Shield wirken über den Field-Ready-Prebuff (nach CTA),
@@ -755,6 +804,115 @@ func validateSorceressNovaContract(cfg ProfileConfig, slots map[string]string) e
 	return nil
 }
 
+// validateSorceressDutySlots erzwingt die Basis-Duty-Skills auf dem
+// Rechtsklick-Slot und lässt die einzeln optionalen Skills zusätzlich als
+// `required_skills` zu. Ältere Configs führen sie dort weiter; neue Configs
+// verschieben sie nach `optional_skills`. Der Vertrag bleibt damit für beide
+// Formen gültig, ohne dass ein Upgrade eine bestehende Config unbrauchbar macht.
+func validateSorceressDutySlots(profileID string, slots map[string]string, base map[string]string, optional []string) error {
+	for skill, wantSlot := range base {
+		if slots[skill] != wantSlot {
+			return fmt.Errorf("combat_profiles.%s required skill %q must use slot right", profileID, skill)
+		}
+	}
+	extra := make(map[string]struct{}, len(optional))
+	for _, skill := range optional {
+		extra[skill] = struct{}{}
+	}
+	for skill := range slots {
+		if _, ok := base[skill]; ok {
+			continue
+		}
+		if _, ok := extra[skill]; ok {
+			continue
+		}
+		return fmt.Errorf("combat_profiles.%s required skill %q is not part of the sorceress contract", profileID, skill)
+	}
+	return nil
+}
+
+// validateSorceressOptionalDutySkill prüft einen einzeln optionalen Zauberin-Skill.
+// Er darf in `required_skills` (ältere Configs) oder in `optional_skills` stehen und
+// muss dann den Rechtsklick-Slot nutzen. Fehlt jede Deklaration, ist der Skill
+// schlicht nicht belegt: ohne Taste entfallen Hook-Aktion und Fernöffnung.
+func validateSorceressOptionalDutySkill(profileID string, cfg ProfileConfig, requiredSlots map[string]string, skill string) error {
+	if slot, ok := requiredSlots[skill]; ok {
+		if slot != "right" {
+			return fmt.Errorf("combat_profiles.%s required skill %q must use slot right", profileID, skill)
+		}
+		return nil
+	}
+	for _, entry := range cfg.OptionalSkills {
+		if entry.Skill != skill {
+			continue
+		}
+		if entry.Slot != "right" {
+			return fmt.Errorf("combat_profiles.%s optional skill %q must use slot right", profileID, skill)
+		}
+		return nil
+	}
+	return nil
+}
+
+// demoteOptionalDutySkill entfernt einen einzeln optionalen Zauberin-Skill aus
+// `required_skills`. Ältere Default-Configs erzwangen Eisrüstung, Energieschild
+// und Statikfeld als Pflichtskill; ohne diesen Schritt bliebe das
+// Charakter-Setup bei fehlender Taste blockiert, obwohl die betroffenen Aktionen
+// entfallen dürfen. Die Reihenfolge der übrigen Pflichtskills bleibt unverändert.
+func demoteOptionalDutySkill(profile *ProfileConfig, skill string) bool {
+	kept := make([]RequiredSkillConfig, 0, len(profile.RequiredSkills))
+	demoted := false
+	for _, entry := range profile.RequiredSkills {
+		if strings.EqualFold(strings.TrimSpace(entry.Skill), skill) {
+			demoted = true
+			continue
+		}
+		kept = append(kept, entry)
+	}
+	if demoted {
+		profile.RequiredSkills = kept
+	}
+	return demoted
+}
+
+// ensureOptionalDutySkill ergänzt einen einzeln optionalen Zauberin-Skill in
+// einem bestehenden Profil. Ältere Configs entstanden vor dem optional_skills-
+// Vertrag; ohne Deklaration bietet das Charakter-Setup keine Taste an, und der
+// betroffene Buff beziehungsweise die Truhenöffnung entfällt dauerhaft. Die
+// Migration ändert nur die optionale Liste; Pflichtskills und Paarungen bleiben
+// unangetastet, und eine bereits vorhandene Deklaration wird nicht doppelt
+// angelegt.
+func ensureOptionalDutySkill(profile *ProfileConfig, skill string) bool {
+	if profileHasSkill(*profile, skill) {
+		return false
+	}
+	profile.OptionalSkills = append(profile.OptionalSkills, ProfileSkillSlotConfig{Skill: skill, Slot: "right"})
+	return true
+}
+
+// profileHasSkill reports whether any profile list already declares skill.
+func profileHasSkill(profile ProfileConfig, skill string) bool {
+	for _, entry := range profile.RequiredSkills {
+		if strings.EqualFold(strings.TrimSpace(entry.Skill), skill) {
+			return true
+		}
+	}
+	for _, entry := range profile.OptionalSkills {
+		if strings.EqualFold(strings.TrimSpace(entry.Skill), skill) {
+			return true
+		}
+	}
+	for _, pair := range profile.OptionalSkillPairs {
+		for _, entry := range pair.Skills {
+			if strings.EqualFold(strings.TrimSpace(entry.Skill), skill) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// validateProfileSkillSlot prüft Slot und Katalogzugehörigkeit einer Skill-Deklaration.
 func validateProfileSkillSlot(profileID, field, skill, slot string) error {
 	entry, ok := memory.LookupSkillByKey(skill)
 	if !ok {

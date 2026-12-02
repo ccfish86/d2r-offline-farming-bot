@@ -13,16 +13,27 @@ describe("reasonLabel", () => {
       .toBe("Hinterlege für diesen Charakter unter „Charaktere“ die Taste für das Stadtportal.");
   });
 
-	it("übersetzt einen geänderten Entwurfskontext ausschließlich über den Code", () => {
-		expect(reasonLabel("route_candidate_changed"))
-			.toBe("Die Zuordnung für diese Route hat sich seit der Aufnahme geändert.");
-	});
+  it("übersetzt einen geänderten Entwurfskontext ausschließlich über den Code", () => {
+    expect(reasonLabel("route_candidate_changed"))
+      .toBe("Die Zuordnung für diese Route hat sich seit der Aufnahme geändert.");
+  });
 
-	it("übersetzt denselben Code auf Englisch und fällt für unbekannte Codes neutral zurück", async () => {
-		await changeAppLanguage("en");
-		expect(reasonLabel("route_candidate_changed")).toBe("The assignment for this route changed after recording.");
-		expect(reasonLabel("free-form sentence")).toBe("This action is not available right now.");
-	});
+  it("erklärt eine zu kurze Aufnahme statt generisch 'nicht verfügbar'", () => {
+    expect(reasonLabel("recording_route_too_short"))
+      .toBe("Die aufgenommene Route ist zu kurz: Entferne dich vor dem Beenden einige Felder vom Start.");
+    expect(reasonLabel("route_candidate_invalid"))
+      .toBe("Die Aufnahme konnte nicht gespeichert werden. Nimm sie erneut auf.");
+    expect(reasonLabel("recording_town_portal_missing"))
+      .toBe("Im Inventar fehlt das Stadtportal-Buch: Für die sichere Rückkehr wird es benötigt.");
+    expect(reasonLabel("route_workflow_failed"))
+      .toBe("Die Aufnahme wurde unterbrochen. Starte sie neu.");
+  });
+
+  it("übersetzt denselben Code auf Englisch und fällt für unbekannte Codes neutral zurück", async () => {
+    await changeAppLanguage("en");
+    expect(reasonLabel("route_candidate_changed")).toBe("The assignment for this route changed after recording.");
+    expect(reasonLabel("free-form sentence")).toBe("This action is not available right now.");
+  });
 });
 
 describe("runPurposeLabels", () => {

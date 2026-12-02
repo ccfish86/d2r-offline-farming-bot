@@ -146,6 +146,7 @@ func newProfileExecutor(log *slog.Logger, profiles config.ProfilesConfig, profil
 	if err != nil {
 		return nil, err
 	}
+	definition.Hooks = dropUnboundHookActions(log, profileID, definition.Hooks, bindings)
 	actions := &profileActionsAdapter{input: in, bindings: bindings, projector: pathCfg.Projector(), combat: combat}
 	executor, err := profile.NewExecutor(log, definition, actions)
 	if err != nil {
@@ -178,6 +179,26 @@ func newProfileExecutor(log *slog.Logger, profiles config.ProfilesConfig, profil
 		return nil, configureErr
 	}
 	return executor, nil
+}
+
+// dropUnboundHookActions entfernt Hook-Aktionen, deren Skill in den
+// eingefrorenen Bindings fehlt. Das betrifft einzeln optionale Skills wie
+// Statikfeld; Pflichtskills sind bereits durch die Queue-Gates erzwungen. Eine
+// fehlende Bindung scheitert damit nicht mitten im Run, sondern lässt nur die
+// betroffene Hook-Aktion aus.
+func dropUnboundHookActions(log *slog.Logger, profileID string, hooks map[profile.Hook][]profile.Action, bindings configBindingSource) map[profile.Hook][]profile.Action {
+	for hook, actions := range hooks {
+		kept := actions[:0]
+		for _, action := range actions {
+			if _, err := bindings.Resolve(action.SkillID); err != nil {
+				log.Warn("profile hook action skipped, skill not bound", "profile", profileID, "hook", hook, "skill", memory.SkillName(action.SkillID), "skill_id", action.SkillID)
+				continue
+			}
+			kept = append(kept, action)
+		}
+		hooks[hook] = kept
+	}
+	return hooks
 }
 
 func mapProfileDefinition(id string, cfg config.ProfileConfig) (profile.Definition, error) {

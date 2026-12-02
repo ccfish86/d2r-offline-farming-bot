@@ -11,6 +11,7 @@ Abschnitt 16.1 listet lokale Offline-Charaktere anhand regulärer `*.d2s`-Dateie
 - **D2S-Präfixleser:** `internal/app/character_save.go`
 - **Windows Saved Games:** `internal/app/saved_games_windows.go`
 - **Selector:** `internal/app/character_selector.go`
+- **Zeilen- und Namenserkennung:** `internal/app/character_frame.go`
 - **Bestehender Game-Start:** `internal/app/offline_game.go`
 - **API-Projektion:** `internal/api/bootstrap_backend.go`, `internal/api/live_backend.go`
 - **Dashboard:** `web/src/app/App.tsx`
@@ -48,13 +49,13 @@ Vor dem ersten Input verlangt der Core:
 - eine eindeutige Zwei-Anker-Klassifikation: Der Character-Play-Anker trifft innerhalb des Grenzwerts und mit Sicherheitsabstand besser als der Dialog-Anker, sonst gilt ein innerhalb des Grenzwerts treffender Dialog-Anker als offener Difficulty-Dialog;
 - einen freigegebenen Zielanker aus dem unveränderten Katalog.
 
-Der Core aktiviert anschließend zuerst das gebundene D2R-Fenster und wartet erneut auf UI-Settle, bevor er den ersten Screenshot erfasst. Dadurch darf das Dashboard beim Klick im Vordergrund stehen, ohne dass dessen Pixel irrtümlich gegen den D2R-Anker geprüft werden. Danach sendet der Selector genau einmal `Home`, wartet erneut auf UI-Settle und sendet höchstens `character_count - 1` einzelne `Down`-Tasten. Die geprüfte 210×60-Zeile folgt dabei mit jedem `Down` der sichtbaren D2R-Auswahl; nach dem letzten sichtbaren Eintrag bleibt sie an der unteren Listenzeile. Für die Charakteridentität wird aus dem Beleg ausschließlich die stabile Namenszeile mit einem eigenen strengen Grenzwert und höchstens drei Pixeln Schrifttoleranz verglichen. Titel, Level und Klassenzeile sind veränderlich und dürfen die Auswahl nicht beeinflussen. Zusätzlich muss dieselbe Zeile den goldenen D2R-Auswahlrahmen tragen. Drei stabile gemeinsame Treffer aus Name und Auswahlrahmen sind nötig. No-Match und Timeout enden ohne Play-Klick.
+Der Core aktiviert anschließend zuerst das gebundene D2R-Fenster und wartet erneut auf UI-Settle, bevor er den ersten Screenshot erfasst. Dadurch darf das Dashboard beim Klick im Vordergrund stehen, ohne dass dessen Pixel irrtümlich gegen den D2R-Anker geprüft werden. Danach sendet der Selector genau einmal `Home`, wartet erneut auf UI-Settle und sendet höchstens `character_count - 1` einzelne `Down`-Tasten. Welche Zeile markiert ist, wird pro Screenshot aus dem Bild selbst bestimmt, nicht über ein festes Zeilenraster: Der goldene, geschlossene D2R-Auswahlrahmen liefert Position und Größe der Zeile (obere und untere Goldlinie mit passendem Abstand, gleicher Breite und zwei lotrechten Kanten, die ober- und unterhalb des Rahmens enden), darin wird das Namensband strukturell als oberste zusammenhängende Textzeile mit adaptiver Helligkeitsschwelle lokalisiert. Dieses Band wird mit dem gespeicherten Katalogbeleg verglichen, indem die Vorlage auf die gemessene Bandgröße skaliert und die Maskendifferenz gebildet wird; Auflösung, Fensterskalierung und UI-Mods verändern damit nur die Pixelgröße, nicht die Erkennung. Titel, Level und Klassenzeile liegen unterhalb des Namensbands und sind veränderlich; sie dürfen die Auswahl nicht beeinflussen. Ein Rahmen ohne Seitenkanten (reiner Hover-Effekt) oder ein fehlender Rahmen gilt als nicht ausgewählt. Drei stabile Treffer des Namensbands sind nötig. No-Match und Timeout enden ohne Play-Klick.
 
 Der produktive Queue-Start verwendet denselben Selector erneut, wenn Memory kein offenes Rogue Encampment bestätigt – auch nach Apply, solange D2R noch auf dem Charakterbildschirm steht. Er löst den konfigurierten Charakter frisch aus dem lokalen Save-Katalog auf und führt die begrenzte Home-/Down-Suche unabhängig von der zufällig in D2R markierten Zeile aus. Erst der bestätigte Charakteranker erlaubt den bestehenden Play-/Difficulty-Ablauf; nach Eintritt bleiben Character Name, Klasse und Rogue Encampment per Memory autoritativ. Der Queue-Start besitzt keine zweite Navigationslogik und setzt niemals voraus, dass der gewünschte Charakter bereits ausgewählt ist. Nach Save & Exit wartet bereits der Selector vor seinem ersten Screenshot das begrenzte 1,2-Sekunden-Renderfenster ab. Bleiben Play- und Dialog-Anker danach in einem einzelnen Renderframe uneindeutig, prüft er innerhalb des bestehenden Gesamt-Timeouts im normalen 350-ms-Takt erneut; ein klar erkannter Difficulty-Dialog bleibt terminal. Memory-`menu` allein darf weder einen noch im Übergang gezeichneten Charakterbildschirm ablehnen noch Home/Down freigeben. Fehler protokollieren die konkrete Startstufe; der Supervisor projiziert `game_start_failed` mit einer bleibenden deutschen Erklärung.
 
 Der allgemeine Anker-Grenzwert ist für positive Erkennung bewusst tolerant; vor dem Vergleich wird die mittlere Helligkeit des Prüfausschnitts normiert, weil die Charakterauswahl eine beleuchtete 3D-Szene ist und die Lichtstimmung des gewählten Charakters die gesamte Oberfläche einschließlich der Menüplatten verschiebt. Trotzdem darf der Grenzwert nicht umgekehrt als Abwesenheitsnachweis dienen: Ein Play-Treffer zählt nur mit Sicherheitsabstand vor dem Dialog-Score. Der Difficulty-Dialog liegt als Overlay über der Charakterauswahl, sein Play-Panel bleibt darunter sichtbar; deshalb gilt ein Dialog-Treffer bereits dann als offener Dialog, wenn er mindestens so gut wie der Play-Score ist, und bricht vor `Home` ab. Ein uneindeutiger Übergangsframe wartet nur die nächste begrenzte Prüfung ab. Der spätere bewährte Difficulty-Flow bestätigt den Dialog weiterhin positiv nach dem Play-Klick.
 
-Nach dem Treffer übernimmt der Phase-7.3-Flow: Namenszeile, Auswahlrahmen und Play-Anker bestätigen unmittelbar vor dem Play-Klick dieselbe gefundene Listenzeile, der Difficulty-Dialog bestätigt vor genau einem Difficulty-Klick und Memory bestätigt anschließend Name, erwartete Klasse und Rogue Encampment. F11 und Prozess-Cancellation bleiben auch während der Listen-Navigation wirksam.
+Nach dem Treffer übernimmt der Phase-7.3-Flow: Der Play-Anker bestätigt unmittelbar vor dem Play-Klick, dass noch derselbe Charakterbildschirm steht, die markierte Zeile muss weiterhin das gespeicherte Namensband tragen, der Difficulty-Dialog bestätigt vor genau einem Difficulty-Klick und Memory bestätigt anschließend Name, erwartete Klasse und Rogue Encampment. F11 und Prozess-Cancellation bleiben auch während der Listen-Navigation wirksam.
 
 ### Zweistufige Auswahl und Lifecycle-Commit
 
@@ -79,7 +80,7 @@ D2R muss bereits auf dem Offline-Charakterbildschirm bei einer unterstützten Au
 ## Grenzen
 
 - Kein D2R-Start und keine Main-Menu-Automation.
-- Keine anderen Auflösungen als 1280×720 und 1920×1080.
+- Keine anderen Auflösungen als 1280×720 und 1920×1080 für Menü-Klickpunkte und Oberflächen-Anker. Die markierte Charakterzeile selbst wird bildbasiert bestimmt und ist nicht an diese Raster gebunden.
 - Kein Lesen über den festen 315-Byte-v105-Präfix und keinerlei Schreiben von Save-Inhalten.
 - Kein Difficulty-Commit ohne aktuelle Vorschau, explizite Bestätigung der Auswirkung und Memory-bestätigten Spieleintritt.
 - Kein Fallback ohne gültigen Zielanker.
@@ -92,4 +93,4 @@ D2R muss bereits auf dem Offline-Charakterbildschirm bei einer unterstützten Au
 - [Phase-16-Core-Vertrag](phase-16-core-contract.md)
 
 ---
-*Zuletzt aktualisiert: 14. Oktober 2026*
+*Zuletzt aktualisiert: 2. Dezember 2026*

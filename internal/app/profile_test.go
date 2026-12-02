@@ -175,3 +175,45 @@ func TestNewProfileExecutorAllowsUnregisteredDummyCarrier(t *testing.T) {
 		}
 	}
 }
+
+// TestProfileExecutorDropsUnboundOptionalHookActions prüft, dass ein nicht
+// gebundenes Statikfeld nur die Mephisto-Sequenz entfernt: der Town-Ready-Buff
+// bleibt, und der Boss-Hook bleibt leer, damit keine Annäherung ohne Cast läuft.
+func TestProfileExecutorDropsUnboundOptionalHookActions(t *testing.T) {
+	profiles := config.ProfilesConfig{}
+	profiles.ApplyDefaults()
+	bindingsConfig := config.InputBindingsConfig{Skills: map[string]config.SkillBindingConfig{
+		"teleport": {Key: "f1", Button: "right"}, "town_portal": {Key: "f2", Button: "right"},
+		"blizzard": {Key: "f3", Button: "right"}, "ice_blast": {Key: "f4", Button: "right"},
+		"frozen_armor": {Key: "f5", Button: "right"},
+	}}
+	bindings, err := newConfigBindingSource(bindingsConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := config.NewLogger("error")
+	pathCfg := pathing.DefaultConfig()
+	executor, err := newProfileExecutor(log, profiles, "sorceress_blizzard", "mephisto", nil, &mockInput{}, bindings, pathCfg, nil, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if executor.HookConfigured(profile.HookBossEngage) {
+		t.Fatal("unbound static_field must leave the boss hook empty")
+	}
+	if !executor.HookConfigured(profile.HookTownReady) {
+		t.Fatal("frozen_armor town buff must stay configured")
+	}
+
+	bindingsConfig.Skills["static_field"] = config.SkillBindingConfig{Key: "f6", Button: "right"}
+	bound, err := newConfigBindingSource(bindingsConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	executor, err = newProfileExecutor(log, profiles, "sorceress_blizzard", "mephisto", nil, &mockInput{}, bound, pathCfg, nil, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !executor.HookConfigured(profile.HookBossEngage) {
+		t.Fatal("bound static_field must keep the boss hook")
+	}
+}

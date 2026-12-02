@@ -169,10 +169,10 @@ func TestSorceressBlizzardSetupRuntimeAndCowPreflight(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !preview.Supported || preview.DefaultProfileID != sorceressblizzard.ID || len(preview.Profiles) != 2 || len(preview.Profiles[0].SupportedRuns) != 6 || len(preview.Profiles[0].RequiredSkills) != 6 || !preview.Profiles[0].RequiresMercenary {
+	if !preview.Supported || preview.DefaultProfileID != sorceressblizzard.ID || len(preview.Profiles) != 2 || len(preview.Profiles[0].SupportedRuns) != 6 || len(preview.Profiles[0].RequiredSkills) != 4 || len(preview.Profiles[0].OptionalSkills) != 3 || !preview.Profiles[0].RequiresMercenary {
 		t.Fatalf("setup=%+v", preview)
 	}
-	if preview.Profiles[0].ID != sorceressblizzard.ID || preview.Profiles[1].ID != sorceressnova.ID || len(preview.Profiles[1].SupportedRuns) != 6 || len(preview.Profiles[1].RequiredSkills) != 6 || !preview.Profiles[1].RequiresMercenary {
+	if preview.Profiles[0].ID != sorceressblizzard.ID || preview.Profiles[1].ID != sorceressnova.ID || len(preview.Profiles[1].SupportedRuns) != 6 || len(preview.Profiles[1].RequiredSkills) != 3 || len(preview.Profiles[1].OptionalSkills) != 4 || !preview.Profiles[1].RequiresMercenary {
 		t.Fatalf("sorceress profiles=%+v", preview.Profiles)
 	}
 	bindingsConfig := config.InputBindingsConfig{Skills: map[string]config.SkillBindingConfig{

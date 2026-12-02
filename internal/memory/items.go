@@ -28,26 +28,106 @@ const (
 	itemRawLocationDropping  = 5
 	itemRawLocationSocket    = 6
 
+	// itemFlagVendorStock marks a unit the vendor offers on the open shop screen;
+	// the world model resolves it to the vendor location.
+	itemFlagVendorStock = 0x00002000
+
 	itemOwnerPlayerSentinel = 1
 )
 
+// ItemCoverage describes how complete one item walk was.
+type ItemCoverage struct {
+	// UnitsVisited counts every item unit the walk inspected, readable or not.
+	UnitsVisited int
+	// ContainersTruncated reports that the player's own containers exceeded
+	// [maxItemsPerSnapshot]. Inventory, cube and stash contents are incomplete
+	// whenever it is set, so callers must not treat the item list as authoritative.
+	ContainersTruncated bool
+	// UnreadableUnits counts item units the walk had to skip because a field read
+	// failed. Their contents stay unknown, so a list with skipped units cannot
+	// prove that one specific item is absent either.
+	UnreadableUnits int
+}
+
+// enumerateItems walks every readable item unit of the item segment once.
+//
+// The walk must not stop at the first N units: a session with a large shared
+// stash fills the segment, and stopping early hides the operator's inventory
+// depending on hash-bucket order. Instead every container item of the player is
+// kept (bounded by [maxItemsPerSnapshot]) while ground, socket and foreign units
+// are reduced to the nearest [maxGroundItemsPerSnapshot].
 func (p *ProbeReader) enumerateItems(moduleBase uintptr, off OffsetSet, snap *Snapshot) error {
 	visited := 0
-	snap.Items = make([]ItemUnit, 0)
+	unreadable := 0
+	containers := make([]ItemUnit, 0, 64)
+	ground := make([]ItemUnit, 0, maxGroundItemsPerSnapshot)
+	snap.ItemCoverage = ItemCoverage{}
 
-	return p.walkUnitSegment(moduleBase, off, unitSegmentItem, &visited, maxItemUnitVisits, func(unitAddr uintptr) (unitWalkAction, error) {
-		if len(snap.Items) >= maxItemsPerSnapshot {
-			return unitWalkStop, nil
-		}
-
+	err := p.walkUnitSegment(moduleBase, off, unitSegmentItem, &visited, maxItemUnitVisits, func(unitAddr uintptr) (unitWalkAction, error) {
 		itemUnit, ok := p.readItemUnit(unitAddr, off, snap.PlayerUnitID)
 		if !ok {
+			unreadable++
 			return unitWalkContinue, nil
 		}
 
-		snap.Items = append(snap.Items, itemUnit)
+		if containerItemUnit(itemUnit) {
+			if len(containers) >= maxItemsPerSnapshot {
+				snap.ItemCoverage.ContainersTruncated = true
+				return unitWalkContinue, nil
+			}
+			containers = append(containers, itemUnit)
+			return unitWalkContinue, nil
+		}
+
+		ground = appendNearestItem(ground, itemUnit, snap.PosX, snap.PosY)
 		return unitWalkContinue, nil
 	})
+	if err != nil {
+		return err
+	}
+	snap.ItemCoverage.UnitsVisited = visited
+	snap.ItemCoverage.UnreadableUnits = unreadable
+	snap.Items = append(containers, ground...)
+	return nil
+}
+
+// containerItemUnit reports items whose absence would break container logic:
+// the player's inventory, stash pages, cube, equipped slots, belt and cursor as
+// well as the vendor stock the buy flow resolves.
+func containerItemUnit(item ItemUnit) bool {
+	switch item.RawLocation {
+	case itemRawLocationInventory, itemRawLocationEquipped, itemRawLocationBelt:
+		return item.PlayerOwned || itemVendorStock(item)
+	case itemRawLocationCursor:
+		return true
+	default:
+		return false
+	}
+}
+
+// itemVendorStock reports a unit the vendor holds.
+func itemVendorStock(item ItemUnit) bool {
+	return item.Flags&itemFlagVendorStock != 0 && item.OwnerID == ^uint32(0)
+}
+
+// appendNearestItem keeps the [maxGroundItemsPerSnapshot] units nearest to the
+// player and drops the farthest one. Foreign and socket units report position
+// zero, so they lose against any real pickup candidate.
+func appendNearestItem(items []ItemUnit, item ItemUnit, playerX, playerY uint32) []ItemUnit {
+	if len(items) < maxGroundItemsPerSnapshot {
+		return append(items, item)
+	}
+	farthest := 0
+	farthestDistance := squaredTileDistance(playerX, playerY, items[0].PosX, items[0].PosY)
+	for i := 1; i < len(items); i++ {
+		if distance := squaredTileDistance(playerX, playerY, items[i].PosX, items[i].PosY); distance > farthestDistance {
+			farthest, farthestDistance = i, distance
+		}
+	}
+	if squaredTileDistance(playerX, playerY, item.PosX, item.PosY) < farthestDistance {
+		items[farthest] = item
+	}
+	return items
 }
 
 func (p *ProbeReader) readItemUnit(unitAddr uintptr, off OffsetSet, mainPlayerUnitID uint32) (ItemUnit, bool) {

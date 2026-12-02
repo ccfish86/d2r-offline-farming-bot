@@ -34,6 +34,26 @@ func validSnapshot() memory.Snapshot {
 	}
 }
 
+// Ein abgeschnittener Item-Walk muss im World State sichtbar bleiben, weil
+// Verbraucher wie der Aufnahme-Start sonst fehlende Container-Items als Fakt lesen.
+func TestFromSnapshotCarriesItemTruncation(t *testing.T) {
+	snap := validSnapshot()
+	snap.ItemCoverage.ContainersTruncated = true
+	if state := FromSnapshot(snap); !state.ItemsTruncated {
+		t.Fatal("ItemsTruncated not mapped")
+	}
+	snap.ItemCoverage.ContainersTruncated = false
+	if state := FromSnapshot(snap); state.ItemsTruncated {
+		t.Fatal("ItemsTruncated set without truncation")
+	}
+	// Ein übersprungenes Item-Unit lässt den Inhalt unbekannt: auch dann darf
+	// niemand aus der Liste auf ein fehlendes Einzelitem schließen.
+	snap.ItemCoverage.UnreadableUnits = 1
+	if state := FromSnapshot(snap); !state.ItemsTruncated {
+		t.Fatal("ItemsTruncated not mapped from unreadable item units")
+	}
+}
+
 func TestFromSnapshotValid(t *testing.T) {
 	snap := validSnapshot()
 	snap.UI = memory.UIState{InventoryOpen: true, NPCInteractOpen: true, NPCShopOpen: true, WaypointOpen: true, StashOpen: true, QuitMenuOpen: true}

@@ -2,7 +2,9 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 	"time"
@@ -70,6 +72,8 @@ type RecordingCoordinator struct {
 	deadline      time.Time
 	candidate     RouteCandidate
 	workflowOwned bool
+	// logger ist optional; ohne Injektion greift `slog.Default()`.
+	logger *slog.Logger
 }
 
 // NewRecordingCoordinator creates an idle coordinator using the authoritative run registry.
@@ -89,6 +93,9 @@ func (c *RecordingCoordinator) Start(request RecordingPreflight, state world.Sta
 	}
 	c.workflowOwned = true
 	c.state = RouteWorkflowPreflight
+	// Der Request steht vor jeder Prüfung fest, damit auch ein abgelehnter
+	// Start mit Run, Rolle und Charakter im Log und im Snapshot auftaucht.
+	c.request = request
 	definition, ok := c.registry.Definition(request.RunID)
 	contract, contractOK := definition.RecordingForRole(request.RouteRole)
 	if !ok || !contractOK || request.Character == "" || request.ExpectedClass == "" || request.Difficulty == "" || request.GameVersion == "" || request.SourceCatalogRevision == 0 || request.SourceAssignmentRevision == 0 || !request.WaypointContextConfirmed || !request.BlockingUIClosed || !request.D2RFocused || !request.InputOwnerAvailable {
@@ -100,6 +107,13 @@ func (c *RecordingCoordinator) Start(request RecordingPreflight, state world.Sta
 	if !state.Valid || state.Phase != world.GamePhaseInGame || !state.Identity.Valid || state.Identity.CharacterName != request.Character || !strings.EqualFold(state.Identity.Class.String(), request.ExpectedClass) || state.Area.ID != contract.AllowedStartArea {
 		return c.failLocked(RouteReasonRecordingStartAreaMismatch)
 	}
+	// Freeze promises a Town Portal return. Without a tome that return can never
+	// be cast, so the recording is refused before the operator loses the run. A
+	// truncated container read cannot prove the absence, so it stays permissive
+	// and the safety return fails closed on its own.
+	if !state.ItemsTruncated && !recordingTownPortalAvailable(state) {
+		return c.failLocked(RouteReasonRecordingTownPortalMissing)
+	}
 	fingerprint, err := pathing.BuildLayoutFingerprint(state)
 	if err != nil {
 		return c.failLocked(RouteReasonRecordingPreflightFailed)
@@ -108,7 +122,6 @@ func (c *RecordingCoordinator) Start(request RecordingPreflight, state world.Sta
 	if err != nil {
 		return c.failLocked(RouteReasonRecordingPreflightFailed)
 	}
-	c.request = request
 	c.definition = definition
 	c.contract = contract
 	c.fingerprint = fingerprint
@@ -163,6 +176,12 @@ func (c *RecordingCoordinator) Finish(evidence RecordingTerminalEvidence) (Route
 	c.state = RouteWorkflowFreezing
 	segments, err := c.recorder.Finish()
 	if err != nil {
+		// Ein am Start abgebrochener Lauf ist der häufigste Feldfehler und wird
+		// getrennt gemeldet, damit die UI den Grund erklären kann statt generisch
+		// `route_candidate_invalid` zu zeigen.
+		if errors.Is(err, pathing.ErrRouteRecordingIncomplete) {
+			return RouteCandidate{}, c.failLocked(RouteReasonRecordingRouteTooShort)
+		}
 		return RouteCandidate{}, c.failLocked(RouteReasonCandidateInvalid)
 	}
 	candidateID, err := newCandidateID()
@@ -243,6 +262,24 @@ func (c *RecordingCoordinator) Snapshot() RecordingSnapshot {
 	return RecordingSnapshot{State: c.state, Reason: c.reason, CandidateID: c.candidate.CandidateID, RunID: c.request.RunID}
 }
 
+// recordingTownPortalAvailable reports whether the promised safety return can be
+// cast. Only a readable, non-empty inventory without a tome proves the absence;
+// an empty or unreadable inventory stays permissive because the safety return
+// still fails closed on its own. The caller pairs this with
+// [world.State.ItemsTruncated], which also covers skipped item units.
+func recordingTownPortalAvailable(state world.State) bool {
+	items := state.InventoryItems()
+	if len(items) == 0 {
+		return true
+	}
+	for _, item := range items {
+		if item.Code == "tbk" {
+			return true
+		}
+	}
+	return false
+}
+
 func validateRecordingTerminal(contract tasks.RecordingContract, route pathing.Route, evidence RecordingTerminalEvidence) RouteReason {
 	if evidence.World.Area.ID != contract.TerminalArea || len(route.Segments) == 0 || route.Segments[len(route.Segments)-1].ToAreaID != contract.TerminalArea {
 		return RouteReasonRecordingTerminalAreaMismatch
@@ -315,8 +352,21 @@ func (c *RecordingCoordinator) emergencyCancelLocked() {
 func (c *RecordingCoordinator) failLocked(reason RouteReason) error {
 	c.state = RouteWorkflowFailedSafe
 	c.reason = reason
+	// Ein abgebrochener Vorgang darf nicht spurlos bleiben: ohne diese Zeile
+	// ist im Feld nicht nachvollziehbar, welches Gate zugeschlagen hat.
+	c.log().Warn("guided route workflow failed safe",
+		"reason", reason, "run_id", c.request.RunID, "route_role", c.request.RouteRole,
+		"character", c.request.Character, "candidate_id", c.candidate.CandidateID)
 	c.releaseWorkflowLocked()
 	return fmt.Errorf("%s", reason)
+}
+
+// log returns the injected logger or the process default.
+func (c *RecordingCoordinator) log() *slog.Logger {
+	if c.logger != nil {
+		return c.logger
+	}
+	return slog.Default()
 }
 
 func (c *RecordingCoordinator) releaseWorkflowLocked() {

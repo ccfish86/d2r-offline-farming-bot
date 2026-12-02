@@ -18,7 +18,7 @@
 
 Vor dem Handoff `lower-kurast` kauft Akara Stadt-Schlüssel, wenn der Inventarzähler unter 6 liegt. Ziel ist 12, Stückpreis 45 Gold. Gezählt werden persönliche Stapel mit Code `key` über Stat 70; unlesbare Quantity zählt als 0. `Uber` ist der etablierte D2R-Eigenname für Uber Tristram und die Schlüssel `pk1`–`pk3`; diese Uber-Schlüssel zählen nicht. Der Kauf bleibt Einzel-RMB. Live erhöht jeder Klick den Zähler um 2 und legt oft einen neuen 2er-Stapel an, statt einen vorhandenen 12er-Stapel zu füllen. Der Verifier stoppt, sobald die Summe das Ziel erreicht.
 
-Ohne Schlüssel überspringt `chest_sweep` eine verschlossene Supertruhe mit `chest_locked_no_key` und beendet den Run deswegen nicht. Der produktive 0-Schlüssel-Lauf ist gestrichen, weil Town unter der Schwelle nachkauft.
+Ohne Schlüssel überspringt `chest_sweep` eine verschlossene Supertruhe mit `chest_locked_no_key` und beendet den Run deswegen nicht. Der produktive 0-Schlüssel-Lauf ist gestrichen, weil Town unter der Schwelle nachkauft. Zusätzlich hält das Pickit-Profil `lk-superchests` die Regel `city-keys` (`[name] == key`): auf dem Boden liegengelassene Stadt-Schlüssel werden beim Drop-Fenster mitgenommen. Der Akara-Nachkauf bleibt die Hauptversorgung, weil nicht jeder Hüttenblock Schlüssel fallen lässt.
 
 Der Act-3-Waypoint wählt Lower Kurast (Tab `273,148`, Zeile 5 / `200,342` bei 1280×720) und erwartet Area 79.
 
@@ -42,7 +42,7 @@ Verdeckt ein Monster-Hover die Objektsuche oder das Pickup, folgt genau ein loka
 
 ### Telekinese (Zauberin)
 
-Ist das aktive Profil eine Zauberin (`character_class: sorceress`), öffnen Supertruhen und Gestelle per Telekinese (Skill-ID 43) auf dem Rechtsklick-Slot; alle anderen Klassen laufen wie bisher heran und klicken links. Voraussetzung ist eine Telekinese-Bindung im Charakter-Loadout (`profile_bindings`, OperatorSettings).
+Ist das aktive Profil eine Zauberin (`character_class: sorceress`), öffnen Supertruhen und Gestelle per Telekinese (Skill-ID 43) auf dem Rechtsklick-Slot; alle anderen Klassen laufen wie bisher heran und klicken links. Voraussetzung ist eine Telekinese-Bindung im Charakter-Loadout (`profile_bindings`, OperatorSettings); die Zauberin-Profile führen Telekinese als `optional_skills`, die Taste bleibt also freiwillig. Bestehende Blizzard-/Nova-Configs ohne jede Telekinese-Deklaration ergänzt der Loader beim Start um den optionalen Eintrag (rechter Slot); Pflichtskills und vorhandene Deklarationen bleiben unverändert.
 
 - **Zwei-Tick-Ablauf:** Der Tick bestätigt zuerst den Hover (Cursor bleibt auf dem Objektkörper), dann wählt `EnsureAndCast` den Rechtsklick-Slot. Erst wenn der nächste Snapshot `Player.RightSkillID == 43` zeigt, geht der Rechtsklick raus. Solange die Auswahl läuft, bleibt der Hover stehen (kein neues Mausziel, kein verbrauchter Versuch).
 - **Reichweite:** `pathing.chest.telekinesis_distance_tiles` (Default 18, `0` = 18, negativ = aus, Maximum 40) hebt das Distanz-Gate des Chest-Sweeps an; der Wert kommt als `ChestOperateActions.OperateRangeTiles()` aus dem Adapter, damit der Sweep zwischen Hinlaufen und Operate entscheidet, bevor der erste Klick fällt. Die Drop-Aufnahme selbst bleibt bei der normalen Pickup-Distanz — nach dem Öffnen wird also aufgesammelt wie gehabt.
@@ -52,7 +52,7 @@ Ist das aktive Profil eine Zauberin (`character_class: sorceress`), öffnen Supe
 
 ### Loot und Rückkehr
 
-Pickit-Default `[gems, lk-superchests]`: Pul bis Ber (`r21`–`r30`), alle Juwelen (`[type] == jewl`), kleine und große Zauber (`[type] == scha`, `[type] == lcha`) sowie Elite-Unique und Elite-Set, `keep`. Magische, seltene und Unique-Zauber sind damit abgedeckt; mittlere Zauber (`mcha`) bleiben bewusst außen vor, weil sie keinen Runen-Charm tragen. Nach jedem bestätigten Operate an einer Truhe oder einem Gestell wartet die Pipeline auf Drops und hebt Keep-Treffer auf. Danach setzt sie denselben Hütten-Cluster fort. Town Portal, Kurast Docks, Act-3-Egress, Rogue Encampment, Personal Stash. Bleibt der Charakter nach dem ersten Portal-Klick stabil in Lower Kurast, räumt die gemeinsame Portal-Recovery einmal Gegner im 12-Kachel-Kreis, teleportiert zum gepinnten Portal und klickt es erneut. Nur die Memory-bestätigten Kurast Docks schließen `wait_origin_town` erfolgreich ab.
+Pickit-Default `[gems, lk-superchests]`: Pul bis Ber (`r21`–`r30`), alle Juwelen (`[type] == jewl`), kleine und große Zauber (`[type] == scha`, `[type] == lcha`), Elite-Unique und Elite-Set sowie Stadt-Schlüssel (`[name] == key`), `keep`. Magische, seltene und Unique-Zauber sind damit abgedeckt; mittlere Zauber (`mcha`) bleiben bewusst außen vor, weil sie keinen Runen-Charm tragen. Nach jedem bestätigten Operate an einer Truhe oder einem Gestell wartet die Pipeline auf Drops und hebt Keep-Treffer auf. Danach setzt sie denselben Hütten-Cluster fort. Town Portal, Kurast Docks, Act-3-Egress, Rogue Encampment, Personal Stash. Bleibt der Charakter nach dem ersten Portal-Klick stabil in Lower Kurast, räumt die gemeinsame Portal-Recovery einmal Gegner im 12-Kachel-Kreis, teleportiert zum gepinnten Portal und klickt es erneut. Nur die Memory-bestätigten Kurast Docks schließen `wait_origin_town` erfolgreich ab.
 
 ## Datenmodell
 

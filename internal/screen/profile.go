@@ -35,14 +35,10 @@ type Menu struct {
 	Difficulty     [3]image.Point // [normal, nightmare, hell].
 	PlayAnchorRect image.Rectangle
 	DiaglogRect    image.Rectangle // Schwierigkeitsdialog-Anker.
-	// Charakter-Auswahl-Anker (210×60 in 720p) und Zeilenraster.
-	CharacterAnchorRect  image.Rectangle
-	CharacterAnchorSize  image.Point
-	CharacterRowStride   int
-	CharacterNameRegion  image.Rectangle // Vergleichsregion innerhalb des geernteten Ankers.
-	CharacterVisibleRows int
-	CharacterBorderWidth int
-	CharacterBorderRatio int
+	// CharacterAnchorSize ist die Ablagegröße des Charakter-Ankers (210×60 in
+	// 720p). Die markierte Zeile selbst wird aus dem Screenshot bestimmt und
+	// nicht mehr über ein festes Zeilenraster.
+	CharacterAnchorSize image.Point
 }
 
 // Town hält die festen Town-Klickpunkte (Konfiguration gedeckte Raster ausgenommen).
@@ -82,13 +78,7 @@ var profile720 = Profile{
 		PlayAnchorRect: image.Rect(538, 624, 741, 671),
 		DiaglogRect:    image.Rect(550, 245, 730, 420),
 
-		CharacterAnchorRect:  image.Rect(1035, 48, 1245, 108),
-		CharacterAnchorSize:  image.Pt(210, 60),
-		CharacterRowStride:   60,
-		CharacterNameRegion:  image.Rect(4, 17, 154, 36),
-		CharacterVisibleRows: 9,
-		CharacterBorderWidth: 4,
-		CharacterBorderRatio: 3,
+		CharacterAnchorSize: image.Pt(210, 60),
 	},
 	Town: Town{
 		CharsiRepairAll: image.Pt(390, 510),
@@ -173,12 +163,6 @@ func (p Profile) DifficultyPoint(index int) (image.Point, bool) {
 	return p.Menu.Difficulty[index], true
 }
 
-// CharacterRowRect gibt den Anker-Rechteck für die sichtbare Auswahlzeile row (0-basiert).
-func (p Profile) CharacterRowRect(row int) image.Rectangle {
-	offsetY := row * p.Menu.CharacterRowStride
-	return p.Menu.CharacterAnchorRect.Add(image.Pt(0, offsetY))
-}
-
 // WaypointTabX gibt die Tab-X für einen Akt (1..5).
 func (p Profile) WaypointTabX(act int) int {
 	if act < 1 || act >= len(p.Waypoint.ActTabX) {
@@ -217,13 +201,7 @@ func scaleProfile(base Profile, s float64, size image.Point, subdir string) Prof
 			PlayAnchorRect: rc(base.Menu.PlayAnchorRect),
 			DiaglogRect:    rc(base.Menu.DiaglogRect),
 
-			CharacterAnchorRect:  rc(base.Menu.CharacterAnchorRect),
-			CharacterAnchorSize:  pt(base.Menu.CharacterAnchorSize),
-			CharacterRowStride:   sc(base.Menu.CharacterRowStride),
-			CharacterNameRegion:  rc(base.Menu.CharacterNameRegion),
-			CharacterVisibleRows: base.Menu.CharacterVisibleRows,
-			CharacterBorderWidth: sc(base.Menu.CharacterBorderWidth),
-			CharacterBorderRatio: base.Menu.CharacterBorderRatio,
+			CharacterAnchorSize: pt(base.Menu.CharacterAnchorSize),
 		},
 		Town: Town{
 			CharsiRepairAll: pt(base.Town.CharsiRepairAll),

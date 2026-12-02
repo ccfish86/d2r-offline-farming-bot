@@ -287,6 +287,12 @@ const (
 	RouteReasonRecordingBossDead RouteReason = "recording_boss_dead"
 	// RouteReasonRecordingEndpointTooFar rejects endpoints outside target tolerance.
 	RouteReasonRecordingEndpointTooFar RouteReason = "recording_endpoint_too_far"
+	// RouteReasonRecordingTownPortalMissing rejects a start whose promised safety
+	// return could never be cast because the inventory holds no town portal tome.
+	RouteReasonRecordingTownPortalMissing RouteReason = "recording_town_portal_missing"
+	// RouteReasonRecordingRouteTooShort rejects a freeze whose samples never formed
+	// a route segment because the operator stopped almost where they started.
+	RouteReasonRecordingRouteTooShort RouteReason = "recording_route_too_short"
 	// RouteReasonCandidateInvalid rejects malformed candidate content or state.
 	RouteReasonCandidateInvalid RouteReason = "route_candidate_invalid"
 	// RouteReasonCandidateChanged rejects a changed immutable candidate hash.

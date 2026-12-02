@@ -512,6 +512,11 @@ func validateProfileBindingsWithSource(cfg *config.Config, bindings configBindin
 				return fmt.Errorf("%s profile skill %q: %w", scope, action.Skill, err)
 			}
 			if _, err := bindings.Resolve(skillID); err != nil {
+				// Einzeln optionale Hook-Skills (z. B. Statikfeld) dürfen fehlen;
+				// der Executor lässt dann nur die betroffene Aktion aus.
+				if profileOptionalSkill(profileCfg, action.Skill) {
+					continue
+				}
 				return fmt.Errorf("%s requires %s binding: %w", scope, action.Skill, err)
 			}
 		}

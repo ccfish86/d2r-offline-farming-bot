@@ -25,9 +25,11 @@ func (s *strategy) ProfileID() string { return ID }
 // RunID liefert die registrierte Route.
 func (s *strategy) RunID() string { return s.runID }
 
-// RequiredSkills liefert die sechs Pflichtskills für Preflight und Bindings.
+// RequiredSkills liefert die Pflichtskills für Preflight und Bindings.
+// Eisrüstung, Energieschild, Statikfeld und Telekinese sind einzeln optional und
+// fehlen bewusst; der Field-Ready-Prebuff überspringt ungebundene Buffs.
 func (s *strategy) RequiredSkills() []string {
-	return []string{"teleport", "town_portal", "nova", "static_field", "frozen_armor", "energy_shield"}
+	return []string{"teleport", "town_portal", "nova"}
 }
 
 // RequiresRouteClear erlaubt Reisekampf nur in Summoner und Kuh-Level.

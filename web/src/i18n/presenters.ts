@@ -102,6 +102,10 @@ const routeReasonKeys = {
   recording_preflight_failed: "routes.reasons.recording_preflight_failed",
   recording_start_area_mismatch: "routes.reasons.recording_start_area_mismatch",
   recording_terminal_area_mismatch: "routes.reasons.recording_terminal_area_mismatch",
+  recording_route_too_short: "routes.reasons.recording_route_too_short",
+  recording_town_portal_missing: "routes.reasons.recording_town_portal_missing",
+  recording_timeout: "routes.reasons.recording_timeout",
+  recording_conflict: "routes.reasons.route_workflow_active",
   recording_boss_missing: "routes.reasons.recording_boss_missing",
   recording_object_missing: "routes.reasons.recording_object_missing",
   recording_boss_dead: "routes.reasons.recording_boss_dead",
@@ -120,6 +124,9 @@ const routeReasonKeys = {
   cow_sweep_route_stale: "routes.reasons.cow_sweep_route_stale",
   route_set_binding_mismatch: "routes.reasons.route_set_binding_mismatch",
   route_candidate_changed: "routes.reasons.route_candidate_changed",
+  route_candidate_invalid: "routes.reasons.route_candidate_invalid",
+  route_workflow_failed: "routes.reasons.route_workflow_failed",
+  route_workflow_cancelled: "routes.reasons.route_workflow_cancelled",
 } as const;
 
 export function presentRouteReason(code: string, t: AppTranslator): string {

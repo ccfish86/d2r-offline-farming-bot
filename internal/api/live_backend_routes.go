@@ -545,7 +545,7 @@ func (b *LiveBackend) StartRouteWorkflow(request RouteWorkflowRequest) (RouteWor
 				b.routeWorkflow.Reason = "route_workflow_cancelled"
 			} else {
 				b.routeWorkflow.State = string(app.RouteWorkflowFailedSafe)
-				b.routeWorkflow.Reason = "route_workflow_failed"
+				b.routeWorkflow.Reason = routeWorkflowFailureReason(runErr)
 			}
 		} else {
 			b.routeWorkflow.State = string(app.RouteWorkflowCompleted)
@@ -557,6 +557,26 @@ func (b *LiveBackend) StartRouteWorkflow(request RouteWorkflowRequest) (RouteWor
 		b.publisher.Publish(routeWorkflowEvent("route_workflow_changed", completed))
 	}()
 	return snapshot, nil
+}
+
+// routeWorkflowFailureReason surfaces the coordinator's concrete reason code so
+// the UI can explain the rejected gate. The runtime wraps that code as the
+// leading token of its error (`<reason>: <cause>`); anything else falls back to
+// the generic failure reason.
+func routeWorkflowFailureReason(err error) string {
+	text := strings.TrimSpace(err.Error())
+	if index := strings.IndexByte(text, ':'); index > 0 {
+		text = text[:index]
+	}
+	if text == "" {
+		return "route_workflow_failed"
+	}
+	for _, char := range text {
+		if (char < 'a' || char > 'z') && (char < '0' || char > '9') && char != '_' {
+			return "route_workflow_failed"
+		}
+	}
+	return text
 }
 
 // FinishRouteWorkflow submits the same one-shot finish intent as F9.

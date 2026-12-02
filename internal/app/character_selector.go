@@ -14,21 +14,9 @@ import (
 )
 
 const (
-	characterSelectionSettle           = 350 * time.Millisecond
-	characterScreenAnchorMargin        = 0.04
-	characterNameAnchorMaxDifference   = 0.25
-	characterNameAnchorBrightThreshold = 140
-	characterNameAnchorShiftRadius     = 3
-	characterSelectionRowStride        = 60
-	characterSelectionVisibleRows      = 9
-	characterSelectionBorderWidth      = 4
-	characterSelectionBorderRatio      = 3
+	characterSelectionSettle    = 350 * time.Millisecond
+	characterScreenAnchorMargin = 0.04
 )
-
-// characterNameAnchorRegion excludes the mutable title, level and class lines
-// from the 210x60 evidence. The save name is the stable, catalog-unique UI
-// identity; Memory still confirms both name and class after game entry.
-var characterNameAnchorRegion = image.Rect(4, 17, 154, 36)
 
 type characterScreenAmbiguousError struct {
 	playScore   float64
@@ -106,23 +94,22 @@ func (rt *Runtime) ApplyCharacterSelection(ctx context.Context, request Characte
 	if !ok {
 		return fmt.Errorf("character class %q is unsupported", request.ExpectedClass)
 	}
-	selectedRect, err := rt.navigateOfflineCharacter(ctx, character, request.AnchorPath, request.CharacterCount)
-	if err != nil {
+	if err := rt.navigateOfflineCharacter(ctx, character, request.AnchorPath, request.CharacterCount); err != nil {
 		return err
 	}
-	return rt.runOfflineDifficultyForCharacter(ctx, difficulty, character, expectedClass, true, selectedRect)
+	return rt.runOfflineDifficultyForCharacter(ctx, difficulty, character, expectedClass, true)
 }
 
-func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anchorPath string, characterCount int) (image.Rectangle, error) {
+func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anchorPath string, characterCount int) error {
 	ctrl, ok := rt.Input.(offlineDifficultyController)
 	if !ok {
-		return image.Rectangle{}, fmt.Errorf("character selection: controller lacks click or screenshot support")
+		return fmt.Errorf("character selection: controller lacks click or screenshot support")
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	hotkeys, err := rt.startHotkeys(ctx)
 	if err != nil {
-		return image.Rectangle{}, err
+		return err
 	}
 	defer rt.stopHotkeys(cancel)
 	state := &runState{}
@@ -132,13 +119,15 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 		rt.Input.Unbind()
 		_ = rt.Process.Detach()
 	}()
-	// target, play und dialog hängen vom Auflösungsprofil ab. Das Profil darf erst
+	// play und dialog hängen vom Auflösungsprofil ab. Das Profil darf erst
 	// nach dem ersten erfolgreichen Fenster-Bind im Loop aufgelöst werden:
 	// ApplyCharacterSelection läuft ausschließlich direkt nach stopMonitor(), das
 	// Input.Unbind und Process.Detach abgeschlossen hat – ein Profil-Gate vor dem
 	// Loop würde daher in jedem Fall mit "input window not bound" fehlschlagen,
 	// bevor runTick und ensureVisibleInputWindow im Loop das Fenster neu binden.
-	var target, play, dialog screenAnchor
+	// Die markierte Zeile selbst wird nicht über ein Profilraster gesucht,
+	// sondern pro Screenshot aus dem goldenen Auswahlrahmen bestimmt.
+	var play, dialog screenAnchor
 	machine := &characterNavigationMachine{characterCount: characterCount}
 	nextCapture := time.Time{}
 	startedAt := time.Now()
@@ -146,7 +135,7 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 	for {
 		select {
 		case <-ctx.Done():
-			return image.Rectangle{}, canceledInputOperationError(ctx, ctrl.Status(), rt.Config.Input.StopHotkey)
+			return canceledInputOperationError(ctx, ctrl.Status(), rt.Config.Input.StopHotkey)
 		case event := <-hotkeys:
 			rt.handleHotkeyEvent(event, cancel)
 		case <-ticker.C:
@@ -154,12 +143,12 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 				current := rt.World.Current()
 				rt.Log.Error("character selection timeout", "phase", current.Phase, "valid", current.Valid, "bound", rt.Input.Bound(), "focused", focused)
 				if !rt.Input.Bound() {
-					return image.Rectangle{}, fmt.Errorf("character selection timeout: d2r window has no usable client area")
+					return fmt.Errorf("character selection timeout: d2r window has no usable client area")
 				}
-				return image.Rectangle{}, fmt.Errorf("character selection timeout")
+				return fmt.Errorf("character selection timeout")
 			}
 			if err := rt.runTick(ctx, state); err != nil && !errors.Is(err, context.Canceled) {
-				return image.Rectangle{}, fmt.Errorf("character selection poll: %w", err)
+				return fmt.Errorf("character selection poll: %w", err)
 			}
 			rt.ensureVisibleInputWindow()
 			current := rt.World.Current()
@@ -168,23 +157,19 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 			}
 			profile, err := validateOfflineExitWindow(ctrl)
 			if err != nil {
-				return image.Rectangle{}, fmt.Errorf("character selection: %w", err)
+				return fmt.Errorf("character selection: %w", err)
 			}
 			// Config.ResolvePath uses paths.config_dir, matching the production anchor root.
-			target = screenAnchor{
-				name: "selected_character", path: resolveCharacterAnchorPath(rt.Config, profile, anchorPath), rect: profile.Menu.CharacterAnchorRect,
-				comparisonRegion: profile.Menu.CharacterNameRegion, maxMeanDifference: characterNameAnchorMaxDifference,
-				brightThreshold: characterNameAnchorBrightThreshold, brightShiftRadius: characterNameAnchorShiftRadius,
-			}
+			selectedAnchorPath := resolveCharacterAnchorPath(rt.Config, profile, anchorPath)
 			play = screenAnchor{name: "active_play", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "character-play.png")), rect: profile.Menu.PlayAnchorRect}
 			dialog = screenAnchor{name: "difficulty_dialog", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "difficulty-dialog.png")), rect: profile.Menu.DiaglogRect}
 			status := ctrl.Status()
 			if !status.Enabled || status.Paused || status.Stopped {
-				return image.Rectangle{}, fmt.Errorf("character selection requires enabled, unpaused input")
+				return fmt.Errorf("character selection requires enabled, unpaused input")
 			}
 			if !focused {
 				if err := ctrl.Focus(); err != nil {
-					return image.Rectangle{}, fmt.Errorf("focus before character screen verification: %w", err)
+					return fmt.Errorf("focus before character screen verification: %w", err)
 				}
 				focused = true
 				// Save & Exit reaches Memory `menu` before the character screen is
@@ -195,7 +180,7 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 			}
 			capture, err := ctrl.CaptureClient()
 			if err != nil {
-				return image.Rectangle{}, fmt.Errorf("character selection capture: %w", err)
+				return fmt.Errorf("character selection capture: %w", err)
 			}
 			if verifyErr := verifyCharacterScreenCapture(capture, play, dialog); verifyErr != nil {
 				var ambiguous *characterScreenAmbiguousError
@@ -207,39 +192,37 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 					nextCapture = time.Now().Add(characterSelectionSettle)
 					continue
 				}
-				return image.Rectangle{}, verifyErr
+				return verifyErr
 			}
 			targetMatched := false
 			if machine.homeSent {
-				target.rect = characterSelectionRowRect(profile, machine.downSteps)
-				targetScore, targetErr := matchScreenAnchor(capture, target)
-				if targetErr != nil {
-					return image.Rectangle{}, targetErr
+				// Der goldene Auswahlrahmen liefert die markierte Zeile; deren
+				// Namensband wird mit der Katalogvorlage verglichen. Damit ist die
+				// Erkennung unabhängig von Auflösung, Fensterskalierung und UI-Mod.
+				difference, differenceErr := matchSelectedCharacterName(capture, selectedAnchorPath)
+				if differenceErr != nil {
+					return differenceErr
 				}
-				borderMatched, borderErr := matchSelectedCharacterBorder(capture, target)
-				if borderErr != nil {
-					return image.Rectangle{}, borderErr
-				}
-				targetMatched = targetScore <= target.maximumMeanDifference() && borderMatched
+				targetMatched = difference <= characterNameMaxDifference
 			}
 			action, actionErr := machine.tick(targetMatched)
 			if actionErr != nil {
-				return image.Rectangle{}, actionErr
+				return actionErr
 			}
 			switch action {
 			case characterNavigationHome:
 				if err := ctrl.PressKey("home"); err != nil {
-					return image.Rectangle{}, fmt.Errorf("select first offline character: %w", err)
+					return fmt.Errorf("select first offline character: %w", err)
 				}
 				nextCapture = time.Now().Add(characterSelectionSettle)
 			case characterNavigationDown:
 				if err := ctrl.PressKey("down"); err != nil {
-					return image.Rectangle{}, fmt.Errorf("select next offline character: %w", err)
+					return fmt.Errorf("select next offline character: %w", err)
 				}
 				nextCapture = time.Now().Add(characterSelectionSettle)
 			case characterNavigationComplete:
 				rt.Log.Info("offline character selected", "character", character, "home", true, "down_steps", machine.downSteps)
-				return target.rect, nil
+				return nil
 			}
 		}
 	}
@@ -254,47 +237,6 @@ func resolveCharacterAnchorPath(cfg *config.Config, profile screen.Profile, anch
 		return anchorPath
 	}
 	return cfg.ResolvePath(filepath.Join(profile.TemplatesSubdir, "characters", filepath.Base(anchorPath)))
-}
-
-func characterSelectionRowRect(profile screen.Profile, downSteps int) image.Rectangle {
-	if downSteps < 0 {
-		downSteps = 0
-	}
-	if downSteps >= profile.Menu.CharacterVisibleRows {
-		downSteps = profile.Menu.CharacterVisibleRows - 1
-	}
-	return profile.CharacterRowRect(downSteps)
-}
-
-func matchSelectedCharacterBorder(actual image.Image, anchor screenAnchor) (bool, error) {
-	expected, err := loadScreenAnchor(actual, anchor, image.Rect(0, 0, anchor.rect.Dx(), anchor.rect.Dy()))
-	if err != nil {
-		return false, err
-	}
-	expectedGold := countCharacterBorderGold(expected, expected.Bounds())
-	actualGold := countCharacterBorderGold(actual, anchor.rect)
-	if expectedGold == 0 {
-		return false, fmt.Errorf("%s screen anchor contains no selected border", anchor.name)
-	}
-	return actualGold*characterSelectionBorderRatio >= expectedGold, nil
-}
-
-func countCharacterBorderGold(value image.Image, rect image.Rectangle) int {
-	count := 0
-	for y := rect.Min.Y; y < rect.Max.Y; y++ {
-		for x := rect.Min.X; x < rect.Max.X; x++ {
-			localX, localY := x-rect.Min.X, y-rect.Min.Y
-			if localX >= characterSelectionBorderWidth && localX < rect.Dx()-characterSelectionBorderWidth &&
-				localY >= characterSelectionBorderWidth && localY < rect.Dy()-characterSelectionBorderWidth {
-				continue
-			}
-			r, g, b, _ := value.At(x, y).RGBA()
-			if r >= 120*0x101 && g >= 80*0x101 && r*10 > b*13 && g*10 > b*11 {
-				count++
-			}
-		}
-	}
-	return count
 }
 
 func verifyCharacterScreenCapture(capture image.Image, play, dialog screenAnchor) error {
