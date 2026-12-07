@@ -324,7 +324,11 @@ type LootScanResult struct {
 	InventoryFull               bool
 	NextTarget                  LootTarget
 	HasTarget                   bool
-	TelemetryFailed             bool
+	// ItemsUnverified reports that the item walk skipped units. A scan without
+	// a candidate then cannot prove an empty floor, so looting must not end on
+	// the regular no-target threshold.
+	ItemsUnverified bool
+	TelemetryFailed bool
 }
 
 // LootTarget is the frozen ground item selected for pickup.

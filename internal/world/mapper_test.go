@@ -52,6 +52,11 @@ func TestFromSnapshotCarriesItemTruncation(t *testing.T) {
 	if state := FromSnapshot(snap); !state.ItemsTruncated {
 		t.Fatal("ItemsTruncated not mapped from unreadable item units")
 	}
+	// Der Pickup-Scan braucht den Zähler selbst: Container-Truncation kann kein
+	// Boden-Item verbergen, eine übersprungene Unit schon.
+	if state := FromSnapshot(snap); state.UnreadableItemUnits != 1 {
+		t.Fatalf("UnreadableItemUnits = %d, want 1", state.UnreadableItemUnits)
+	}
 }
 
 func TestFromSnapshotValid(t *testing.T) {

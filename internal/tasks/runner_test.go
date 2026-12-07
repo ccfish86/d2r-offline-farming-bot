@@ -2090,6 +2090,35 @@ func TestCountessLootDoesNotFinishOnTransientNoTargetScan(t *testing.T) {
 	}
 }
 
+func TestCountessLootKeepsScanningWhileItemWalkIsUnverified(t *testing.T) {
+	lootActions := &mockLootActions{scans: make([]LootScanResult, lootUnverifiedStableTicks)}
+	for i := range lootActions.scans {
+		lootActions.scans[i] = LootScanResult{GroundItemCount: 1, ItemsUnverified: true}
+	}
+	r := NewRunner(config.NewLogger("error"), RunSelection{Run: "countess", Phase: RunPhaseLootAndReturn}, killRunConfig(), Deps{
+		Loot:    lootActions,
+		Actions: &mockRunActions{},
+		Portal:  &mockTownPortalActions{},
+		Stash:   &mockPersonalStashActions{},
+	})
+	r.started = true
+	r.outcome = RunOutcomeRunning
+	r.tracker.begin(pipelineStepScanLoot, time.Now(), time.Second)
+	r.run.onStepEnter(pipelineStepScanLoot)
+
+	now := time.Now()
+	for i := 1; i < lootUnverifiedStableTicks; i++ {
+		res := r.Tick(context.Background(), cellar5State(), now.Add(time.Duration(i)*time.Millisecond))
+		if res.Step != pipelineStepScanLoot || res.Outcome != RunOutcomeRunning {
+			t.Fatalf("unverified scan %d = %+v, want scan_loot running", i, res)
+		}
+	}
+	res := r.Tick(context.Background(), cellar5State(), now.Add(time.Duration(lootUnverifiedStableTicks)*time.Millisecond))
+	if res.Step != pipelineStepCastTownPortal || res.Outcome != RunOutcomeRunning {
+		t.Fatalf("bounded tick = %+v, want cast_town_portal after %d unverified scans", res, lootUnverifiedStableTicks)
+	}
+}
+
 func TestCountessLootTelemetryFailureAbortsBeforePickup(t *testing.T) {
 	lootActions := &mockLootActions{scans: []LootScanResult{{TelemetryFailed: true}}}
 	r := NewRunner(config.NewLogger("error"), RunSelection{Run: "countess", Phase: RunPhaseLootAndReturn}, killRunConfig(), Deps{Loot: lootActions})

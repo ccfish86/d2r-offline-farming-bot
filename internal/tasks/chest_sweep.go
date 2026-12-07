@@ -565,7 +565,7 @@ func (c *runPipeline) tickChestPickup(deps pipelineChestDeps, w world.State, now
 	}
 	if scan.InventoryFull || !scan.HasTarget {
 		c.chest.lootNoTargetTicks++
-		if scan.InventoryFull || c.chest.lootNoTargetTicks >= lootNoTargetStableTicks {
+		if scan.InventoryFull || c.chest.lootNoTargetTicks >= lootNoTargetThreshold(scan) {
 			c.finishChestObjectLoot()
 		}
 		return stepResult{}

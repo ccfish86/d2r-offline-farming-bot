@@ -2,12 +2,12 @@ package app
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/config"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/pathing"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/tasks"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/town"
 )
@@ -99,14 +99,8 @@ func ResolveSessionPlan(cfg *config.Config, opts Options) (SessionPlan, error) {
 		return SessionPlan{}, fmt.Errorf("session town graph: %w", graphErr)
 	}
 	configDirectory := filepath.Dir(cfg.LoadedFrom)
-	for _, template := range []string{
-		filepath.Join(configDirectory, "ui", "character-play.png"),
-		filepath.Join(configDirectory, "ui", "difficulty-dialog.png"),
-		filepath.Join(configDirectory, "ui", "characters", strings.ToLower(character)+"-selected.png"),
-	} {
-		if _, statErr := os.Stat(template); statErr != nil {
-			return SessionPlan{}, fmt.Errorf("session UI anchor %q: %w", template, statErr)
-		}
+	if !sessionUITemplatesReady(configDirectory, strings.ToLower(character)+"-selected.png") {
+		return SessionPlan{}, fmt.Errorf("session UI templates for character %q are missing or have the wrong size in every supported resolution", character)
 	}
 	profiles, err := NewPickitProfileService(cfg.ResolvePath(filepath.Join("pickit", "profiles")))
 	if err != nil {
@@ -131,6 +125,27 @@ func ResolveSessionPlan(cfg *config.Config, opts Options) (SessionPlan, error) {
 		return SessionPlan{}, err
 	}
 	return plan, nil
+}
+
+// sessionUITemplatesReady prüft Play-, Dialog- und Charakter-Vorlage im ersten
+// vollständig vorhandenen Auflösungsprofil. Die Vorlagen liegen je Fenstergröße
+// unter `ui` (1280×720) bzw. `ui-1080` (1920×1080); eine fest verdrahtete
+// 720p-Prüfung lehnte Charaktere ab, deren Anker nur in 1080p aufgenommen wurde,
+// obwohl der Selector sein Profil nach der tatsächlichen Clientgröße wählt.
+func sessionUITemplatesReady(configDirectory, characterFile string) bool {
+	for _, profile := range screen.Supported() {
+		subdir := profile.TemplatesSubdir
+		if !validPNGSize(filepath.Join(configDirectory, subdir, "character-play.png"), profile.Menu.PlayAnchorRect.Size()) {
+			continue
+		}
+		if !validPNGSize(filepath.Join(configDirectory, subdir, "difficulty-dialog.png"), profile.Menu.DiaglogRect.Size()) {
+			continue
+		}
+		if validCharacterAnchorPNG(filepath.Join(configDirectory, subdir, "characters", characterFile)) {
+			return true
+		}
+	}
+	return false
 }
 
 func resolveSessionAvailabilityContext(cfg *config.Config, opts Options, character string) (RunAvailabilityContext, error) {

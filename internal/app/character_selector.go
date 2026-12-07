@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/draw"
 	"path/filepath"
 	"time"
 
@@ -16,6 +17,10 @@ import (
 const (
 	characterSelectionSettle    = 350 * time.Millisecond
 	characterScreenAnchorMargin = 0.04
+	// characterRowDiagnosticSteps begrenzt die Fehleraufnahmen eines
+	// Auswahlversuchs. Der Fehlschlag tritt beim Durchschalten der Liste auf;
+	// die ersten Schritte zeigen die markierte Zeile und damit den Grund.
+	characterRowDiagnosticSteps = 6
 )
 
 type characterScreenAmbiguousError struct {
@@ -132,6 +137,11 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 	nextCapture := time.Time{}
 	startedAt := time.Now()
 	focused := false
+	// Je Auswahlversuch wird für die ersten Schritte je eine Aufnahme des
+	// Charakterpanels abgelegt. Der goldene Rahmen allein reicht als Beleg nicht:
+	// fehlt er, entscheidet erst das Bild, ob D2R gar keine Zeile markiert hat
+	// oder ob die Markierung nur anders gezeichnet wird.
+	diagnosticSteps := make(map[int]bool, characterRowDiagnosticSteps)
 	for {
 		select {
 		case <-ctx.Done():
@@ -199,11 +209,24 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 				// Der goldene Auswahlrahmen liefert die markierte Zeile; deren
 				// Namensband wird mit der Katalogvorlage verglichen. Damit ist die
 				// Erkennung unabhängig von Auflösung, Fensterskalierung und UI-Mod.
-				difference, differenceErr := matchSelectedCharacterName(capture, selectedAnchorPath)
+				difference, frame, differenceErr := matchSelectedCharacterRow(capture, selectedAnchorPath)
 				if differenceErr != nil {
 					return differenceErr
 				}
 				targetMatched = difference <= characterNameMaxDifference
+				if !targetMatched {
+					// Diagnose: der Rahmen macht unterscheidbar, ob der Bildschirm gar
+					// keine markierte Zeile zeigt (image.Rectangle{} = kein Goldrahmen)
+					// oder ob die markierte Zeile einen anderen Namen trägt — ohne diese
+					// Angabe bleibt "character_selection_unconfirmed" nach dem Durchlauf
+					// ohne Anhaltspunkt. Nur der Fehlerfall wird geloggt, damit eine
+					// gelungene Auswahl keine Zeile pro Vergleich erzeugt.
+					rt.Log.Info("offline character row not matched", "character", character, "anchor", selectedAnchorPath, "down_steps", machine.downSteps, "difference", difference, "frame", frame)
+					if !diagnosticSteps[machine.downSteps] && machine.downSteps < characterRowDiagnosticSteps {
+						diagnosticSteps[machine.downSteps] = true
+						rt.storeCharacterRowDiagnostic(machine.downSteps, capture)
+					}
+				}
 			}
 			action, actionErr := machine.tick(targetMatched)
 			if actionErr != nil {
@@ -226,6 +249,25 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 			}
 		}
 	}
+}
+
+// storeCharacterRowDiagnostic legt die rechte Bildhälfte ab, in der die
+// Charakterliste steht. Der Ausschnitt verändert die Rahmenfarben nicht und
+// bleibt klein genug für jeden fehlgeschlagenen Schritt.
+func (rt *Runtime) storeCharacterRowDiagnostic(step int, capture image.Image) {
+	if rt.Config.DataRoot == "" {
+		return
+	}
+	bounds := capture.Bounds()
+	crop := image.Rect(bounds.Min.X+bounds.Dx()*11/20, bounds.Min.Y, bounds.Max.X, bounds.Max.Y)
+	panel := image.NewRGBA(image.Rect(0, 0, crop.Dx(), crop.Dy()))
+	draw.Draw(panel, panel.Bounds(), capture, crop.Min, draw.Src)
+	path, err := saveScreenAnchorPNG(filepath.Join(rt.Config.DataRoot, "diagnostics", "character-select"), fmt.Sprintf("step%02d-character-row", step), time.Now().UTC(), panel)
+	if err != nil {
+		rt.Log.Warn("character row diagnostic failed", "error", err, "step", step)
+		return
+	}
+	rt.Log.Info("character row diagnostic stored", "path", path, "step", step)
 }
 
 // resolveCharacterAnchorPath bildet den Katalog-Ankerpfad auf das aktive

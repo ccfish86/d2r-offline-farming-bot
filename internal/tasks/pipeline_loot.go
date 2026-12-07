@@ -76,7 +76,7 @@ func (c *runPipeline) tickLoot(deps pipelineLootDeps, step string, w world.State
 		}
 		c.loot.lootScanHasTarget = false
 		c.loot.lootNoTargetTicks++
-		if c.loot.lootNoTargetTicks >= lootNoTargetStableTicks {
+		if c.loot.lootNoTargetTicks >= lootNoTargetThreshold(scan) {
 			return stepResult{complete: true}
 		}
 		return stepResult{}
@@ -110,7 +110,7 @@ func (c *runPipeline) tickLoot(deps pipelineLootDeps, step string, w world.State
 					}
 					if !scan.HasTarget {
 						c.loot.lootNoTargetTicks++
-						if c.loot.lootNoTargetTicks >= lootNoTargetStableTicks {
+						if c.loot.lootNoTargetTicks >= lootNoTargetThreshold(scan) {
 							return stepResult{complete: true}
 						}
 						return stepResult{}
@@ -192,6 +192,16 @@ func (c *runPipeline) tickLoot(deps pipelineLootDeps, step string, w world.State
 	default:
 		return stepResult{failed: true, reason: "unknown_step"}
 	}
+}
+
+// lootNoTargetThreshold returns how many consecutive no-target scans may close
+// the loot phase. A scan that skipped item units cannot prove an empty floor, so
+// it gets the longer, still bounded grace instead of ending looting early.
+func lootNoTargetThreshold(scan LootScanResult) int {
+	if scan.ItemsUnverified {
+		return lootUnverifiedStableTicks
+	}
+	return lootNoTargetStableTicks
 }
 
 func (c *runPipeline) lootAreaGuard(w world.State) stepResult {

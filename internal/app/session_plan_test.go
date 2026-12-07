@@ -1,10 +1,12 @@
 package app
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/config"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/pathing"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/tasks"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/telemetry"
 )
@@ -138,6 +140,29 @@ func TestResolveSessionPlanRejectsRouteDifficultyMismatch(t *testing.T) {
 	cfg.Session.Difficulty = "hell"
 	if _, err := ResolveSessionPlan(cfg, Options{SessionInspect: true}); err == nil {
 		t.Fatal("expected route difficulty mismatch")
+	}
+}
+
+func TestSessionUITemplatesReadyUsesMatchingResolutionProfile(t *testing.T) {
+	configDirectory := t.TempDir()
+	var profile screen.Profile
+	for _, candidate := range screen.Supported() {
+		if candidate.TemplatesSubdir == "ui-1080" {
+			profile = candidate
+		}
+	}
+	if profile.Size.X == 0 {
+		t.Fatal("expected a 1080p resolution profile")
+	}
+	writeCatalogPNG(t, filepath.Join(configDirectory, profile.TemplatesSubdir, "character-play.png"), profile.Menu.PlayAnchorRect.Dx(), profile.Menu.PlayAnchorRect.Dy())
+	writeCatalogPNG(t, filepath.Join(configDirectory, profile.TemplatesSubdir, "difficulty-dialog.png"), profile.Menu.DiaglogRect.Dx(), profile.Menu.DiaglogRect.Dy())
+	writeCatalogPNG(t, filepath.Join(configDirectory, profile.TemplatesSubdir, "characters", "ws-selected.png"), profile.Menu.CharacterAnchorSize.X, profile.Menu.CharacterAnchorSize.Y)
+
+	if !sessionUITemplatesReady(configDirectory, "ws-selected.png") {
+		t.Fatal("anchor recorded only for 1920×1080 was rejected")
+	}
+	if sessionUITemplatesReady(configDirectory, "missing-selected.png") {
+		t.Fatal("missing character anchor was accepted")
 	}
 }
 

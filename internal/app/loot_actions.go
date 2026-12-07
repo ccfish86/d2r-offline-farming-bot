@@ -172,6 +172,7 @@ func (a *lootActionsAdapter) scan(state world.State, routeKeepOnly bool, maxDist
 		CandidateCount:              countPickupCandidatesForMode(state, report, a.skipped, routeKeepOnly, maxDistanceTiles) + supplyCandidateCount,
 		InventoryFullCandidateCount: countInventoryFullCandidatesForMode(state, report, routeKeepOnly, maxDistanceTiles),
 		HasTarget:                   found,
+		ItemsUnverified:             state.UnreadableItemUnits > 0,
 	}
 	result.InventoryFull = result.InventoryFullCandidateCount > 0
 	if found {
@@ -186,6 +187,7 @@ func (a *lootActionsAdapter) scan(state world.State, routeKeepOnly bool, maxDist
 		"blocked_candidate_count", countBlockedPickupCandidates(report),
 		"inventory_full_candidate_count", result.InventoryFullCandidateCount,
 		"inventory_full", result.InventoryFull,
+		"item_units_unreadable", state.UnreadableItemUnits,
 		"has_target", result.HasTarget,
 	)
 	if result.InventoryFull {

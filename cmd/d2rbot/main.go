@@ -377,9 +377,13 @@ func runDesktopAPI(cfg *config.Config, rt *app.Runtime, operatorSettings *app.Op
 	}
 	// Mod-Manager wie D2RMM legen Offline-Saves unter mods\<-mod-Slot> ab; die Commandline
 	// des laufenden Spiels ist deshalb Teil der autoritativen Saveverzeichnis-Auflösung.
+	// Backend-Katalog und Queue-Units teilen den Resolver, damit der einmal erkannte
+	// Mod-Slot auch nach einem Detach aus dem Cache weiter gilt.
+	saveDirectoryResolver := app.SaveDirectoryResolverFor(cfg, nil)
 	if modSource, ok := rt.Process.(app.ModArgumentSource); ok {
-		backend.SetSaveDirectoryResolver(app.SaveDirectoryResolverFor(cfg, modSource))
+		saveDirectoryResolver = app.SaveDirectoryResolverFor(cfg, modSource)
 	}
+	backend.SetSaveDirectoryResolver(saveDirectoryResolver)
 	backend.SetLoadoutResolver(loadoutResolver)
 	backend.Update(rt.CurrentUIStatus(""), app.SupervisorSnapshot{State: app.SupervisorStateIdle})
 	server, err := api.New(api.Config{Backend: backend, Assets: assets, Logger: rt.Log, Events: publisher})
@@ -406,6 +410,10 @@ func runDesktopAPI(cfg *config.Config, rt *app.Runtime, operatorSettings *app.Op
 		go func() { done <- rt.RunUIMonitor(monitorCtx, backend.UpdateRuntime) }()
 	}
 	stopMonitor := func() error {
+		// Solange D2R für den passiven Monitor angehängt ist, ist die Commandline lesbar.
+		// Den Mod-Slot deshalb vor dem Detach in den Resolver-Cache legen: Queue-Units
+		// bauen ihren Runtime-Katalog erst danach und brauchen das richtige Saveverzeichnis.
+		_, _ = saveDirectoryResolver()
 		monitorMu.Lock()
 		if !monitorRunning {
 			monitorMu.Unlock()
@@ -421,6 +429,8 @@ func runDesktopAPI(cfg *config.Config, rt *app.Runtime, operatorSettings *app.Op
 	if err != nil {
 		return err
 	}
+	queueRunner.SetLogger(rt.Log)
+	queueRunner.SetSaveDirectoryResolver(saveDirectoryResolver)
 	queueRunner.SetLoadoutResolver(loadoutResolver)
 	supervisor, err := app.NewSessionSupervisor(queueRunner)
 	if err != nil {

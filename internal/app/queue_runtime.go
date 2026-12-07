@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"strings"
 	"sync"
@@ -74,6 +75,7 @@ type RuntimeQueueRunner struct {
 	mu              sync.Mutex
 	controlMu       sync.RWMutex
 	config          *config.Config
+	log             *slog.Logger
 	publish         func(UIStatusSnapshot)
 	initialInGame   bool
 	gameOpen        bool
@@ -88,6 +90,9 @@ type RuntimeQueueRunner struct {
 	skillsVerified  bool
 	loadoutResolver *CharacterLoadoutResolver
 	frozenLoadout   *CharacterLoadoutSnapshot
+	// saveDir löst das Offline-Saveverzeichnis wie der Desktop-Katalog auf
+	// (Config, `-mod`-Argument des laufenden Spiels, Saved-Games-Standardpfad).
+	saveDir SaveDirectoryResolver
 }
 
 // SetStopAfterRunHandler routes the configured orderly-stop hotkey to the
@@ -142,6 +147,54 @@ func NewRuntimeQueueRunner(cfg *config.Config, publish func(UIStatusSnapshot)) (
 	runner := &RuntimeQueueRunner{config: cfg, publish: publish, initialInGame: true, persistEvents: true}
 	runner.newUnit = runner.newRuntimeUnit
 	return runner, nil
+}
+
+// SetLogger bindet den Core-Logger. Fehler beim Aufbau des Queue-Runtimes
+// entstehen vor dem ersten Unit-Log und wären sonst nur als generischer
+// UI-Code sichtbar. Ein nil-Logger bleibt gültig.
+func (r *RuntimeQueueRunner) SetLogger(log *slog.Logger) {
+	if r == nil {
+		return
+	}
+	r.controlMu.Lock()
+	r.log = log
+	r.controlMu.Unlock()
+}
+
+// SetSaveDirectoryResolver bindet die autoritative Saveverzeichnis-Auflösung für
+// die Katalogsuche eines Queue-Unit. Ohne die Bindung liest jeder Unit-Katalog nur
+// den Vanilla-Pfad und übersieht Saves, die Mod-Manager wie D2RMM unter
+// `mods\<mod>` ablegen; die Charaktersuche fiele dann auf einen synthetischen
+// Platzhalter ohne Klasse zurück und der Start bräche mit
+// `character class "" is unsupported` ab.
+func (r *RuntimeQueueRunner) SetSaveDirectoryResolver(resolver SaveDirectoryResolver) {
+	if r == nil {
+		return
+	}
+	r.controlMu.Lock()
+	r.saveDir = resolver
+	r.controlMu.Unlock()
+}
+
+// saveDirectory liefert das gebundene Saveverzeichnis; ein leerer Wert bedeutet
+// die statische Config-/Standardauflösung. Ein Auflösungsfehler bleibt fail-safe:
+// Er wird geloggt und der Unit startet mit der statischen Auflösung.
+func (r *RuntimeQueueRunner) saveDirectory() string {
+	r.controlMu.RLock()
+	resolver := r.saveDir
+	log := r.log
+	r.controlMu.RUnlock()
+	if resolver == nil {
+		return ""
+	}
+	directory, err := resolver()
+	if err != nil {
+		if log != nil {
+			log.Warn("queue save directory unavailable", "error", err)
+		}
+		return ""
+	}
+	return directory
 }
 
 // SetLoadoutResolver binds the character loadout authority used when a queue session starts.
@@ -200,6 +253,12 @@ func (r *RuntimeQueueRunner) StartGame(ctx context.Context, request SupervisorRu
 	r.runsInGame = 0
 	unit, err := r.ensureUnitLocked(request.DefinitionID)
 	if err != nil {
+		r.controlMu.RLock()
+		log := r.log
+		r.controlMu.RUnlock()
+		if log != nil {
+			log.Error("queue game start failed", "run", request.DefinitionID, "stage", "unit_construction", "error", err)
+		}
 		return err
 	}
 	if r.persistEvents && r.sessionTrace == nil {
@@ -457,7 +516,7 @@ func (r *RuntimeQueueRunner) newRuntimeUnit(runID string) (queueRunUnit, error) 
 	cfg.Session = r.config.Session
 	cfg.Session.Enabled = true
 	cfg.Session.Run = runID
-	opts := Options{}
+	opts := Options{SaveDirectory: r.saveDirectory()}
 	if r.frozenLoadout != nil {
 		clone := CloneCharacterLoadoutSnapshot(*r.frozenLoadout)
 		opts.Loadout = &clone
@@ -491,7 +550,7 @@ func (u *runtimeQueueUnit) StartOrVerifyGame(ctx context.Context, alreadyActive 
 			u.runtime.Log.Info("queue game adopt unavailable, starting from character screen", "error", err)
 		}
 	}
-	catalog, err := ResolveCharacterCatalog(u.runtime.Config)
+	catalog, err := ResolveCharacterCatalogIn(u.runtime.Config, u.runtime.Options.SaveDirectory)
 	if err != nil {
 		return fmt.Errorf("resolve queue character selection: %w", err)
 	}
@@ -646,6 +705,11 @@ func configuredQueueCharacterSelection(cfg *config.Config, catalog CharacterCata
 	for _, entry := range catalog.Characters {
 		if !strings.EqualFold(entry.Name, cfg.Session.Character) {
 			continue
+		}
+		if entry.ExpectedClass == "" {
+			// Ein Katalog ohne lesbaren Save (z. B. falsches Verzeichnis) liefert
+			// nur einen Platzhalter mit Gründen statt einer Klasse.
+			return CharacterSelectionRequest{}, fmt.Errorf("queue character %q has no readable offline save in the character catalog (reasons: %s)", cfg.Session.Character, strings.Join(entry.Reasons, ","))
 		}
 		return CharacterSelectionRequest{
 			Character: entry.Name, Difficulty: cfg.Session.Difficulty,

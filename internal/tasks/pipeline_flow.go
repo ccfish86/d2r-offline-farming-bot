@@ -55,10 +55,14 @@ const (
 	// Memory can report the destination area, and even InGame, while the
 	// waypoint load fade is still up. Require a settled InGame arrival before
 	// field-ready or route input.
-	entryAreaArriveSettle     = 3 * time.Second
-	entryAreaArriveSnapshots  = 3
-	dropStableTicks           = 3
-	lootNoTargetStableTicks   = 3
+	entryAreaArriveSettle    = 3 * time.Second
+	entryAreaArriveSnapshots = 3
+	dropStableTicks          = 3
+	lootNoTargetStableTicks  = 3
+	// lootUnverifiedStableTicks is the bounded grace for a scan whose item walk
+	// skipped units: such a scan cannot prove an empty floor, yet a persistent
+	// truncation must not stall every run, so looting continues after ~1 s.
+	lootUnverifiedStableTicks = 10
 	postKillLootDistanceTiles = 4
 	defaultLootPickupDistance = 8
 	// lootApproachMaxDistanceTiles caps post-kill / route loot chase teleports.

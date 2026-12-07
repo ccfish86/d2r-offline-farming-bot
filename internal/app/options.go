@@ -79,4 +79,7 @@ type Options struct {
 	TownTest string
 	// Loadout freezes character bindings for one Runtime; when set, app.New uses a defensive copy.
 	Loadout *CharacterLoadoutSnapshot
+	// SaveDirectory übersteuert das Offline-Saveverzeichnis der Charaktersuche, z. B. mit dem
+	// mod-erkannten Pfad `mods\<mod>`; leer bedeutet statische Config-/Standardauflösung.
+	SaveDirectory string
 }

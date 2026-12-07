@@ -162,6 +162,32 @@ func TestConfiguredQueueCharacterSelectionRejectsMissingSave(t *testing.T) {
 	}
 }
 
+func TestConfiguredQueueCharacterSelectionRejectsPlaceholderWithoutClass(t *testing.T) {
+	cfg := &config.Config{}
+	cfg.Session.Character = "ws"
+	_, err := configuredQueueCharacterSelection(cfg, CharacterCatalog{Revision: 1, Characters: []CharacterCatalogEntry{
+		{Name: "ws", AnchorPath: "ws.png", Reasons: []string{CharacterReasonSaveMissing}},
+	}})
+	if err == nil || !strings.Contains(err.Error(), "no readable offline save") || !strings.Contains(err.Error(), CharacterReasonSaveMissing) {
+		t.Fatalf("placeholder without class error = %v", err)
+	}
+}
+
+func TestRuntimeQueueRunnerSaveDirectoryFallsBackSafely(t *testing.T) {
+	runner := &RuntimeQueueRunner{}
+	if got := runner.saveDirectory(); got != "" {
+		t.Fatalf("unbound save directory = %q, want static fallback", got)
+	}
+	runner.SetSaveDirectoryResolver(func() (string, error) { return `C:\saves\mods\D2RMM`, nil })
+	if got := runner.saveDirectory(); got != `C:\saves\mods\D2RMM` {
+		t.Fatalf("bound save directory = %q", got)
+	}
+	runner.SetSaveDirectoryResolver(func() (string, error) { return "", errors.New("command line unavailable") })
+	if got := runner.saveDirectory(); got != "" {
+		t.Fatalf("failed save directory = %q, want static fallback", got)
+	}
+}
+
 func TestFocusVerifiedQueueGameReusesGuardedInputFocus(t *testing.T) {
 	controller := &mockInput{}
 	if err := focusVerifiedQueueGame(controller); err != nil {

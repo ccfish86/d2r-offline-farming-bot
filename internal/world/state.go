@@ -49,8 +49,12 @@ type State struct {
 	CowCorpsesComplete bool
 	MonsterCoverage    MonsterCoverage
 	Items              []Item
-	ItemsTruncated     bool            // True when the item walk was incomplete (container bound or skipped units); container contents may be missing.
-	Hover              HoverInfo       // Unit currently under the mouse cursor; zero value when none.
-	UI                 UIState         // Read-only menu flags used for fail-closed UI actions.
-	Collection         CollectionState // Current shared material storage, independent of item stacks.
+	ItemsTruncated     bool // True when the item walk was incomplete (container bound or skipped units); container contents may be missing.
+	// UnreadableItemUnits counts item units whose field read failed. Container
+	// truncation cannot hide a ground item, but a skipped unit can, so pickup
+	// scans must not read an empty candidate list as proof of an empty floor.
+	UnreadableItemUnits int
+	Hover               HoverInfo       // Unit currently under the mouse cursor; zero value when none.
+	UI                  UIState         // Read-only menu flags used for fail-closed UI actions.
+	Collection          CollectionState // Current shared material storage, independent of item stacks.
 }

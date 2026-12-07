@@ -30,6 +30,8 @@ Alle aktuellen Pickit-Matches gelten im MVP als wertvoll. Ein endgültiges `pick
 
 Ein einzelner gültiger Scan ohne Pickup-Kandidat beendet die Loot-Phase nicht. Sowohl der initiale `scan_loot`-Schritt als auch Rescans nach einem Pickup verlangen drei aufeinanderfolgende No-Target-Snapshots. Ein wieder sichtbarer Kandidat setzt den Zähler zurück. Dadurch führt kurzzeitiger Unit-Table-Churn nicht dazu, dass weiterer wertvoller Loot liegen bleibt und verfrüht das Portal gecastet wird.
 
+Meldet ein Scan unlesbare Item-Units (`State.UnreadableItemUnits > 0`), beweist eine leere Kandidatenliste keinen leeren Boden: dann verlangt die Loot-Phase zehn aufeinanderfolgende No-Target-Scans (rund eine Sekunde), bevor sie sich beendet. Der Zähler bleibt bewusst begrenzt, weil eine dauerhafte Truncation den Lauf sonst blockieren würde; das Logfeld `item_units_unreadable` am `run loot scan`-Eintrag macht den Zustand sichtbar. Container-Truncation allein genügt dafür nicht, weil sie kein Boden-Item verbergen kann.
+
 ### Town-Recovery
 
 Der Abschluss des Full Runs und von `--phase loot-and-return` lautet:
