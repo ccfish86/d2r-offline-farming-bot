@@ -101,6 +101,24 @@ func TestPlanItemServicesTrashSellIdentifiesThenSells(t *testing.T) {
 	}
 }
 
+func TestPlanItemServicesIdentifySellKeepsUnitIDPin(t *testing.T) {
+	orders, reason := PlanItemServices([]ItemServiceCandidate{{
+		UnitID: 30, Code: "cm1", VendorCandidate: true, IdentifyRequired: true, IdentifySell: true,
+	}})
+	if reason != "" || len(orders) != 2 {
+		t.Fatalf("identify-sell orders=%+v reason=%s", orders, reason)
+	}
+	if orders[0].Kind != ItemServiceIdentify || orders[1].Kind != ItemServiceSell || !orders[0].IdentifySell || !orders[1].IdentifySell || orders[0].UnitID != orders[1].UnitID {
+		t.Fatalf("identify-sell pin=%+v", orders)
+	}
+
+	if _, reason := PlanItemServices([]ItemServiceCandidate{{
+		UnitID: 31, Code: "cm1", VendorCandidate: true, IdentifySell: true,
+	}}); reason != ReasonItemClassificationInvalid {
+		t.Fatalf("identify-sell without identify requirement = %s", reason)
+	}
+}
+
 func TestItemServiceExecutorAcceptsCainAlreadyIdentifiedWithoutInput(t *testing.T) {
 	in := &itemServiceInputMock{}
 	exec, _ := NewItemServiceExecutor(in, ItemServiceOrder{Kind: ItemServiceIdentify, UnitID: 11, Code: "rin"}, 2)

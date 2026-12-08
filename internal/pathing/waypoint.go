@@ -362,6 +362,60 @@ func (w *WaypointActions) SelectWaypointTarget(ctx context.Context, state world.
 		return WaypointActionResult{Status: WaypointActionTargetUnsupported, Reason: "waypoint_target_changed", Done: true}
 	}
 	w.selectionTarget = target
+	return w.tickDestination(action, now)
+}
+
+// RetryDestinationSelection wiederholt die Menüauswahl, ohne einen eigenen
+// Objekt-Klick als Evidenz zu verlangen. Eine Reise, die nach dem Zielklick
+// weiterhin in der Startstadt steht, hat den Zeilenklick verloren – ohne
+// Neuversand wartet der Lauf bis zum Schritt-Timeout. Der Aufruf sendet
+// höchstens einen Klick pro Tick; nach einem abgeschlossenen Versand beginnt
+// der nächste Aufruf wieder am Akt-Tab.
+func (w *WaypointActions) RetryDestinationSelection(ctx context.Context, state world.State, target WaypointTargetID, now time.Time) WaypointActionResult {
+	if ctx.Err() != nil {
+		return WaypointActionResult{Status: WaypointActionInputError, Reason: ctx.Err().Error(), Done: true}
+	}
+	if w == nil || w.input == nil || w.registry == nil {
+		return WaypointActionResult{Status: WaypointActionInputError, Reason: "waypoint actions not wired", Done: true}
+	}
+	action, ok := w.registry.Action(target)
+	if !ok {
+		return WaypointActionResult{Status: WaypointActionTargetUnsupported, Reason: string(WaypointActionTargetUnsupported), Done: true}
+	}
+	if !state.Valid || state.Phase != world.GamePhaseInGame {
+		return WaypointActionResult{Status: WaypointActionUIUnconfirmed, Reason: string(WaypointActionUIUnconfirmed), Done: true}
+	}
+	window, bound := w.input.Window()
+	if !bound {
+		return WaypointActionResult{Status: WaypointActionUnsupportedResolution, Reason: string(WaypointActionUnsupportedResolution), Done: true}
+	}
+	profile, profileErr := screen.Resolve(window.ClientWidth, window.ClientHeight)
+	if profileErr != nil {
+		return WaypointActionResult{Status: WaypointActionUnsupportedResolution, Reason: string(WaypointActionUnsupportedResolution), Done: true}
+	}
+	action = action.ForProfile(profile)
+	if w.selectionTarget != "" && w.selectionTarget != target {
+		return WaypointActionResult{Status: WaypointActionTargetUnsupported, Reason: "waypoint_target_changed", Done: true}
+	}
+	if w.selectionTarget != target || w.rowClicked {
+		w.selectionTarget = target
+		w.tabClickedAt = time.Time{}
+		w.rowClicked = false
+		w.log.Info("waypoint ui destination retry",
+			"target", action.Name,
+			"target_id", action.ID,
+			"expected_area_id", action.ExpectedAreaID,
+			"client_x", action.RowX,
+			"client_y", action.RowY,
+		)
+	}
+	return w.tickDestination(action, now)
+}
+
+// tickDestination sendet höchstens einen Menü-Klick pro Tick: zuerst den
+// Akt-Tab, nach dessen Settle-Zeit die Zielzeile. Beide Klick-Marker überdauern
+// die Ticks, damit ein Versand genau einmal abgeschlossen wird.
+func (w *WaypointActions) tickDestination(action WaypointTargetAction, now time.Time) WaypointActionResult {
 	if w.rowClicked {
 		return WaypointActionResult{Status: WaypointActionClicked, Done: true}
 	}
@@ -394,6 +448,11 @@ func (w *WaypointActions) noteMenuRequested(now time.Time, pos world.Position) {
 	w.menuRequestedAt = now
 	w.menuSettlePos = pos
 	w.menuSettleSince = now
+	// Ein frisch geöffnetes Panel hat keine vorherige Zielauswahl; alte
+	// Klick-Marker würden eine erneute Auswahl fälschlich als fertig melden.
+	w.selectionTarget = ""
+	w.tabClickedAt = time.Time{}
+	w.rowClicked = false
 }
 
 // menuOpenReady reports whether enough time has passed since our object click

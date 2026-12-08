@@ -1,5 +1,5 @@
 schema_version: 1
-revision: 6
+revision: 8
 id: lk-superchests
 name: Supertruhen Unteres Kurast
 rules:
@@ -14,27 +14,51 @@ rules:
   - id: ral-ort
     action: keep
     expression: '[name] == r08 || [name] == r09'
-  # Juwelen sind ein eigenes Ziel der Supertruhen; auf Hell mit erhöhter
-  # Spielerzahl lohnt eine Inventarzelle pro Juwel.
-  - id: jewels
+  # Juwelen laufen wie die Zauber über drei Stufen: `jewel-hold` hebt
+  # unidentifizierte Juwelen bis zur Stadtbewertung auf, `[stat]` vergleicht
+  # erst nach der Identifikation. Wertvoll sind Angriffstempo 15, 40 %
+  # erhöhter Schaden, mindestens 10 % auf allen vier Resistenzen oder die
+  # Kombination aus 10 % Tempo und 25 % Schaden; der Rest geht über
+  # `jewel-trash` in den Verkauf.
+  - id: jewel-high
     action: keep
-    expression: '[type] == jewl'
-  # Kleine und große Zauber aus Unteres Kurast auf Hell erreichen hohe
-  # Gegenstandsstufen. Mittlere Zauber bleiben draußen, ihr Affix-Pool ist den
-  # Platz nicht wert.
-  - id: charms
+    expression: '[type] == jewl && ([stat:93] >= 15 || [stat:17] >= 40 || ([stat:39] >= 10 && [stat:41] >= 10 && [stat:43] >= 10 && [stat:45] >= 10) || ([stat:93] >= 10 && [stat:17] >= 25))'
+  - id: jewel-trash
+    action: sell
+    expression: '[type] == jewl && [flag] == identified'
+  - id: jewel-hold
     action: keep
-    expression: '[type] == scha || [type] == lcha'
+    expression: '[type] == jewl && [flag] != identified'
+    max_owned: 4
+  # Kleine und große Zauber werden erst nach der Identifikation endgültig
+  # bewertet: `[stat]` bleibt vorher fail-closed. Der bestätigte hohe Wert
+  # (Skiller, 7 % MF, Leben, Resistenzen) wird eingelagert, alles andere
+  # verkauft Akara im selben Stadtdurchlauf. Der unidentifizierte Halte-Treffer
+  # hebt den Zauber überhaupt erst auf; `max_owned` begrenzt den Puffer, bis
+  # die Stadt den Stapel leert. Mittlere Zauber bleiben draußen, ihr
+  # Affix-Pool ist den Platz nicht wert.
+  # Zusätzlich zählen kleine Zauber mit +4 auf alle vier Resistenzen
+  # (`[stat:39/41/43/45]` zusammen) oder +3 maximaler Schaden (`[stat:22]`).
+  - id: charm-high
+    action: keep
+    expression: '([type] == scha && ([stat:80] >= 7 || [stat:7] >= 20 || [stat:39] >= 10 || [stat:41] >= 10 || [stat:43] >= 10 || [stat:45] >= 10 || ([stat:39] >= 4 && [stat:41] >= 4 && [stat:43] >= 4 && [stat:45] >= 4) || [stat:22] >= 3)) || ([type] == lcha && [stat:188] >= 1)'
+    max_owned: 3
+  - id: charm-trash
+    action: sell
+    expression: '([type] == scha || [type] == lcha) && [flag] == identified'
+  - id: charm-hold
+    action: keep
+    expression: '([type] == scha || [type] == lcha) && [flag] != identified'
+    max_owned: 3
   - id: elite-unique-set
     action: keep
     expression: '([quality] == unique || [quality] == set) && [tier] == elite'
   # Stadt-Schlüssel für verschlossene Supertruhen. Der Akara-Nachkauf bleibt die
-  # Hauptversorgung; liegengelassene Schlüssel werden bis zu einer vollen
-  # Schlüsselstapelung mitgenommen (`max_owned`, deckungsgleich mit
-  # `town.KeyRestockTarget`), damit ein Lauf ohne Schlüssel seine Truhen mit
-  # `chest_locked_no_key` überspringt, ohne dass jede Bodenkopie Platz kostet.
+  # Hauptversorgung; `max_owned` deckelt nur Bodenfunde, damit unverbrauchte
+  # Schlüssel nicht den Zauber-Puffer verdrängen. `town.KeyRestockTarget`
+  # (12) beschreibt weiterhin die Nachkaufmenge, nicht den Inventardeckel.
   # Uber-Schlüssel `pk1`–`pk3` gehören weiterhin nur ins Profil `keys`.
   - id: city-keys
     action: keep
     expression: '[name] == key'
-    max_owned: 12
+    max_owned: 4

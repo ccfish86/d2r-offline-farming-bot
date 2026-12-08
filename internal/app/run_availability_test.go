@@ -26,6 +26,8 @@ func availabilityConfig(t *testing.T) *config.Config {
 	cfg.Session.Difficulty = "nightmare"
 	cfg.Routes.LifecycleFile = filepath.Join(t.TempDir(), "route-lifecycle.local.yaml")
 	cfg.Routes.AssignmentsFile = filepath.Join(t.TempDir(), "route-assignments.local.yaml")
+	// Gemerkte Lagerfeuer des Operators dürfen die Availability-Fixture nicht beeinflussen.
+	cfg.Routes.CampfireFile = filepath.Join(t.TempDir(), "campfire-landmarks.local.yaml")
 	// Availability tests must not change when an operator records the real
 	// Phase-10 Egress asset in the repository workspace.
 	egress := cfg.Town.Egress[town.OriginAct3]

@@ -6,12 +6,13 @@ import {
 import { createPickitProfile, deletePickitProfile, duplicatePickitProfile, updatePickitAssignment, updatePickitProfile } from "../../api/client";
 import {
   getPickitAssignments, getPickitCatalog, getPickitProfiles, importPickit, validatePickitProfile,
-  type PickitAssignmentsDTO, type PickitCatalogDTO, type PickitProfileDTO, type PickitRuleDTO,
+  type PickitAssignmentsDTO, type PickitCatalogDTO, type PickitProfileDTO, type PickitRuleDTO, type PickitRuleSummaryDTO,
 } from "../../api/generated";
 import { Button, Dialog } from "../../app/ui";
 import {
-  buildCombinedRuleExpression, equipmentTypeLabel, equipmentTypeOptions,
-  type SocketOperator,
+  buildCombinedRuleExpression, buildIdentifiedSellExpression, equipmentTypeLabel, equipmentTypeOptions,
+  valuableStatLabel, valuableStatsForTypes,
+  type SocketOperator, type ValuableStatSelection,
 } from "./pickitRuleBuilder";
 import { useTranslation } from "react-i18next";
 import { localeForLanguage, resolveSupportedLanguage } from "../../i18n/types";
@@ -46,6 +47,8 @@ export function PickitFeature({ selectedCharacter: assignmentCharacter, runs, lo
   const [socketOperator, setSocketOperator] = useState<SocketOperator | "">("==");
   const [socketCount, setSocketCount] = useState("4");
   const [socketEthereal, setSocketEthereal] = useState(false);
+  const [valuableStatKeys, setValuableStatKeys] = useState<string[]>([]);
+  const [valuableStatMins, setValuableStatMins] = useState<Record<string, string>>({});
   const [builderErrors, setBuilderErrors] = useState<ReturnType<typeof buildCombinedRuleExpression>["errors"]>({});
   const [advanced, setAdvanced] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -63,6 +66,7 @@ export function PickitFeature({ selectedCharacter: assignmentCharacter, runs, lo
   const [usageOpen, setUsageOpen] = useState(false);
   const [isNew, setIsNew] = useState(false);
   const [removedRule, setRemovedRule] = useState<{ rule: PickitRuleDTO; index: number } | null>(null);
+  const [expandedRule, setExpandedRule] = useState<string | null>(null);
   const [draggedRule, setDraggedRule] = useState<number | null>(null);
   const [draggedAssignment, setDraggedAssignment] = useState<number | null>(null);
   const dialogInputRef = useRef<HTMLInputElement>(null);
@@ -137,6 +141,19 @@ export function PickitFeature({ selectedCharacter: assignmentCharacter, runs, lo
   // Zauber haben weder Gegenstandsstufe noch Sockel; die zugehörigen Eingaben
   // werden gesperrt, damit keine Regel entsteht, die nie greifen kann.
   const socketlessOnly = selectedTypeOptions.length > 0 && selectedTypeOptions.every((option) => option.socketless);
+  // Schwellen auf `[stat]` gelten nur für Zauber und Juwelen. Bei einer Mischung
+  // mit gesockelten Typen würden sie auch auf Ware angewandt, die sie nicht
+  // betreffen, deshalb erscheint die Auswahl nur bei reiner Zauber-/Juwelen-Wahl.
+  const availableValuableStats = useMemo(
+    () => socketlessOnly ? valuableStatsForTypes(catalog?.valuable_stats ?? [], selectedTypeOptions.flatMap((option) => option.codes)) : [],
+    [catalog, selectedTypeOptions, socketlessOnly],
+  );
+  const valuableStatSelections = useMemo<ValuableStatSelection[]>(
+    () => availableValuableStats
+      .filter((entry) => valuableStatKeys.includes(entry.key))
+      .map((entry) => ({ statIDs: entry.stat_ids, min: Number(valuableStatMins[entry.key] ?? entry.min) })),
+    [availableValuableStats, valuableStatKeys, valuableStatMins],
+  );
 
   function selectProfile(source: PickitProfileDTO[], id: string) { const profile = source.find((entry) => entry.id === id); setSelectedID(id); setDraft(profile ? clone(profile) : null); setSaved(profile ? JSON.stringify(profile) : ""); setIsNew(false); setNewAction("keep"); setRemovedRule(null); showNotice(""); }
   function chooseProfile(id: string) {
@@ -175,6 +192,11 @@ export function PickitFeature({ selectedCharacter: assignmentCharacter, runs, lo
     setTypePickerOpen(false);
     typePickerButtonRef.current?.focus();
   }
+  function toggleValuableStat(key: string, fallbackMin: number) {
+    setValuableStatKeys((current) => current.includes(key) ? current.filter((entry) => entry !== key) : [...current, key]);
+    setValuableStatMins((current) => current[key] === undefined ? { ...current, [key]: String(fallbackMin) } : current);
+    setBuilderErrors((current) => ({ ...current, valuableStats: undefined }));
+  }
   function closeBuilder() {
     setBuilderOpen(false);
     requestAnimationFrame(() => builderToggleRef.current?.focus());
@@ -200,15 +222,25 @@ export function PickitFeature({ selectedCharacter: assignmentCharacter, runs, lo
       socketsOperator: socketOperator,
       sockets: socketCount,
       ethereal: socketEthereal,
+      valuableStats: valuableStatSelections,
     });
     setBuilderErrors(result.errors);
     if (!result.expression) return;
     const hasSocketConstraint = Boolean(socketOperator) && !socketlessOnly;
     const hasTier = Boolean(socketTier) && !socketlessOnly;
     const hasEthereal = socketEthereal && !socketlessOnly;
-    const kind = hasSocketConstraint || quality || hasTier || hasEthereal ? "socket_filter" : "item_types";
-    addRules([{ action: newAction, expression: result.expression, summary: { kind, params: { types: [...new Set(selectedTypeOptions.flatMap((option) => option.codes))], qualities: quality ? [quality] : undefined, tiers: hasTier ? [socketTier] : undefined, socket_operator: hasSocketConstraint ? socketOperator : undefined, socket_count: hasSocketConstraint ? Number(socketCount) : undefined, ethereal: hasEthereal || undefined } } }]);
-    showNotice(t("pickit.combinedAdded"));
+    const kind: PickitRuleSummaryDTO["kind"] = hasSocketConstraint || quality || hasTier || hasEthereal ? "socket_filter" : "item_types";
+    const codes = [...new Set(selectedTypeOptions.flatMap((option) => option.codes))];
+    // Keine Zusammenfassung kann `[stat]`-Schwellen beschreiben; mit einer
+    // Typ-Zusammenfassung stünde in der Liste ein Detail, das die Regel nicht hat.
+    const summary = valuableStatSelections.length > 0 ? undefined : { kind, params: { types: codes, qualities: quality ? [quality] : undefined, tiers: hasTier ? [socketTier] : undefined, socket_operator: hasSocketConstraint ? socketOperator : undefined, socket_count: hasSocketConstraint ? Number(socketCount) : undefined, ethereal: hasEthereal || undefined } };
+    const rules: Array<Omit<PickitRuleDTO, "id">> = [{ action: newAction, expression: result.expression, summary }];
+    // Die Verkaufsregel steht hinter der Behalte-Regel, damit der erste Treffer
+    // entscheidet: wertvolle Ware bleibt, der Rest wird identifiziert und verkauft.
+    const sellExpression = valuableStatSelections.length > 0 && newAction === "keep" ? buildIdentifiedSellExpression(selectedTypeOptions) : "";
+    if (sellExpression) rules.push({ action: "sell", expression: sellExpression, summary: { kind: "item_types", params: { types: codes } } });
+    addRules(rules);
+    showNotice(sellExpression ? t("pickit.workspace.notices.valuableRulesAdded") : t("pickit.combinedAdded"));
   }
   function updateRule(index: number, replacement: PickitRuleDTO) { if (!draft) return; const rules = [...draft.rules]; rules[index] = replacement; setDraft({ ...draft, rules }); }
   function moveRule(index: number, delta: number) { if (!draft) return; const target = index + delta; if (target < 0 || target >= draft.rules.length) return; const rules = [...draft.rules];[rules[index], rules[target]] = [rules[target], rules[index]]; setDraft({ ...draft, rules }); }
@@ -314,9 +346,9 @@ export function PickitFeature({ selectedCharacter: assignmentCharacter, runs, lo
             <label className="pickit-filter-field"><span>{t("pickit.tier")}</span><select value={socketTier} disabled={socketlessOnly} onChange={(event) => setSocketTier(event.target.value as typeof socketTier)}><option value="">{t("pickit.any")}</option><option value="normal">{t("pickit.normal")}</option><option value="exceptional">{t("pickit.exceptional")}</option><option value="elite">{t("pickit.elite")}</option></select></label>
             <label className="pickit-filter-field"><span>{t("pickit.workspace.sockets")}</span><select value={socketOperator && socketCount !== "" ? `${socketOperator}:${socketCount}` : ""} disabled={socketlessOnly} aria-invalid={Boolean(builderErrors.socketsOperator || builderErrors.sockets)} onChange={(event) => { const [operator = "", count = ""] = event.target.value.split(":"); setSocketOperator(operator as SocketOperator | ""); setSocketCount(count); setBuilderErrors((current) => ({ ...current, socketsOperator: undefined, sockets: undefined })); }}><option value="">{t("pickit.workspace.anySockets")}</option><option value="==:0">{t("pickit.workspace.noSockets")}</option>{Array.from({ length: 6 }, (_, index) => index + 1).map((count) => <option key={count} value={`==:${count}`}>{t("pickit.workspace.exactSockets", { count })}</option>)}</select>{(builderErrors.socketsOperator || builderErrors.sockets) && <small role="alert">{builderErrors.socketsOperator ?? builderErrors.sockets}</small>}</label>
             <label className="pickit-filter-toggle"><input type="checkbox" checked={socketEthereal} disabled={socketlessOnly} onChange={(event) => setSocketEthereal(event.target.checked)} /><span className="pickit-toggle-track" aria-hidden="true"><i /></span><span>{t("pickit.ethereal")}</span></label>
-          </div><div className="pickit-selected-types"><span>{t("pickit.workspace.selectedTypeStrip")}</span><div>{selectedTypeOptions.length ? selectedTypeOptions.map((option) => { const label = equipmentTypeLabel(option.id, t); return <button type="button" className="secondary" key={option.id} aria-label={t("pickit.workspace.removeType", { name: label })} onClick={() => toggleEquipmentType(option.id)}>{label}<X size={13} /></button>; }) : <small>{t("pickit.workspace.noTypesSelected")}</small>}</div><button type="button" className="secondary" disabled={selectedTypes.length === 0} onClick={() => setSelectedTypes([])}>{t("pickit.workspace.clearTypeSelection")}</button></div></div><button type="button" className="pickit-builder-add" onClick={addCombinedRule} disabled={locked}><Plus size={16} />{t("pickit.workspace.addCombinedRule")}</button></details><p className="pickit-builder-help"><CircleHelp size={15} />{t("pickit.workspace.firstMatchHelp")}</p>
+          </div><div className="pickit-selected-types"><span>{t("pickit.workspace.selectedTypeStrip")}</span><div>{selectedTypeOptions.length ? selectedTypeOptions.map((option) => { const label = equipmentTypeLabel(option.id, t); return <button type="button" className="secondary" key={option.id} aria-label={t("pickit.workspace.removeType", { name: label })} onClick={() => toggleEquipmentType(option.id)}>{label}<X size={13} /></button>; }) : <small>{t("pickit.workspace.noTypesSelected")}</small>}</div><button type="button" className="secondary" disabled={selectedTypes.length === 0} onClick={() => setSelectedTypes([])}>{t("pickit.workspace.clearTypeSelection")}</button></div>{availableValuableStats.length > 0 && <fieldset className="pickit-valuable-stats"><legend>{t("pickit.workspace.valuableStats")}</legend><p className="pickit-builder-help"><CircleHelp size={15} />{t("pickit.workspace.valuableStatsHint")}</p><div className="pickit-valuable-stat-list">{availableValuableStats.map((entry) => { const label = valuableStatLabel(entry.key, t); const checked = valuableStatKeys.includes(entry.key); return <div className="pickit-valuable-stat" key={entry.key}><label className="check"><input type="checkbox" checked={checked} onChange={() => toggleValuableStat(entry.key, entry.min)} />{label}</label>{checked && <input type="number" min={1} step={1} inputMode="numeric" aria-label={t("pickit.workspace.valuableStatsThreshold", { name: label })} value={valuableStatMins[entry.key] ?? String(entry.min)} onChange={(event) => setValuableStatMins((current) => ({ ...current, [entry.key]: event.target.value }))} />}</div>; })}</div>{builderErrors.valuableStats && <small role="alert">{builderErrors.valuableStats}</small>}{valuableStatSelections.length > 0 && newAction === "keep" && <p className="pickit-builder-help"><CircleHelp size={15} />{t("pickit.workspace.valuableStatsSellHint")}</p>}</fieldset>}</div><button type="button" className="pickit-builder-add" onClick={addCombinedRule} disabled={locked}><Plus size={16} />{t("pickit.workspace.addCombinedRule")}</button></details><p className="pickit-builder-help"><CircleHelp size={15} />{t("pickit.workspace.firstMatchHelp")}</p>
         </div></div>}
-        <section className="pickit-rules-section"><div className="pickit-section-heading"><div><p className="eyebrow">{t("pickit.workspace.rulesEyebrow")}</p><h2>{t("pickit.workspace.rulesTitle")}</h2><p>{t("pickit.workspace.rulesHint")}</p></div></div><ol className="pickit-rule-list">{draft.rules.map((rule, index) => { const summary = presentRuleSummary(rule, catalog, gameLanguage, t); return <li key={rule.id} draggable onDragStart={() => setDraggedRule(index)} onDragOver={(event) => event.preventDefault()} onDrop={() => { if (draggedRule !== null) moveRuleTo(draggedRule, index); setDraggedRule(null); }}><GripVertical className="pickit-drag-handle" size={18} /><span className={`pickit-rule-number action-${rule.action}`}>{index + 1}</span><div className="pickit-rule-copy"><strong>{summary.title}</strong><span>{summary.detail}</span></div><select className={`pickit-action-badge action-${rule.action}`} aria-label={t("pickit.workspace.ruleAction", { name: summary.title })} title={rule.action === "sell" ? t("pickit.sell") : t("pickit.keep")} value={rule.action} disabled={locked} onChange={(event) => updateRule(index, { ...rule, action: event.target.value })}><option value="keep">{t("pickit.keep")}</option><option value="sell">{t("pickit.workspace.sellShort")}</option></select><div className="pickit-rule-actions"><button type="button" className="secondary" aria-label={t("pickit.moveUp", { number: index + 1 })} disabled={locked || index === 0} onClick={() => moveRule(index, -1)}><ArrowUp size={15} /></button><button type="button" className="secondary" aria-label={t("pickit.moveDown", { number: index + 1 })} disabled={locked || index === draft.rules.length - 1} onClick={() => moveRule(index, 1)}><ArrowDown size={15} /></button><button type="button" className="secondary" aria-label={t("pickit.workspace.removeRule", { name: summary.title })} disabled={locked} onClick={() => removeRule(index)}><X size={16} /></button></div></li>; })}</ol>{draft.rules.length === 0 && <div className="pickit-empty-rules"><Sparkles size={22} /><strong>{t("pickit.workspace.emptyRulesTitle")}</strong><p>{t("pickit.workspace.emptyRulesDetail")}</p><button type="button" onClick={() => setBuilderOpen(true)}><Plus size={16} />{t("pickit.workspace.addFirstRule")}</button></div>}</section>
+        <section className="pickit-rules-section"><div className="pickit-section-heading"><div><p className="eyebrow">{t("pickit.workspace.rulesEyebrow")}</p><h2>{t("pickit.workspace.rulesTitle")}</h2><p>{t("pickit.workspace.rulesHint")}</p></div></div><ol className="pickit-rule-list">{draft.rules.map((rule, index) => { const summary = presentRuleSummary(rule, catalog, gameLanguage, t); return <li key={rule.id} draggable onDragStart={() => setDraggedRule(index)} onDragOver={(event) => event.preventDefault()} onDrop={() => { if (draggedRule !== null) moveRuleTo(draggedRule, index); setDraggedRule(null); }}><GripVertical className="pickit-drag-handle" size={18} /><span className={`pickit-rule-number action-${rule.action}`}>{index + 1}</span><div className="pickit-rule-copy"><strong>{summary.title}</strong><span title={summary.detail}>{summary.detail}</span></div><select className={`pickit-action-badge action-${rule.action}`} aria-label={t("pickit.workspace.ruleAction", { name: summary.title })} title={rule.action === "sell" ? t("pickit.sell") : t("pickit.keep")} value={rule.action} disabled={locked} onChange={(event) => updateRule(index, { ...rule, action: event.target.value })}><option value="keep">{t("pickit.keep")}</option><option value="sell">{t("pickit.workspace.sellShort")}</option></select><div className="pickit-rule-actions"><button type="button" className="secondary pickit-rule-detail-toggle" aria-expanded={expandedRule === rule.id} aria-controls={`${profilesPanelID}-rule-detail-${rule.id}`} aria-label={t("pickit.workspace.ruleDetails", { number: index + 1 })} title={t("pickit.workspace.ruleDetails", { number: index + 1 })} onClick={() => setExpandedRule((current) => current === rule.id ? null : rule.id)}><ChevronDown size={15} /></button><button type="button" className="secondary" aria-label={t("pickit.moveUp", { number: index + 1 })} disabled={locked || index === 0} onClick={() => moveRule(index, -1)}><ArrowUp size={15} /></button><button type="button" className="secondary" aria-label={t("pickit.moveDown", { number: index + 1 })} disabled={locked || index === draft.rules.length - 1} onClick={() => moveRule(index, 1)}><ArrowDown size={15} /></button><button type="button" className="secondary" aria-label={t("pickit.workspace.removeRule", { name: summary.title })} disabled={locked} onClick={() => removeRule(index)}><X size={16} /></button></div>{expandedRule === rule.id && <div id={`${profilesPanelID}-rule-detail-${rule.id}`} className="pickit-rule-detail"><label><span>{t("pickit.workspace.expressionLabel", { number: index + 1, name: summary.title })}</span><textarea rows={3} spellCheck={false} value={rule.expression} onChange={(event) => updateRule(index, { ...rule, expression: event.target.value, summary: undefined })} /></label><label className="pickit-rule-limit"><span>{t("pickit.workspace.maxOwnedLabel")}</span><input type="number" min={0} step={1} inputMode="numeric" value={rule.max_owned ?? ""} placeholder={t("pickit.workspace.maxOwnedUnlimited")} onChange={(event) => { const raw = event.target.value.trim(); const parsed = raw === "" ? undefined : Math.max(0, Math.trunc(Number(raw))); if (parsed === undefined || Number.isFinite(parsed)) updateRule(index, { ...rule, max_owned: parsed }); }} /></label><small className="pickit-rule-detail-hint">{t("pickit.workspace.expressionEditorHint")}</small></div>}</li>; })}</ol>{draft.rules.length === 0 && <div className="pickit-empty-rules"><Sparkles size={22} /><strong>{t("pickit.workspace.emptyRulesTitle")}</strong><p>{t("pickit.workspace.emptyRulesDetail")}</p><button type="button" onClick={() => setBuilderOpen(true)}><Plus size={16} />{t("pickit.workspace.addFirstRule")}</button></div>}</section>
         <div className="pickit-advanced"><button type="button" className="secondary" aria-expanded={advanced} aria-controls={advancedPanelID} onClick={() => setAdvanced((value) => !value)}><ListFilter size={16} />{t("pickit.workspace.advanced")}<ChevronDown size={15} /></button>{advanced && <div id={advancedPanelID}><p>{t("pickit.workspace.advancedDetail")}</p><button type="button" className="secondary" aria-expanded={importOpen} aria-controls={importPanelID} onClick={() => setImportOpen((value) => !value)}>{t("pickit.workspace.importRules")}</button>{importOpen && <div id={importPanelID} className="import-box"><label>{t("pickit.nipText")}<textarea value={importText} onChange={(event) => setImportText(event.target.value)} /></label><label>{t("pickit.importFile")}<input type="file" accept=".nip,.txt,text/plain" onChange={(event) => { const file = event.target.files?.[0]; if (file) void file.text().then(setImportText); }} /></label><button type="button" className="secondary" onClick={() => void pasteImport()} disabled={busy}>{t("pickit.importDraft")}</button></div>}<details><summary>{t("pickit.workspace.editExpressions")}</summary><p>{t("pickit.workspace.expressionEditorHint")}</p><ol className="pickit-expression-editors">{draft.rules.map((rule, index) => { const summary = presentRuleSummary(rule, catalog, gameLanguage, t); return <li key={rule.id}><label><span>{index + 1}. {summary.title}</span><textarea rows={3} spellCheck={false} aria-label={t("pickit.workspace.expressionLabel", { number: index + 1, name: summary.title })} value={rule.expression} onChange={(event) => updateRule(index, { ...rule, expression: event.target.value, summary: undefined })} /></label></li>; })}</ol><button type="button" className="secondary" onClick={() => void validateDraft()} disabled={busy}>{t("pickit.validateDraft")}</button></details></div>}</div>
         <footer className={`pickit-save-bar ${dirty ? "is-dirty" : ""}`}><div><i /><span><strong>{t(dirty ? "pickit.workspace.unsavedTitle" : "pickit.workspace.savedTitle")}</strong><small>{t(dirty ? "pickit.workspace.unsavedDetail" : "pickit.workspace.savedDetail")}</small></span></div><div><button type="button" className="secondary" disabled={!dirty || busy} onClick={() => isNew ? selectProfile(profiles, profiles[0]?.id ?? "") : selectProfile(profiles, draft.id)}>{t("pickit.workspace.discard")}</button><button type="button" disabled={locked || busy || !dirty || draft.rules.length === 0} onClick={() => void saveDraft()}>{t(busy ? "pickit.coreChecking" : "pickit.saveProfile")}</button></div></footer>
       </>}</article>
@@ -372,6 +404,11 @@ function profileUsages(assignments: PickitAssignmentsDTO | null, profileID: stri
   return usages;
 }
 function presentRuleSummary(rule: PickitRuleDTO, catalog: PickitCatalogDTO, language: string | undefined, t: AppTranslator): { title: string; detail: string } {
+  const summary = presentRuleDetail(rule, catalog, language, t);
+  if (!rule.max_owned) return summary;
+  return { title: summary.title, detail: `${summary.detail} · ${t("pickit.workspace.ruleSummary.maxOwned", { count: rule.max_owned })}` };
+}
+function presentRuleDetail(rule: PickitRuleDTO, catalog: PickitCatalogDTO, language: string | undefined, t: AppTranslator): { title: string; detail: string } {
   const kind = rule.summary?.kind ?? "custom";
   const params = rule.summary?.params ?? {};
   const action = t(rule.action === "keep" ? "pickit.workspace.ruleSummary.keepDetail" : "pickit.workspace.ruleSummary.sellDetail");
@@ -413,7 +450,9 @@ function presentRuleSummary(rule: PickitRuleDTO, catalog: PickitCatalogDTO, lang
     const entry = catalog.identities.find((identity) => identity.key === key);
     return { title: entry ? gameIdentityName(entry.key, entry.display_name, language) : t("pickit.workspace.ruleSummary.selectedItems"), detail: action };
   }
-  return { title: t("pickit.workspace.ruleSummary.custom"), detail: action };
+  // Der Rohtext ist die einzige verlässliche Auskunft für Regeln, die der
+  // Regelbauer nicht beschreiben kann (z. B. `[stat]`-Schwellen).
+  return { title: t("pickit.workspace.ruleSummary.custom"), detail: rule.expression };
 }
 function pickitQualityLabel(quality: string, t: AppTranslator): string {
   const keys = { low_quality: "pickit.qualities.lowQuality", normal: "pickit.qualities.normal", superior: "pickit.qualities.superior", magic: "pickit.qualities.magic", set: "pickit.qualities.set", rare: "pickit.qualities.rare", unique: "pickit.qualities.unique", crafted: "pickit.qualities.crafted" } as const;

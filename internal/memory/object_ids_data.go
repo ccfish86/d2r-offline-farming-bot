@@ -7,6 +7,7 @@ var runtimeObjectIDs = map[uint32]struct{}{
 	268: {}, // Wirt
 	584: {}, // PlaceUniqueChest
 	267: {}, // Bank
+	435: {}, // Ecfra
 	181: {}, // JungleChest
 	183: {}, // JungleChest2
 	104: {}, // ArmorStand1

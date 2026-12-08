@@ -74,6 +74,10 @@ Terminale Statuswerte:
 
 Monster-Nähe nutzt das aktuelle World Model: jeder enumerierte `world.Monster` innerhalb der Distanz zählt. Hostility- oder Dead-Flags existieren in dieser Phase noch nicht.
 
+### Begrenzter Neuversuch bei bewachter Keep-Beute
+
+Der Sweep sperrt ein Ziel nach einem terminalen Fehler per `UnitID`. Für `monster_nearby` wäre das endgültig, obwohl der Guard **vor** dem ersten Klick greift: Der Gegenstand lag nie im Zugriff, die Monstergruppe kann weiterziehen. [chest sweep](lower-kurast-run.md) hebt die Sperre deshalb für `keep`-Beute nach `lootThreatRetryDelay` (3 s) auf und bietet sie dem nächsten Scan erneut an. Das Budget ist `lootThreatRetryMax` (2) Freigaben pro Gegenstand und Sweep; solange eine Freigabe aussteht, bleibt die Pickup-Phase offen. Verkaufsbeute und alle anderen Fehlerstatus behalten die Sperre bis zum Schrittende.
+
 ## Datenmodell
 
 ```yaml
@@ -112,4 +116,4 @@ Der Modus bewegt nicht, kämpft nicht und integriert sich noch nicht in `--run c
 - [World Model](world-model.md)
 
 ---
-*Zuletzt aktualisiert: 2026-07-08*
+*Zuletzt aktualisiert: 2026-12-08*

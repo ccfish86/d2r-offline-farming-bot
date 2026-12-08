@@ -80,3 +80,38 @@ func TestTrashSellStillAuthorizedRevokesKeepAfterIdentify(t *testing.T) {
 		t.Fatal("identified stat-keep must not dump")
 	}
 }
+
+func TestIdentifySellEligibleRequiresUnidentifiedKeepMatch(t *testing.T) {
+	filter := testDecisionFilter(t, allFreeLock(), `[type] == "scha"`)
+	charm := inventoryItem(7, "cm1", "scha", 0, 0, 1, 1)
+	charm.Quality = world.ItemQualityMagic
+	if !filter.IdentifySellEligible(charm) {
+		t.Fatal("unidentified keep match must be queued for identify")
+	}
+	if filter.TrashSellEligible(charm) {
+		t.Fatal("keep matches stay off the Cow trash path")
+	}
+
+	charm.Identified = true
+	if filter.IdentifySellEligible(charm) {
+		t.Fatal("identified items must not be queued for identify")
+	}
+
+	other := inventoryItem(8, "8ws", "swor", 1, 0, 1, 3)
+	other.Quality = world.ItemQualityMagic
+	if filter.IdentifySellEligible(other) {
+		t.Fatal("items without keep match must not be queued")
+	}
+
+	locked := inventoryItem(9, "cm1", "scha", 6, 2, 1, 1)
+	locked.Quality = world.ItemQualityMagic
+	lockedFilter := testDecisionFilter(t, [][]int{
+		{0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+		{0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+		{0, 0, 0, 0, 0, 0, 1, 0, 0, 0},
+		{0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	}, `[type] == "scha"`)
+	if lockedFilter.IdentifySellEligible(locked) {
+		t.Fatal("items touching locked cells must not be identified or sold")
+	}
+}

@@ -216,17 +216,29 @@ func (a *townPreparationAdapter) planItemServiceOrders(state world.State) ([]tow
 	claimed := map[uint32]bool{}
 	for _, item := range state.InventoryItems() {
 		result := a.lootFilter.Evaluate(item)
-		if !result.Matched || result.Action != loot.ActionSell {
+		if result.Matched && result.Action == loot.ActionSell {
+			locked := a.lootFilter.InventoryLocked(item)
+			candidates = append(candidates, town.ItemServiceCandidate{
+				UnitID: item.UnitID, Code: item.Code, Name: item.Name, Quality: item.Quality,
+				IdentityKind: item.IdentityKind, IdentityKey: item.IdentityKey, IdentityValid: item.IdentityValid,
+				IdentifyRequired: !item.Identified,
+				VendorCandidate:  true, InventoryLocked: locked,
+			})
+			claimed[item.UnitID] = true
 			continue
 		}
-		locked := a.lootFilter.InventoryLocked(item)
-		candidates = append(candidates, town.ItemServiceCandidate{
-			UnitID: item.UnitID, Code: item.Code, Name: item.Name, Quality: item.Quality,
-			IdentityKind: item.IdentityKind, IdentityKey: item.IdentityKey, IdentityValid: item.IdentityValid,
-			IdentifyRequired: !item.Identified,
-			VendorCandidate:  true, InventoryLocked: locked,
-		})
-		claimed[item.UnitID] = true
+		// Ein Keep-Treffer an einem unidentifizierten Item lässt sich erst nach
+		// der Identifikation bestätigen, weil [stat]-Regeln vorher fail-closed
+		// bleiben. Cain identifiziert das gesamte Inventar; die anschließende
+		// Neuauswertung entscheidet zwischen Stash und Verkauf.
+		if a.lootFilter.IdentifySellEligible(item) {
+			candidates = append(candidates, town.ItemServiceCandidate{
+				UnitID: item.UnitID, Code: item.Code, Name: item.Name, Quality: item.Quality,
+				IdentityKind: item.IdentityKind, IdentityKey: item.IdentityKey, IdentityValid: item.IdentityValid,
+				IdentifyRequired: true, VendorCandidate: true, IdentifySell: true,
+			})
+			claimed[item.UnitID] = true
+		}
 	}
 	if a.nextRunID == string(tasks.RunIDCows) && !tasks.CowInventoryCanFitRecipeItems(a.lootFilter.InventoryLock().LockedCells(), a.lootFilter.InventoryLock().Rows(), state.InventoryItems()) {
 		for _, item := range state.InventoryItems() {
@@ -671,7 +683,23 @@ func (h *townPreparationStepHandler) tickItemOrders(state world.State, kind town
 		if found && h.adapter.lootFilter != nil {
 			policy = h.adapter.lootFilter.Evaluate(item)
 		}
-		if order.TrashSell {
+		if order.IdentifySell {
+			// Der Identify-Schritt pinnt den unidentifizierten Keep-Treffer. Der
+			// Sell-Schritt vertraut der erneuten Pickit-Bewertung: Ein bestätigter
+			// Keep wird nicht verkauft, jede andere Bewertung erlaubt den Verkauf.
+			allowed := false
+			if found && h.adapter.lootFilter != nil {
+				if order.Kind == town.ItemServiceIdentify {
+					allowed = h.adapter.lootFilter.IdentifySellEligible(item)
+				} else {
+					allowed = h.adapter.lootFilter.TrashSellStillAuthorized(item)
+				}
+			}
+			if !allowed {
+				h.itemOrder++
+				return town.InteractionResult{Status: town.InteractionPending, UnitID: order.UnitID, Reason: "identify_sell_recheck_denied", Vendor: anchor}
+			}
+		} else if order.TrashSell {
 			if !found || h.adapter.lootFilter == nil || !h.adapter.lootFilter.TrashSellStillAuthorized(item) {
 				h.itemOrder++
 				return town.InteractionResult{Status: town.InteractionPending, UnitID: order.UnitID, Reason: "trash_sell_recheck_denied", Vendor: anchor}
@@ -976,7 +1004,7 @@ func (h *townPreparationStepHandler) ensureNPC(id uint32) {
 	clickCfg := h.adapter.pathCfg.Click
 	clickCfg.AnchorOffsetTiles = 0
 	clicker := pathing.NewEntityClicker(h.adapter.log, h.adapter.controller, h.adapter.pathCfg.Projector(), clickCfg)
-	h.npc = town.NewNPCInteractor(townNPCClickerAdapter{clicker: clicker}, id, 15, 8*time.Second)
+	h.npc = town.NewNPCInteractor(townNPCClickerAdapter{clicker: clicker}, world.RogueEncampment, id, 15, 8*time.Second)
 }
 
 func (h *townPreparationStepHandler) ensureShop() {

@@ -28,7 +28,7 @@ func interactionState() world.State {
 
 func TestNPCInteractorPinsClicksOnceAndWaitsForDialog(t *testing.T) {
 	clicker := &clickerMock{results: []NPCClickResult{{}, {Clicked: true, Done: true}}}
-	exec := NewNPCInteractor(clicker, world.Akara, 15, time.Second)
+	exec := NewNPCInteractor(clicker, world.RogueEncampment, world.Akara, 15, time.Second)
 	state := interactionState()
 	if result := exec.Tick(state); result.Status != InteractionPending {
 		t.Fatalf("first = %+v", result)
@@ -50,7 +50,7 @@ func TestNPCInteractorPinsClicksOnceAndWaitsForDialog(t *testing.T) {
 
 func TestNPCInteractorReacquiresMovingNPCOnceWhenDialogStaysClosed(t *testing.T) {
 	clicker := &clickerMock{results: []NPCClickResult{{Clicked: true, Done: true}, {Clicked: true, Done: true}}}
-	exec := NewNPCInteractor(clicker, world.Akara, 15, 3*time.Second)
+	exec := NewNPCInteractor(clicker, world.RogueEncampment, world.Akara, 15, 3*time.Second)
 	state := interactionState()
 
 	if result := exec.Tick(state); result.Action != "npc_click" {
@@ -72,7 +72,7 @@ func TestNPCInteractorReacquiresMovingNPCOnceWhenDialogStaysClosed(t *testing.T)
 
 func TestNPCInteractorAcceptsDialogOpeningDuringReacquire(t *testing.T) {
 	clicker := &clickerMock{results: []NPCClickResult{{Clicked: true, Done: true}, {}}}
-	exec := NewNPCInteractor(clicker, world.Akara, 15, 3*time.Second)
+	exec := NewNPCInteractor(clicker, world.RogueEncampment, world.Akara, 15, 3*time.Second)
 	state := interactionState()
 
 	_ = exec.Tick(state)
@@ -88,7 +88,7 @@ func TestNPCInteractorAcceptsDialogOpeningDuringReacquire(t *testing.T) {
 }
 
 func TestNPCInteractorFailsWhenPinnedNPCDisappears(t *testing.T) {
-	exec := NewNPCInteractor(&clickerMock{results: []NPCClickResult{{}}}, world.Akara, 15, time.Second)
+	exec := NewNPCInteractor(&clickerMock{results: []NPCClickResult{{}}}, world.RogueEncampment, world.Akara, 15, time.Second)
 	state := interactionState()
 	_ = exec.Tick(state)
 	state.Monsters = nil

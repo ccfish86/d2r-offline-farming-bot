@@ -35,6 +35,25 @@ Sie erzeugt weder `keep` noch `stash`. Der Personal-Stash-Executor prüft diesel
 
 Normal-, Low-Quality- und Superior-Items werden nicht pauschal gegatet; für das aktuelle MVP sind die relevanten Runen, Keys, Gems und Skulls normale, nicht identifikationspflichtige Items.
 
+### Keep-Kandidaten mit Wertefilter
+
+Ein Keep-Treffer an einem unidentifizierten Magic/Rare/Set/Unique/Crafted-Item ist noch kein bestätigter Keep: `[stat:<id>]` bleibt vor der Identifikation fail-closed. `Filter.IdentifySellEligible` nimmt solche Items in die Stadtbewertung auf, sofern ihre Zellen nicht gesperrt sind und der Code kein Rezeptschutz ist. Die Stadt führt dann genau eine Cain-Identifikation aus (Cain identifiziert das gesamte Inventar) und danach denselben First-Match erneut aus:
+
+- bestätigter `keep` bleibt im Inventar und wird im nächsten Laufstart eingelagert,
+- jede andere Bewertung (`sell` oder kein Treffer) verkauft Akara.
+
+Damit trennt das Profil „aufheben und prüfen“ von „behalten“: `charm-hold` (`[flag] != identified`) hebt unidentifizierte Zauber auf, `charm-high` (`[stat:80] >= 7`, `[stat:7] >= 20`, Resistenzen, `[stat:188] >= 1`) bestätigt den hohen Wert, `charm-trash` verkauft den Rest.
+
+Der Pfad braucht Cain. In Rogue Encampment übernimmt das die Stadtvorbereitung, in Kurast Docks die Startidentifikation (`town_intake`, siehe unten). Ein Lauf, der in Akt 2, 4 oder 5 endet oder das Spiel ohne Stadtdurchlauf verlässt, identifiziert nichts; die Bewertung wartet dann auf den nächsten Lauf, der in einer Stadt mit Cain eine Stadtvorbereitung ausführt.
+
+### Startidentifikation in Akt 3
+
+Ein Lauf mit Heimatstadt Kurast Docks identifiziert das getragene Inventar direkt nach dem Stadt-Wegpunkt und vor dem Öffnen der Truhe. Der Schritt `town_intake` läuft nur, wenn `town.entry_intake.enabled` gesetzt ist, das World Model Akt 3 bestätigt, weniger als `town.entry_intake.max_free_cells` Zellen frei sind (Default 4, gerechnet über dieselbe Inventar-Geometrie wie das Pickit) und mindestens ein unidentifiziertes Item im Inventar liegt.
+
+Der Adapter (`internal/app/town_intake.go`) pinnt Cain über `town.NPCInteractor`, wählt „Gegenstände identifizieren“, wartet begrenzt darauf, dass jede zuvor gemerkte UnitID `Identified=true` meldet, und schließt den Dialog. Danach bewertet er genau diese UnitIDs erneut mit der Pickit-Kette: Nur ein explizites `sell`-Match wird per Ctrl+Linksklick auf den Boden gelegt (`loot.InventoryDrop`); Keep-Treffer und Items ohne Regel bleiben im Inventar und laufen in die normale Einlagerung.
+
+Fail-closed: Fehlt Cain, steht er außerhalb von 15 Tiles, bleibt der Dialog offen oder schaltet Cain nicht den ganzen Bestand um, endet die Passage mit einer Warnung und der Lauf fährt ohne Identifikation fort. Ein Item wird nie auf einer veralteten Bewertung abgelegt.
+
 ## Produktiver Mephisto-Sell-Pfad
 
 Ein unidentifiziertes Exceptional-/Elite-Set/Unique mit `sell`-Match aus dem zugeordneten `mephisto-standard`-Profil wird anhand seiner Runtime-UnitID zu Cain geplant. Erst `Identified=true` für dieselbe UnitID gibt den anschließenden Akara-Verkauf frei. Identifizierte Kandidaten überspringen Cain. Nach einer gesendeten Aktion gibt es keinen zweiten Inputversuch; ein ausbleibender Memory-Übergang endet fail-closed. Gems, normale Set-/Unique-Basen und gelockte Items gelangen nie in diesen Pfad.
@@ -44,6 +63,7 @@ Der Cow-Town-Dump vor Preflight nutzt dieselbe Cain-dann-Akara-Reihenfolge für 
 ## Nicht umgesetzt
 
 - Quantity-Management für Identify Scrolls/Tomes.
+- Stadtbewertung in Akt 2, 4 und 5 ohne Cain-Anker.
 - Finale Rare/Magic/Set/Unique-Stashstrategie.
 
 Diese Funktionen sind nicht Teil von Phase 6. Sie bleiben einer späteren Town-Service-Phase vorbehalten.
@@ -57,4 +77,4 @@ Diese Funktionen sind nicht Teil von Phase 6. Sie bleiben einer späteren Town-S
 - [Cow Level / Moo Moo Farm](cow-level-run.md)
 
 ---
-*Zuletzt aktualisiert: 2026-09-13*
+*Zuletzt aktualisiert: 2026-12-08*

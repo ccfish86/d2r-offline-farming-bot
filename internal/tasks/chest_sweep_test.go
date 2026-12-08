@@ -665,6 +665,54 @@ func TestChestSweepClearsLootHoverBlockerThenRetriesPickup(t *testing.T) {
 	}
 }
 
+func TestChestSweepReoffersMonsterBlockedKeepRuneAfterDelay(t *testing.T) {
+	definition, _ := DefaultRunRegistry().Definition(RunIDLowerKurast)
+	pipeline := &runPipeline{definition: definition}
+	rack := closedObject(world.ArmorStand1ID, world.ObjectKindRack, 127, 5012, 2983)
+	rack.Mode = world.ObjectModeOpened
+	state := lowerKurastSweepState([]world.Object{
+		closedObject(world.JungleChest2ID, world.ObjectKindSuperChest, 126, 5027, 3012),
+		rack,
+	}, 5)
+	state.Player.Position = world.Position{X: 5027, Y: 3012}
+	rune := LootTarget{
+		UnitID: 798, Code: "r09", Name: "Ort Rune", PickitAction: "keep",
+		Position: world.Position{X: 5028, Y: 3012}, AreaID: world.LowerKurast,
+	}
+	loot := &mockLootActions{
+		skipOnMonsterNearby: true,
+		scans: []LootScanResult{
+			{HasTarget: true, NextTarget: rune},
+			{HasTarget: true, NextTarget: rune},
+		},
+		ticks: []LootPickupResult{
+			{Status: LootPickupMonsterNearby, Done: true, Target: rune},
+			{Status: LootPickupPickedUp, Done: true, Target: rune},
+		},
+	}
+	chest := &fakeChestOperate{open: true, world: &state}
+	deps := pipelineChestDeps{Chest: chest, Combat: &teleportingCombat{state: &state}, Loot: loot}
+	now := time.Now()
+	var terminal stepResult
+	for i := 0; i < 120; i++ {
+		tickAt := now.Add(time.Duration(i) * 100 * time.Millisecond)
+		state.At = tickAt
+		terminal = pipeline.tickChestSweep(context.Background(), deps, state, tickAt)
+		if terminal.failed || terminal.complete {
+			break
+		}
+	}
+	if terminal.failed || !terminal.complete {
+		t.Fatalf("threat retry = %+v phase=%q start=%d ticks=%d", terminal, pipeline.chest.phase, len(loot.startCalls), loot.tickCalls)
+	}
+	if len(loot.startCalls) != 2 {
+		t.Fatalf("pickup starts = %d, want one rejected and one repeated attempt", len(loot.startCalls))
+	}
+	if len(loot.clearSkipIDs) != 1 || loot.clearSkipIDs[0] != rune.UnitID {
+		t.Fatalf("ClearSkippedPickup = %v, want one release for the rune", loot.clearSkipIDs)
+	}
+}
+
 func TestChestSweepRetriesRouteHoverMissOnceFromLeftoverSweep(t *testing.T) {
 	definition, _ := DefaultRunRegistry().Definition(RunIDLowerKurast)
 	pipeline := &runPipeline{definition: definition}

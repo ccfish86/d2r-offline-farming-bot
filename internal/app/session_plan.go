@@ -90,8 +90,10 @@ func ResolveSessionPlan(cfg *config.Config, opts Options) (SessionPlan, error) {
 		return SessionPlan{}, fmt.Errorf("session.run %q unavailable: %s", session.Run, joinRunReasons(selected.Reasons))
 	}
 	plan.RouteID = selected.Route.RouteID
-	route, ok := availability.routes[tasks.RunID(session.Run)]
-	if !ok {
+	if route, ok := availability.routes[tasks.RunID(session.Run)]; ok {
+		plan.RoutePath = availability.routePaths[route.ID]
+		plan.RouteLayoutFingerprint = route.Binding.LayoutFingerprint.Hash
+	} else if plan.RouteID != "" {
 		return SessionPlan{}, fmt.Errorf("session.run %q unavailable: %s", session.Run, tasks.RunReasonRouteMissing)
 	}
 	townGraphPath := filepath.Join(cfg.ResolvePath(cfg.Town.Hub.RoutesDirectory), "graph.yaml")
@@ -119,8 +121,6 @@ func ResolveSessionPlan(cfg *config.Config, opts Options) (SessionPlan, error) {
 		}
 	}
 	plan.Status = "ready"
-	plan.RoutePath = availability.routePaths[route.ID]
-	plan.RouteLayoutFingerprint = route.Binding.LayoutFingerprint.Hash
 	if err := bindSessionSetupRoute(&plan, availability, tasks.RunID(session.Run)); err != nil {
 		return SessionPlan{}, err
 	}

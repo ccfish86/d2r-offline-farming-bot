@@ -303,7 +303,7 @@ func (c *cowPipeline) onTick(ctx context.Context, deps Deps, step string, state 
 		}
 		return stepResult{complete: true}
 	case cowStepWaitStony:
-		return c.legRoute.tickWaitEntryArea(state, now)
+		return c.legRoute.tickWaitEntryArea(ctx, narrowTravelDeps(deps), state, now, stepStartedAt)
 	case cowStepPlayLegRoute:
 		return c.legRoute.tickTravel(ctx, narrowTravelDeps(deps), pipelineStepPlayRoute, state, now, stepStartedAt)
 	case cowStepOpenWirt:

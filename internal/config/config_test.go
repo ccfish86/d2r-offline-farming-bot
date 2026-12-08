@@ -97,6 +97,9 @@ func TestLoadExampleConfig(t *testing.T) {
 	if cfg.Routes.LifecycleFile != "route-lifecycle.local.yaml" {
 		t.Fatalf("Routes.LifecycleFile = %q", cfg.Routes.LifecycleFile)
 	}
+	if cfg.Routes.CampfireFile != "campfire-landmarks.local.yaml" {
+		t.Fatalf("Routes.CampfireFile = %q", cfg.Routes.CampfireFile)
+	}
 	if cfg.LoadedFrom == "" {
 		t.Error("LoadedFrom should be set after Load")
 	}

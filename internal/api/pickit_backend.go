@@ -23,7 +23,18 @@ func (b *LiveBackend) PickitCatalog() PickitCatalogDTO {
 	for i, entry := range identities {
 		identityDTOs[i] = PickitIdentityDTO{Kind: string(entry.Kind), RawID: entry.RawID, Key: entry.Key, DisplayName: entry.DisplayName, BaseCode: entry.BaseCode, SetKey: entry.SetKey, SetName: entry.SetName, Spawnable: entry.Spawnable}
 	}
-	return PickitCatalogDTO{SchemaVersion: app.PickitProfileSchemaVersion, CatalogVersion: world.ItemIdentityCatalogVersion(), Bases: baseDTOs, Identities: identityDTOs, Actions: []string{"keep", "sell"}, Qualities: []string{"low_quality", "normal", "superior", "magic", "set", "rare", "unique", "crafted"}, SpeedCategories: []string{"slow", "normal", "fast"}}
+	// Leere Listen dürfen nie als null serialisieren; die Oberfläche erwartet
+	// durchsuchbare Arrays.
+	valuableStats := make([]PickitValuableStatDTO, 0, len(loot.ValuableStats()))
+	for _, entry := range loot.ValuableStats() {
+		ids := make([]uint16, 0, len(entry.StatIDs))
+		for _, id := range entry.StatIDs {
+			ids = append(ids, id.ID)
+		}
+		types := append([]string{}, entry.Types...)
+		valuableStats = append(valuableStats, PickitValuableStatDTO{Key: entry.Key, StatIDs: ids, Min: entry.Min, Types: types})
+	}
+	return PickitCatalogDTO{SchemaVersion: app.PickitProfileSchemaVersion, CatalogVersion: world.ItemIdentityCatalogVersion(), Bases: baseDTOs, Identities: identityDTOs, Actions: []string{"keep", "sell"}, Qualities: []string{"low_quality", "normal", "superior", "magic", "set", "rare", "unique", "crafted"}, SpeedCategories: []string{"slow", "normal", "fast"}, ValuableStats: valuableStats}
 }
 
 func (b *LiveBackend) PickitProfiles() (PickitProfilesDTO, error) {

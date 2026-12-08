@@ -3684,7 +3684,8 @@
           "identities",
           "actions",
           "qualities",
-          "speed_categories"
+          "speed_categories",
+          "valuable_stats"
         ],
         "properties": {
           "schema_version": {
@@ -3718,6 +3719,41 @@
             }
           },
           "speed_categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "valuable_stats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PickitValuableStatDTO"
+            }
+          }
+        }
+      },
+      "PickitValuableStatDTO": {
+        "type": "object",
+        "required": [
+          "key",
+          "stat_ids",
+          "min",
+          "types"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "stat_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "min": {
+            "type": "integer"
+          },
+          "types": {
             "type": "array",
             "items": {
               "type": "string"

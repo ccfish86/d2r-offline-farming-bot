@@ -31,6 +31,19 @@ func (f *Filter) TrashSellStillAuthorized(item world.Item) bool {
 	return f.trashDumpAllowed(item, false)
 }
 
+// IdentifySellEligible meldet unidentifizierte Keep-Kandidaten, deren Qualität
+// die Identifikation erzwingt. Der Keep-Treffer beweist bereits, dass der Lauf
+// das Item aufheben wollte; [stat]-Regeln können ihn davor nicht bestätigen.
+// Nach der Identifikation entscheidet [Filter.TrashSellStillAuthorized] erneut:
+// bestätigter Keep bleibt für den Stash liegen, alles andere wird verkauft.
+func (f *Filter) IdentifySellEligible(item world.Item) bool {
+	if f == nil || !RequiresIdentificationForKeep(item) || CowRecipeReservedCode(item.Code) || !stashEligible(f.inventoryLock, item) {
+		return false
+	}
+	result := f.evaluate(item)
+	return result.Matched && result.Action == ActionKeep
+}
+
 func (f *Filter) trashDumpAllowed(item world.Item, refuseSellMatch bool) bool {
 	if f == nil || CowRecipeReservedCode(item.Code) || !stashEligible(f.inventoryLock, item) {
 		return false

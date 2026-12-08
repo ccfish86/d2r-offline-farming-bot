@@ -25,6 +25,34 @@ type EgressConfig struct {
 // `town.repair_interval_runs` is omitted.
 const DefaultRepairIntervalRuns = 10
 
+// DefaultEntryIntakeMaxFreeCells is the `town.entry_intake.max_free_cells`
+// fallback. The intake only starts while fewer personal-inventory slots are
+// free than this floor.
+const DefaultEntryIntakeMaxFreeCells = 4
+
+// EntryIntakeConfig steuert die Identifikation beim Spielstart in Akt 3.
+//
+// Der Lauf steht zu diesem Zeitpunkt bereits am Stadt-Wegpunkt, also neben
+// Truhe und Cain. Sind zu wenige Inventarzellen frei, lässt der Bot Cain das
+// getragene Inventar identifizieren und legt danach nur die Items ab, die die
+// Pickit-Regeln als Verkauf einstufen. Unbekannte Items ohne Regel bleiben
+// unangetastet, damit kein wertvoller Fund verloren geht.
+type EntryIntakeConfig struct {
+	Enabled bool `yaml:"enabled"`
+	// MaxFreeCells ist die freie-Zellen-Schwelle: Der Lauf startet die
+	// Identifikation nur, solange weniger Zellen frei sind. Null nutzt
+	// [DefaultEntryIntakeMaxFreeCells].
+	MaxFreeCells int `yaml:"max_free_cells"`
+}
+
+// EffectiveMaxFreeCells liefert die geprüfte Schwelle inklusive Default.
+func (c EntryIntakeConfig) EffectiveMaxFreeCells() int {
+	if c.MaxFreeCells <= 0 {
+		return DefaultEntryIntakeMaxFreeCells
+	}
+	return c.MaxFreeCells
+}
+
 // Config contains the central hub and the minimal foreign-act egress registry.
 type Config struct {
 	// RepairIntervalRuns is the number of session started_runs between Charsi
@@ -32,6 +60,7 @@ type Config struct {
 	// [DefaultRepairIntervalRuns] during Validate.
 	RepairIntervalRuns int                       `yaml:"repair_interval_runs"`
 	Thresholds         Thresholds                 `yaml:"thresholds"`
+	EntryIntake        EntryIntakeConfig          `yaml:"entry_intake"`
 	Hub                HubConfig                  `yaml:"hub"`
 	Egress             map[OriginAct]EgressConfig `yaml:"egress"`
 	present            bool
@@ -65,6 +94,12 @@ func (c *Config) Validate() error {
 		if value < 0 {
 			return fmt.Errorf("town.thresholds.%s must be >= 0", name)
 		}
+	}
+	if c.EntryIntake.MaxFreeCells < 0 {
+		return fmt.Errorf("town.entry_intake.max_free_cells must be >= 0")
+	}
+	if c.EntryIntake.MaxFreeCells == 0 {
+		c.EntryIntake.MaxFreeCells = DefaultEntryIntakeMaxFreeCells
 	}
 	if c.Hub.Area != "rogue_encampment" {
 		return fmt.Errorf("town.hub.area must be rogue_encampment")

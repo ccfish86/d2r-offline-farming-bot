@@ -60,17 +60,27 @@ func (c *runPipeline) tickTravel(ctx context.Context, deps pipelineTravelDeps, s
 			return stepResult{failed: true, reason: "town_walk_not_wired"}
 		}
 		if w.Area.ID != world.RogueEncampment {
-			return c.tickStartTownEgress(ctx, deps, w)
+			return c.armTownIntake(deps, w, c.tickStartTownEgress(ctx, deps, w))
 		}
 		res := deps.TownWalk.TickAct1Waypoint(ctx, w)
 		switch res.Status {
 		case pathing.TownWalkPending:
 			return stepResult{}
 		case pathing.TownWalkWaypointVisible, pathing.TownWalkArrived:
-			return stepResult{complete: true}
+			return c.armTownIntake(deps, w, stepResult{complete: true})
 		default:
 			return stepResult{failed: true, reason: townWalkFailureReason(res)}
 		}
+	case pipelineStepTownIntake:
+		if deps.TownIntake == nil {
+			return stepResult{failed: true, reason: "town_intake_not_wired"}
+		}
+		// Jedes Ende der Passage lässt den Schritt weiterlaufen: Die
+		// Identifikation ist eine Abkürzung, nie eine Bedingung für den Lauf.
+		if !deps.TownIntake.Tick(w).Done {
+			return stepResult{}
+		}
+		return stepResult{complete: true}
 	case pipelineStepOpenWaypoint:
 		if deps.Waypoint == nil {
 			return stepResult{failed: true, reason: "waypoint_actions_not_wired"}
@@ -93,7 +103,7 @@ func (c *runPipeline) tickTravel(ctx context.Context, deps pipelineTravelDeps, s
 		}
 		return c.selectRunWaypoint(ctx, deps, w, now)
 	case pipelineStepWaitEntryArea:
-		return c.tickWaitEntryArea(w, now)
+		return c.tickWaitEntryArea(ctx, deps, w, now, stepStartedAt)
 	case pipelineStepPlayRoute:
 		if deps.Profile != nil {
 			if !w.Valid || w.Phase != world.GamePhaseInGame {
@@ -117,6 +127,15 @@ func (c *runPipeline) tickTravel(ctx context.Context, deps pipelineTravelDeps, s
 					}
 				}
 				return stepResult{}
+			}
+		}
+		// Lower Kurast kennt kein Boss-Ziel: Sobald ein Lagerfeuer aus der
+		// Kartenerinnerung bekannt ist, fliegt der Charakter direkt zum Camp,
+		// statt die aufgezeichnete Route abzuspielen. Die Route bleibt der
+		// Rückfall für die erste Fahrt, die die Feuer überhaupt sichtbar macht.
+		if c.definition.HasCapability(RunCapabilityChestSweep) {
+			if res, handled := c.tickCampfireTravel(deps, w, now); handled {
+				return res
 			}
 		}
 		if deps.Route == nil {
@@ -376,6 +395,16 @@ func (c *runPipeline) resetRouteThreatApproach() {
 func (c *runPipeline) resetRouteProgressUnavailable() {
 	c.travel.routeProgressUnavailableSince = time.Time{}
 	c.travel.routeProgressUnavailableSnapshot = time.Time{}
+}
+
+// armTownIntake merkt vor, ob nach dem erreichten Stadt-Wegpunkt die
+// Startidentifikation laufen soll. Der Schritt selbst entscheidet nichts:
+// [runPipeline.nextStep] wertet nur das persistierte Flag aus.
+func (c *runPipeline) armTownIntake(deps pipelineTravelDeps, w world.State, result stepResult) stepResult {
+	if result.complete && !result.failed && deps.TownIntake != nil {
+		c.travel.intakePending = deps.TownIntake.Pending(w)
+	}
+	return result
 }
 
 // tickCowNoProgressRecovery stages retarget → approach → soft exit when the Cow
@@ -772,7 +801,7 @@ func (c *runPipeline) runRouteResumeStep(area world.AreaID) (string, bool) {
 	}
 }
 
-func (c *runPipeline) tickWaitEntryArea(w world.State, now time.Time) stepResult {
+func (c *runPipeline) tickWaitEntryArea(ctx context.Context, deps pipelineTravelDeps, w world.State, now time.Time, stepStartedAt time.Time) stepResult {
 	// WaypointOpen is sticky on this build and must not reset a real InGame
 	// arrival; pathing already refuses to trust the bit without our open click.
 	if !w.Valid || w.Phase != world.GamePhaseInGame || w.Area.ID == world.None {
@@ -789,7 +818,70 @@ func (c *runPipeline) tickWaitEntryArea(w world.State, now time.Time) stepResult
 	if !c.allowsStartArea(w.Area.ID) {
 		return stepResult{failed: true, reason: string(RunReasonUnexpectedArea)}
 	}
+	// Weiterhin in der Startstadt: der Zielklick hat nicht gegriffen. Die
+	// Menü-Bit ist unzuverlässig, deshalb prüft nur die erreichte Area den
+	// Erfolg. Die Rettung ist begrenzt und endet sonst im regulären Timeout.
+	c.tickEntryAreaRecovery(ctx, deps, w, now, stepStartedAt)
 	return stepResult{}
+}
+
+// tickEntryAreaRecovery versucht einmalig, eine hängende Wegpunkt-Auswahl zu
+// lösen: erst den Menü-Versand wiederholen, dann den Wegpunkt erneut über den
+// Hover-Klick öffnen und die Zielzeile nochmals auswählen. Jede Stufe bleibt
+// unter der Kontrolle des Schritt-Timeouts; ein Fehlschlag beendet den Lauf
+// nicht vorzeitig.
+func (c *runPipeline) tickEntryAreaRecovery(ctx context.Context, deps pipelineTravelDeps, w world.State, now time.Time, stepStartedAt time.Time) {
+	target := c.effectiveDefinition().WaypointTarget
+	if deps.Waypoint == nil || target == "" {
+		return
+	}
+	switch c.travel.destinationRetryStage {
+	case entryAreaRetryIdle:
+		if now.Sub(stepStartedAt) < entryAreaResendAfter {
+			return
+		}
+		retry, ok := deps.Waypoint.(waypointDestinationRetry)
+		if !ok {
+			// Ohne Neuversand bleibt nur der Schritt-Timeout.
+			c.travel.destinationRetryStage = entryAreaRetryDone
+			return
+		}
+		if res := retry.RetryDestinationSelection(ctx, w, target, now); res.Status == pathing.WaypointActionPending {
+			return
+		}
+		c.travel.destinationRetryStage = entryAreaRetryWaitReopen
+		c.travel.destinationRetryAt = now
+	case entryAreaRetryWaitReopen:
+		if now.Sub(c.travel.destinationRetryAt) < entryAreaReopenDelay {
+			return
+		}
+		c.travel.destinationRetryStage = entryAreaRetryReopen
+		fallthrough
+	case entryAreaRetryReopen:
+		res := deps.Waypoint.TickTownWaypoint(ctx, w)
+		if res.Status == pathing.WaypointActionPending {
+			return
+		}
+		if res.Status != pathing.WaypointActionClicked {
+			// Das Panel ist vermutlich doch offen und blockiert den Hover;
+			// der bereits gesendete Neuversand bleibt die letzte Aktion.
+			c.travel.destinationRetryStage = entryAreaRetryDone
+			return
+		}
+		c.travel.destinationRetryStage = entryAreaRetrySelect
+	case entryAreaRetrySelect:
+		res := deps.Waypoint.SelectWaypointTarget(ctx, w, target, now)
+		if res.Status == pathing.WaypointActionPending {
+			return
+		}
+		c.travel.destinationRetryStage = entryAreaRetryDone
+	}
+}
+
+// waypointDestinationRetry erweitert [WaypointActions] optional. Ohne diese
+// Erweiterung wartet wait_entry_area bei verlorenem Zielklick auf den Timeout.
+type waypointDestinationRetry interface {
+	RetryDestinationSelection(context.Context, world.State, pathing.WaypointTargetID, time.Time) pathing.WaypointActionResult
 }
 
 func (c *runPipeline) tickWaitSettledArea(w world.State, now time.Time, want world.AreaID) stepResult {

@@ -9,6 +9,7 @@ const equipmentTypeTranslationKeys = {
   largeCharms: "pickit.equipmentTypes.largeCharms",
   hammers: "pickit.equipmentTypes.hammers",
   helms: "pickit.equipmentTypes.helms",
+  jewels: "pickit.equipmentTypes.jewels",
   barbarianHelms: "pickit.equipmentTypes.barbarianHelms",
   druidHelms: "pickit.equipmentTypes.druidHelms",
   circlets: "pickit.equipmentTypes.circlets",
@@ -55,6 +56,7 @@ export const equipmentTypeOptions: readonly EquipmentTypeOption[] = [
   { id: "barbarianHelms", codes: ["phlm"] },
   { id: "druidHelms", codes: ["pelt"] },
   { id: "circlets", codes: ["circ"] },
+  { id: "jewels", codes: ["jewl"], socketless: true },
   { id: "clubs", codes: ["club"] },
   { id: "assassinClaws", codes: ["h2h", "h2h2"] },
   { id: "smallCharms", codes: ["scha"], socketless: true },
@@ -82,6 +84,37 @@ export function equipmentTypeLabel(id: EquipmentTypeID, t: AppTranslator): strin
   return t(equipmentTypeTranslationKeys[id]);
 }
 
+const valuableStatTranslationKeys = {
+  all_resist: "pickit.valuableStats.all_resist",
+  fire_resist: "pickit.valuableStats.fire_resist",
+  cold_resist: "pickit.valuableStats.cold_resist",
+  lightning_resist: "pickit.valuableStats.lightning_resist",
+  poison_resist: "pickit.valuableStats.poison_resist",
+  life: "pickit.valuableStats.life",
+  mana: "pickit.valuableStats.mana",
+  magic_find: "pickit.valuableStats.magic_find",
+  max_damage: "pickit.valuableStats.max_damage",
+  faster_hit_recovery: "pickit.valuableStats.faster_hit_recovery",
+  skill_tab: "pickit.valuableStats.skill_tab",
+  enhanced_damage: "pickit.valuableStats.enhanced_damage",
+  attack_speed: "pickit.valuableStats.attack_speed",
+  cast_speed: "pickit.valuableStats.cast_speed",
+} as const;
+
+// valuableStatLabel übersetzt einen Katalogeintrag. Ein unbekannter Schlüssel
+// bleibt als Rohwert sichtbar, damit ein erweiterter Katalog nicht die ganze
+// Oberfläche sprachlos macht.
+export function valuableStatLabel(key: string, t: AppTranslator): string {
+  const translationKey = valuableStatTranslationKeys[key as keyof typeof valuableStatTranslationKeys];
+  return translationKey ? t(translationKey) : key;
+}
+
+export interface ValuableStatSelection {
+  // Mehrere IDs bilden eine Gruppe, die gemeinsam erfüllt sein muss.
+  statIDs: readonly number[];
+  min: number;
+}
+
 interface CombinedRuleInput {
   types: readonly EquipmentTypeOption[];
   quality: string;
@@ -89,6 +122,7 @@ interface CombinedRuleInput {
   socketsOperator: SocketOperator | "";
   sockets: string;
   ethereal: boolean;
+  valuableStats?: readonly ValuableStatSelection[];
 }
 
 export interface CombinedRuleResult {
@@ -97,12 +131,44 @@ export interface CombinedRuleResult {
     types?: string;
     socketsOperator?: string;
     sockets?: string;
+    valuableStats?: string;
   };
+}
+
+// valuableStatCondition bildet eine ausgewählte Eigenschaft ab. Eine Gruppe aus
+// mehreren IDs (z. B. alle vier Resistenzen) muss vollständig erfüllt sein.
+export function valuableStatCondition(selection: ValuableStatSelection): string {
+  const parts = selection.statIDs.map((id) => `[stat:${id}] >= ${selection.min}`);
+  return parts.length === 1 ? parts[0] : `(${parts.join(" && ")})`;
+}
+
+// valuableStatsForTypes filtert die Katalogeinträge auf die gewählten Itemtypen.
+export function valuableStatsForTypes<T extends { types: readonly string[] }>(stats: readonly T[], codes: Iterable<string>): T[] {
+  const selected = new Set(codes);
+  return stats.filter((entry) => entry.types.some((code) => selected.has(code)));
+}
+
+// buildIdentifiedSellExpression erzeugt die Ergänzungsregel für identifizierte
+// Ware, die keine der wertvollen Eigenschaften erfüllt. Sie steht immer hinter
+// der Behalte-Regel, damit der erste Treffer entscheidet.
+export function buildIdentifiedSellExpression(types: readonly EquipmentTypeOption[]): string {
+  const codes = [...new Set(types.flatMap((option) => option.codes))];
+  if (codes.length === 0) return "";
+  const typeConditions = codes.map((code) => `[type] == ${JSON.stringify(code)}`);
+  const typeClause = typeConditions.length === 1 ? typeConditions[0] : `(${typeConditions.join(" || ")})`;
+  return `${typeClause} && [flag] == identified`;
 }
 
 export function buildCombinedRuleExpression(input: CombinedRuleInput): CombinedRuleResult {
   const errors: CombinedRuleResult["errors"] = {};
   if (input.types.length === 0) errors.types = i18n.t("pickit.typeRequired");
+  const valuableStats = input.valuableStats ?? [];
+  for (const selection of valuableStats) {
+    if (selection.statIDs.length === 0 || !Number.isInteger(selection.min) || selection.min < 1) {
+      errors.valuableStats = i18n.t("pickit.workspace.valuableStatsInvalid");
+      break;
+    }
+  }
 
   // Eine reine Zauber-Auswahl kennt keine Gegenstandsstufe, keine Sockel und
   // keinen ätherischen Zustand. Würden die Vorgabewerte des Bauers (Elite, 4
@@ -131,6 +197,11 @@ export function buildCombinedRuleExpression(input: CombinedRuleInput): CombinedR
   if (!socketlessOnly && input.tier) conditions.push(`[tier] == ${JSON.stringify(input.tier)}`);
   if (!omitSockets) conditions.push(`[sockets] ${input.socketsOperator} ${sockets}`);
   if (!socketlessOnly && input.ethereal) conditions.push("[flag] == ethereal");
+  if (valuableStats.length > 0) {
+    // Ausgewählte Eigenschaften sind Alternativen: Eine davon genügt.
+    const alternatives = valuableStats.map((selection) => valuableStatCondition(selection));
+    conditions.push(alternatives.length === 1 ? alternatives[0] : `(${alternatives.join(" || ")})`);
+  }
 
   return { expression: conditions.join(" && "), errors };
 }

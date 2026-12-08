@@ -673,7 +673,7 @@ func TestMercenaryHealCompletesWithoutClosingAkaraDialog(t *testing.T) {
 	}
 	h := newTownPreparationStepHandler(adapter, nil, nil, nil)
 	h.stage = "interact"
-	h.npc = town.NewNPCInteractor(&npcClickerStub{results: []town.NPCClickResult{{Clicked: true, Done: true}}}, world.Akara, 15, time.Second)
+	h.npc = town.NewNPCInteractor(&npcClickerStub{results: []town.NPCClickResult{{Clicked: true, Done: true}}}, world.RogueEncampment, world.Akara, 15, time.Second)
 
 	state := preparationState(world.Position{X: 110, Y: 90}, time.Now(), true)
 	state.Mercenary = world.Mercenary{HiredKnown: true, Hired: true, Alive: true, VitalsKnown: true, UnitID: 9, NPCID: 271, HP: 40, MaxHP: 100}
@@ -709,7 +709,7 @@ func TestPotionNPCClickDoesNotRejectOwnAkaraDialog(t *testing.T) {
 	}
 	h := newTownPreparationStepHandler(adapter, nil, nil, nil)
 	h.stage = "npc"
-	h.npc = town.NewNPCInteractor(&npcClickerStub{results: []town.NPCClickResult{{Clicked: true, Done: true}}}, world.Akara, 15, time.Second)
+	h.npc = town.NewNPCInteractor(&npcClickerStub{results: []town.NPCClickResult{{Clicked: true, Done: true}}}, world.RogueEncampment, world.Akara, 15, time.Second)
 	state := preparationState(world.Position{X: 110, Y: 90}, time.Now(), true)
 	state.Monsters = []world.Monster{{NPCID: world.Akara, UnitID: 14, Position: world.Position{X: 110, Y: 90}}}
 	step := town.PlanStep{Kind: town.StepService, Service: town.ServicePotions}

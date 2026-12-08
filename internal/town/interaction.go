@@ -68,8 +68,13 @@ type EntityClicker interface {
 // NPCInteractor pins one NPC UnitID and permits at most two hover-confirmed
 // clicks. The bounded second attempt handles moving NPCs whose first confirmed
 // click does not open a dialog without ever switching to another NPC instance.
+//
+// area binds the interaction to one town. Cain steht in jeder Stadt neben der
+// persönlichen Truhe; die Akt-3-Startidentifikation braucht ihn deshalb auch
+// außerhalb von Rogue Encampment.
 type NPCInteractor struct {
 	clicker     EntityClicker
+	area        world.AreaID
 	npcID       uint32
 	maxDistance float64
 	timeout     time.Duration
@@ -82,9 +87,10 @@ type NPCInteractor struct {
 
 const npcDialogConfirmationWindow = 750 * time.Millisecond
 
-// NewNPCInteractor creates a resettable fail-closed NPC interaction gate.
-func NewNPCInteractor(clicker EntityClicker, npcID uint32, maxDistance float64, timeout time.Duration) *NPCInteractor {
-	return &NPCInteractor{clicker: clicker, npcID: npcID, maxDistance: maxDistance, timeout: timeout}
+// NewNPCInteractor creates a resettable fail-closed NPC interaction gate for one
+// NPC inside the given town area.
+func NewNPCInteractor(clicker EntityClicker, area world.AreaID, npcID uint32, maxDistance float64, timeout time.Duration) *NPCInteractor {
+	return &NPCInteractor{clicker: clicker, area: area, npcID: npcID, maxDistance: maxDistance, timeout: timeout}
 }
 
 // Reset discards NPC pinning and click state.
@@ -104,7 +110,7 @@ func (i *NPCInteractor) Reset() {
 
 // Tick advances NPC pinning, hover confirmation, one click, and dialog verification.
 func (i *NPCInteractor) Tick(state world.State) InteractionResult {
-	if i == nil || i.clicker == nil || !state.Valid || state.Area.ID != world.RogueEncampment {
+	if i == nil || i.clicker == nil || !state.Valid || state.Area.ID != i.area {
 		return InteractionResult{Status: InteractionFailed, Reason: "npc_state_invalid", Done: true}
 	}
 	now := state.At

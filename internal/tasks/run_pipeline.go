@@ -177,7 +177,7 @@ func (c *runPipeline) onRunTick(ctx context.Context, deps Deps, step string, w w
 			return stepResult{complete: true}
 		}
 		return stepResult{failed: true, reason: "not_act1_town"}
-	case pipelineStepAcquireTownWaypoint, pipelineStepOpenWaypoint, pipelineStepSelectRunWaypoint,
+	case pipelineStepAcquireTownWaypoint, pipelineStepTownIntake, pipelineStepOpenWaypoint, pipelineStepSelectRunWaypoint,
 		pipelineStepWaitEntryArea, pipelineStepPlayRoute:
 		return c.tickTravel(ctx, narrowTravelDeps(deps), step, w, now, stepStartedAt)
 	case pipelineStepChestSweep:

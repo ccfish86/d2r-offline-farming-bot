@@ -17,7 +17,17 @@ const (
 	// sichtbaren Clientbereich.
 	chestEvadeDistanceTiles float64 = 12
 	chestEvadeMaxAttempts           = 2
+	// Der Monster-Guard des Pickups lehnt einen Gegenstand vor dem ersten
+	// Klick ab, sobald ein Monster zu nah steht. Ohne Freigabe bliebe ein
+	// Keep-Gegenstand (z. B. eine Rune) bis zum Sweep-Ende gesperrt, auch
+	// wenn die Gruppe weiterzieht.
+	lootThreatRetryDelay = 3 * time.Second
+	lootThreatRetryMax   = 2
 )
+
+// pickitActionKeep ist der Pickit-Aktionswert, für den ein blockierter
+// Pickup erneut angeboten wird. Verkaufsbeute bleibt gesperrt.
+const pickitActionKeep = "keep"
 
 func (c *runPipeline) resetChestWork() {
 	c.chest = pipelineChestState{}
@@ -221,6 +231,12 @@ func (c *runPipeline) tickChestSweep(ctx context.Context, deps pipelineChestDeps
 	if handled {
 		return result
 	}
+	// Der aktuelle Camp ist abgearbeitet. Ein zweites Lagerfeuer steht meist
+	// außerhalb der Sichtweite; ohne diesen Sprung endet der Sweep, obwohl
+	// der nächste Camp noch gar nicht geöffnet wurde.
+	if res, moved := c.tickCampfireRelocate(deps, w, now); moved {
+		return res
+	}
 	if !c.chest.seenEligible && c.chest.openedSuperChests == 0 {
 		return stepResult{failed: true, reason: string(RunReasonChestSweepEmpty)}
 	}
@@ -244,6 +260,7 @@ func (c *runPipeline) tickChestWork(ctx context.Context, deps pipelineChestDeps,
 	// The pin lookup and the operate adapter then only ever see this area.
 	w.Objects = objectsInArea(w.Objects, w.Area.ID)
 	c.observeEligibleChests(w.Objects)
+	c.releaseLootThreatRetries(deps, now)
 	switch c.chest.phase {
 	case chestPhaseClearBlocker:
 		if err := c.holdChestRoute(deps, w); err != nil {
@@ -699,7 +716,7 @@ func (c *runPipeline) tickChestPickup(deps pipelineChestDeps, w world.State, now
 	}
 	if scan.InventoryFull || !scan.HasTarget {
 		c.chest.lootNoTargetTicks++
-		if scan.InventoryFull || c.chest.lootNoTargetTicks >= lootNoTargetThreshold(scan) {
+		if scan.InventoryFull || (c.chest.lootNoTargetTicks >= lootNoTargetThreshold(scan) && !c.lootThreatRetryPending()) {
 			c.finishChestObjectLoot()
 		}
 		return stepResult{}
@@ -763,7 +780,16 @@ func (c *runPipeline) tickChestLootPickup(deps pipelineChestDeps, w world.State,
 			return stepResult{}
 		}
 		return stepResult{}
-	case LootPickupPickedUp, LootPickupMonsterNearby, LootPickupTargetLost, LootPickupTargetUnstable:
+	case LootPickupMonsterNearby:
+		// Der Guard greift vor dem ersten Klick; der Adapter sperrt das Ziel
+		// danach für den Rest des Schritts. Statt die Beute endgültig
+		// aufzugeben, wird sie nach lootThreatRetryDelay erneut angeboten,
+		// solange das Versuchsbudget reicht.
+		c.loot.lootPickupActive = false
+		c.resetLootApproach()
+		c.deferLootThreatRetry(deps, now, res.Target)
+		return stepResult{}
+	case LootPickupPickedUp, LootPickupTargetLost, LootPickupTargetUnstable:
 		c.loot.lootPickupActive = false
 		c.resetLootApproach()
 		return stepResult{}
@@ -772,4 +798,44 @@ func (c *runPipeline) tickChestLootPickup(deps pipelineChestDeps, w world.State,
 	default:
 		return stepResult{failed: true, reason: "loot_pickup_failed"}
 	}
+}
+
+// deferLootThreatRetry merkt sich einen Keep-Gegenstand, den der Monster-Guard
+// vor dem Klick abgelehnt hat. Nur Keep-Beute bekommt eine Freigabe: ein
+// Verkaufsstück ist keinen zweiten Anlauf durch eine Monstergruppe wert.
+func (c *runPipeline) deferLootThreatRetry(deps pipelineChestDeps, now time.Time, target LootTarget) {
+	if deps.Loot == nil || target.UnitID == 0 || target.PickitAction != pickitActionKeep {
+		return
+	}
+	if c.chest.lootThreatRetries == nil {
+		c.chest.lootThreatRetries = make(map[uint32]int)
+		c.chest.lootThreatReleaseAt = make(map[uint32]time.Time)
+	}
+	if c.chest.lootThreatRetries[target.UnitID] >= lootThreatRetryMax {
+		return
+	}
+	c.chest.lootThreatRetries[target.UnitID]++
+	c.chest.lootThreatReleaseAt[target.UnitID] = now.Add(lootThreatRetryDelay)
+}
+
+// releaseLootThreatRetries gibt fällige Gegenstände aus der Skip-Liste des
+// Loot-Adapters frei, damit der nächste Scan sie erneut anbieten kann.
+func (c *runPipeline) releaseLootThreatRetries(deps pipelineChestDeps, now time.Time) {
+	if deps.Loot == nil || len(c.chest.lootThreatReleaseAt) == 0 {
+		return
+	}
+	for unitID, releaseAt := range c.chest.lootThreatReleaseAt {
+		if now.Before(releaseAt) {
+			continue
+		}
+		delete(c.chest.lootThreatReleaseAt, unitID)
+		deps.Loot.ClearSkippedPickup(unitID)
+	}
+}
+
+// lootThreatRetryPending hält die Pickup-Phase offen, solange eine Freigabe
+// aussteht. Ohne das Ende der Phase würde der erneute Scan nie stattfinden,
+// weil ein gesperrtes Ziel als leere Bodenfläche gilt.
+func (c *runPipeline) lootThreatRetryPending() bool {
+	return len(c.chest.lootThreatReleaseAt) > 0
 }

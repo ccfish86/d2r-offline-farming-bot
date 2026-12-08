@@ -346,3 +346,75 @@ func TestTownSellTrashRevokesKeepOnRecheck(t *testing.T) {
 		t.Fatalf("keep recheck = %+v modified=%d", got, in.modified)
 	}
 }
+
+// TestTownIdentifySellRecheckDecidesByStats prüft den Pfad für unidentifizierte
+// Keep-Kandidaten: Cain identifiziert das Inventar, danach entscheidet dieselbe
+// Pickit-Regel zwischen Stash (bestätigter Keep) und Verkauf.
+func TestTownIdentifySellRecheckDecidesByStats(t *testing.T) {
+	policy, err := loot.CompilePickitRules("charms", []loot.PickitRuleSpec{
+		{ProfileID: "lk", RuleID: "charm-high", Action: loot.ActionKeep, Expression: `[type] == "scha" && [stat:80] >= 7`},
+		{ProfileID: "lk", RuleID: "charm-hold", Action: loot.ActionKeep, Expression: `[type] == "scha" && [flag] != identified`},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lock, _ := loot.NewInventoryLock(allFreeLevels())
+	newHandler := func(unitID uint32, in *preparationInputMock) *townPreparationStepHandler {
+		return &townPreparationStepHandler{
+			adapter: &townPreparationAdapter{controller: in, lootFilter: loot.NewFilter(config.NewLogger("error"), lock, policy)},
+			itemOrders: orderedItemServiceOrders([]town.ItemServiceOrder{
+				{Kind: town.ItemServiceIdentify, UnitID: unitID, Code: "cm1", IdentifySell: true},
+				{Kind: town.ItemServiceSell, UnitID: unitID, Code: "cm1", IdentifySell: true},
+			}),
+			itemInput: &townItemServiceInput{controller: in, cfg: config.LootStashConfig{InventoryLeft: 847, InventoryTop: 369, InventoryCellW: 33, InventoryCellH: 33}},
+			stage:     "items",
+		}
+	}
+	charm := func(unitID uint32, magicFind int) world.Item {
+		return world.Item{
+			UnitID: unitID, Code: "cm1", Type: "scha", Quality: world.ItemQualityMagic,
+			Location: world.ItemLocationInventory, PlayerOwned: true, Page: 0, Width: 1, Height: 1,
+			Stats: []world.ItemStat{{ID: 80, Value: int32(magicFind)}},
+		}
+	}
+
+	in := &preparationInputMock{}
+	valuable, item := newHandler(81, in), charm(81, 7)
+	state := world.State{Valid: true, UI: world.UIState{NPCInteractOpen: true}, Items: []world.Item{item}}
+	if got := valuable.tickItemOrders(state, town.ItemServiceIdentify, town.AnchorCain); got.Action != "item_identify" {
+		t.Fatalf("valuable identify = %+v", got)
+	}
+	item.Identified = true
+	state.Items = []world.Item{item}
+	if got := valuable.tickItemOrders(state, town.ItemServiceIdentify, town.AnchorCain); got.Status != town.InteractionPending {
+		t.Fatalf("valuable identify verify = %+v", got)
+	}
+	valuable.ResetStep()
+	valuable.stage = "items"
+	shop := world.State{Valid: true, UI: world.UIState{NPCShopOpen: true}, Items: []world.Item{item}}
+	if got := valuable.tickItemOrders(shop, town.ItemServiceSell, town.AnchorAkara); got.Reason != "identify_sell_recheck_denied" || in.modified != 0 {
+		t.Fatalf("valuable keep sell = %+v modified=%d", got, in.modified)
+	}
+
+	trashIn := &preparationInputMock{}
+	trash, low := newHandler(82, trashIn), charm(82, 1)
+	lowState := world.State{Valid: true, UI: world.UIState{NPCInteractOpen: true}, Items: []world.Item{low}}
+	if got := trash.tickItemOrders(lowState, town.ItemServiceIdentify, town.AnchorCain); got.Action != "item_identify" {
+		t.Fatalf("trash identify = %+v", got)
+	}
+	low.Identified = true
+	lowState.Items = []world.Item{low}
+	if got := trash.tickItemOrders(lowState, town.ItemServiceIdentify, town.AnchorCain); got.Status != town.InteractionPending {
+		t.Fatalf("trash identify verify = %+v", got)
+	}
+	trash.ResetStep()
+	trash.stage = "items"
+	lowShop := world.State{Valid: true, UI: world.UIState{NPCShopOpen: true}, Items: []world.Item{low}}
+	if got := trash.tickItemOrders(lowShop, town.ItemServiceSell, town.AnchorAkara); got.Action != "item_sell" || trashIn.modified != 1 {
+		t.Fatalf("trash sell = %+v modified=%d", got, trashIn.modified)
+	}
+}
+
+func allFreeLevels() [][]int {
+	return [][]int{make([]int, 10), make([]int, 10), make([]int, 10), make([]int, 10)}
+}

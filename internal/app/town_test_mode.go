@@ -176,7 +176,7 @@ func (rt *Runtime) runAkaraShopTownTest() error {
 	clickCfg := pathCfg.Click
 	clickCfg.AnchorOffsetTiles = 0
 	clicker := pathing.NewEntityClicker(rt.Log, ctrl, pathCfg.Projector(), clickCfg)
-	npc := town.NewNPCInteractor(townNPCClickerAdapter{clicker: clicker}, world.Akara, 15, 8*time.Second)
+	npc := town.NewNPCInteractor(townNPCClickerAdapter{clicker: clicker}, world.RogueEncampment, world.Akara, 15, 8*time.Second)
 	shop := town.NewShopOpener(ctrl, 8*time.Second)
 	buyers := []*town.VendorBuyer{
 		town.NewVendorBuyer(ctrl, town.VendorRequest{Type: "hpot", Mode: town.BuyModeBulk}),

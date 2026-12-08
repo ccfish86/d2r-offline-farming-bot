@@ -12,6 +12,8 @@ const (
 	GoodChestID uint32 = 584
 	// PersonalStashID is the character stash object for this generated D2R version.
 	PersonalStashID uint32 = 267
+	// CampFireID is objects.txt Class=Ecfra, the Lower-Kurast hut camp fire landmark.
+	CampFireID uint32 = 435
 	// JungleChestID is objects.txt Class=JungleChest, live Lower-Kurast Supertruhe.
 	JungleChestID uint32 = 181
 	// JungleChest2ID is objects.txt Class=JungleChest2, live Lower-Kurast Supertruhe.
@@ -96,6 +98,7 @@ var objectNames = map[uint32]string{
 	WirtsBodyID:       "Wirt's Body",
 	GoodChestID:       "Good Chest",
 	PersonalStashID:   "Personal Stash",
+	CampFireID:        "Camp Fire",
 	181:               "Super Chest",
 	183:               "Super Chest",
 	104:               "Armor Stand",

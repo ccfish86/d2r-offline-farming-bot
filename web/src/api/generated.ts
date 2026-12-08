@@ -536,6 +536,14 @@ export interface PickitCatalogDTO {
   actions: Array<string>;
   qualities: Array<string>;
   speed_categories: Array<string>;
+  valuable_stats: Array<PickitValuableStatDTO>;
+}
+
+export interface PickitValuableStatDTO {
+  key: string;
+  stat_ids: Array<number>;
+  min: number;
+  types: Array<string>;
 }
 
 export interface PickitBaseDTO {

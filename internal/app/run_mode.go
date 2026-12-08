@@ -110,7 +110,11 @@ func mapRunConfigWithProfile(cfg *config.Config, runID, profileID string, requir
 			mapped.RouteID, _, assignmentErr = assignmentStore.Resolve(cfg.Session.Character, tasks.RunID(runID))
 		}
 		if assignmentErr != nil {
-			return tasks.RunConfig{}, assignmentErr
+			// Lower Kurast braucht keine Route, sobald die Lagerfeuer dieser Karte
+			// gemerkt sind; alle anderen Runs bleiben auf die Zuweisung angewiesen.
+			if !campfireAnchoredRun(cfg, tasks.RunID(runID), cfg.Session.Character, cfg.Session.Difficulty, cfg.Memory.GameVersion, nil) {
+				return tasks.RunConfig{}, assignmentErr
+			}
 		}
 	}
 	resolved, err := tasks.DefaultRunRegistry().Resolve(tasks.RunID(runID), map[tasks.RunID]tasks.RunConfig{tasks.RunID(runID): mapped})

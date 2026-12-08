@@ -54,7 +54,11 @@ type pipelineTravelState struct {
 	// Die Truhe steht in einem Stadtteil, den der Client erst streamt, wenn
 	// der Charakter die obere Stadt erreicht. Der Wegpunkt-Weg lädt ihn, das
 	// World Model kennt die Truhe also erst danach.
-	stashAfterAcquire      bool
+	stashAfterAcquire bool
+	// intakePending hält die Entscheidung aus [runPipeline.armTownIntake]
+	// bis zum nächsten Schrittwechsel fest: [runPipeline.nextStep] hat keinen
+	// Snapshot und darf deshalb nur dieses Flag auswerten.
+	intakePending          bool
 	resumeAfterPrecheckSet bool
 	resumeAfterPrecheck    string
 	routeStarted           bool
@@ -100,6 +104,11 @@ type pipelineTravelState struct {
 	entryArriveAt         time.Time
 	entryArriveSnapshots  int
 	entryArriveSnapshotAt time.Time
+	// destinationRetryStage drives the bounded destination recovery in
+	// wait_entry_area while the character is still in the start town. The stage
+	// survives ticks so each partial step runs exactly once.
+	destinationRetryStage int
+	destinationRetryAt    time.Time
 }
 
 type chestOperatePhase string
@@ -145,9 +154,16 @@ type pipelineChestState struct {
 	settleTicks        int
 	dropWaitTicks      int
 	lootNoTargetTicks  int
-	approachAttempts   int
-	approachAt         time.Time
-	approachSnapshot   time.Time
+	// lootThreatRetries zählt, wie oft ein vom Monster-Guard abgelehnter
+	// Keep-Gegenstand im selben Sweep wieder freigegeben wurde;
+	// lootThreatReleaseAt merkt sich den frühesten Freigabezeitpunkt. Beide
+	// Budgets sind endlich, damit dauerhaft bewachte Beute den Sweep nicht
+	// blockiert.
+	lootThreatRetries   map[uint32]int
+	lootThreatReleaseAt map[uint32]time.Time
+	approachAttempts    int
+	approachAt          time.Time
+	approachSnapshot    time.Time
 	// closeIn merkt sich, dass der letzte Operate-Versuch nur an der
 	// Darstellung scheiterte (Projektion am Client-Rand oder Hover-Miss aus der
 	// Telekinese-Reichweite). Die nächste Annäherung darf dann auch aus bereits
@@ -165,6 +181,14 @@ type pipelineChestState struct {
 	evadeAttempts int
 	evadeAt       time.Time
 	evadeSnapshot time.Time
+	// fireVisited hält Lagerfeuer, die der Sweep erreicht oder erfolglos
+	// angeflogen hat. Der Schlüssel ist die Kachelposition, weil eine UnitID
+	// über einen Area-Reload hinweg wechselt.
+	fireVisited          map[string]bool
+	campfireTarget       world.Position
+	campfireTargetSet    bool
+	campfireBestDistance float64
+	campfireStalls       int
 }
 
 // pipelineCorpseState owns the town body recovery that runs before a rebuilt
@@ -311,6 +335,16 @@ const (
 	cowNoProgressStageApproached = 2
 )
 
+// Stages of the bounded destination recovery in wait_entry_area. Only the
+// reached area ends the wait; the waypoint menu bit is not trustworthy.
+const (
+	entryAreaRetryIdle       = 0
+	entryAreaRetryWaitReopen = 1
+	entryAreaRetryReopen     = 2
+	entryAreaRetrySelect     = 3
+	entryAreaRetryDone       = 4
+)
+
 func (c *runPipeline) resetGeneration() {
 	c.ret.pendingCompaction = nil
 	c.ret.retryCompaction = nil
@@ -318,6 +352,7 @@ func (c *runPipeline) resetGeneration() {
 	c.ret.stashGeneration = 0
 	c.travel.navStarted = false
 	c.travel.startTownEgressStarted = false
+	c.travel.intakePending = false
 	c.travel.resumeAfterPrecheckSet = false
 	c.travel.resumeAfterPrecheck = ""
 	c.boss.chestFallbackStarted = false
@@ -334,6 +369,8 @@ func (c *runPipeline) resetGeneration() {
 	c.travel.fieldReadyComplete = false
 	c.resetRouteProgressUnavailable()
 	c.resetEntryArrival()
+	c.travel.destinationRetryStage = entryAreaRetryIdle
+	c.travel.destinationRetryAt = time.Time{}
 	c.travel.routeThreat.Reset(nil)
 	c.ret.egressStarted = false
 	c.resetRecoveryAreaArrival()
@@ -370,6 +407,8 @@ func (c *runPipeline) onStepEnter(step string) {
 	c.resetRouteProgressUnavailable()
 	if step == pipelineStepWaitEntryArea {
 		c.resetEntryArrival()
+		c.travel.destinationRetryStage = entryAreaRetryIdle
+		c.travel.destinationRetryAt = time.Time{}
 	}
 	if step == pipelineStepWaitRecoveryArea {
 		c.resetRecoveryAreaArrival()

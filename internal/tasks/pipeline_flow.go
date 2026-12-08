@@ -24,6 +24,7 @@ const (
 	pipelineStepPrecheck            = "precheck"
 	pipelineStepApplyTownProfile    = "town_ready_profile"
 	pipelineStepAcquireTownWaypoint = "acquire_town_waypoint"
+	pipelineStepTownIntake          = "town_intake"
 	pipelineStepOpenWaypoint        = "open_waypoint"
 	pipelineStepSelectRunWaypoint   = "select_run_waypoint"
 	pipelineStepWaitEntryArea       = "wait_entry_area"
@@ -52,6 +53,13 @@ const (
 	pipelineStepComplete            = "complete"
 
 	waypointSelectSettleDelay = 500 * time.Millisecond
+	// entryAreaResendAfter ist die Ruhezeit in der Startstadt, nach der
+	// wait_entry_area den Ziel-Versand wiederholt. Ein greifender Klick
+	// verlässt die Stadt in etwa einer Sekunde.
+	entryAreaResendAfter = 6 * time.Second
+	// entryAreaReopenDelay trennt den Neuversand vom erneuten Öffnen des
+	// Wegpunkts, damit ein spät greifender Versand nicht überklickt wird.
+	entryAreaReopenDelay = 3 * time.Second
 	// Memory can report the destination area, and even InGame, while the
 	// waypoint load fade is still up. Require a settled InGame arrival before
 	// field-ready or route input.
@@ -286,7 +294,17 @@ func (c *runPipeline) nextStep(current string) string {
 				return c.travel.resumeAfterPrecheck
 			}
 			return pipelineStepAcquireTownWaypoint
-		case pipelineStepAcquireTownWaypoint, pipelineStepOpenWaypoint, pipelineStepSelectRunWaypoint:
+		case pipelineStepAcquireTownWaypoint:
+			// Auch eine Reisephase kann in Akt 3 starten; die Startidentifikation
+			// läuft dort einmalig vor dem Wegpunkt.
+			if c.travel.intakePending {
+				c.travel.intakePending = false
+				return pipelineStepTownIntake
+			}
+			return nextSharedWaypointTravel(current)
+		case pipelineStepTownIntake:
+			return nextSharedWaypointTravel(pipelineStepOpenWaypoint)
+		case pipelineStepOpenWaypoint, pipelineStepSelectRunWaypoint:
 			return nextSharedWaypointTravel(current)
 		case pipelineStepWaitEntryArea:
 			if c.phase == RunPhasePlayRoute {
@@ -310,11 +328,23 @@ func (c *runPipeline) nextStep(current string) string {
 		return pipelineStepAcquireTownWaypoint
 	case pipelineStepAcquireTownWaypoint:
 		// Der Wegpunkt-Weg lädt den Stadtteil mit der Truhe. Erst danach kennt
-		// das World Model das Stash-Objekt.
+		// das World Model das Stash-Objekt. In Akt 3 identifiziert der Lauf
+		// vorher das getragene Inventar am nahen Cain (gesetzt von
+		// [runPipeline.armTownIntake]), damit frische Keep-Funde im selben
+		// Start eingelagert werden.
+		if c.travel.intakePending {
+			c.travel.intakePending = false
+			return pipelineStepTownIntake
+		}
 		if c.travel.stashAfterAcquire {
 			return pipelineStepOpenStash
 		}
 		return nextSharedWaypointTravel(current)
+	case pipelineStepTownIntake:
+		if c.travel.stashAfterAcquire {
+			return pipelineStepOpenStash
+		}
+		return pipelineStepOpenWaypoint
 	case pipelineStepOpenWaypoint, pipelineStepSelectRunWaypoint:
 		return nextSharedWaypointTravel(current)
 	case pipelineStepWaitEntryArea:
@@ -393,6 +423,9 @@ func (c *runPipeline) usesTickTimeout(step string) bool {
 func (c *runPipeline) timeoutReason(step string) string {
 	if step == pipelineStepWaitRecoveryArea {
 		return "retry_return_area_unstable"
+	}
+	if step == pipelineStepTownIntake {
+		return "town_intake_timeout"
 	}
 	if step == pipelineStepWaitEntryArea || step == pipelineStepWaitHubArea {
 		return string(RunReasonWaypointDestinationTimeout)

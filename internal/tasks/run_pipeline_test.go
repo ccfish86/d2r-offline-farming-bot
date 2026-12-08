@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/config"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/pathing"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/profile"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/telemetry"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/town"
@@ -340,6 +341,65 @@ func TestRunPipelineWaitEntryAreaSettlesBeforeCompleting(t *testing.T) {
 	settled.At = now.Add(entryAreaArriveSettle)
 	if result := pipeline.onTravelTick(context.Background(), Deps{}, pipelineStepWaitEntryArea, settled, now.Add(entryAreaArriveSettle), now); !result.complete || result.failed {
 		t.Fatalf("settled destination with sticky waypoint-open result=%+v, want complete", result)
+	}
+}
+
+func TestRunPipelineWaitEntryAreaRecoversLostDestinationClick(t *testing.T) {
+	definition, _ := DefaultRunRegistry().Definition(RunIDLowerKurast)
+	pipeline := &runPipeline{definition: definition}
+	waypoint := &mockWaypointActions{
+		retryResults: []pathing.WaypointActionResult{{Status: pathing.WaypointActionPending}},
+	}
+	deps := Deps{Waypoint: waypoint}
+	startTown := areaState(world.KurastDocks)
+	base := time.Now()
+
+	// Kurz nach dem Zielklick wird nur gewartet.
+	result := pipeline.onTravelTick(context.Background(), deps, pipelineStepWaitEntryArea, startTown, base.Add(time.Second), base)
+	if result.complete || result.failed || waypoint.retryCalls != 0 {
+		t.Fatalf("early tick=%+v retries=%d", result, waypoint.retryCalls)
+	}
+
+	// Nach der Ruhezeit wiederholt der Lauf den Menü-Versand.
+	resendAt := base.Add(entryAreaResendAfter)
+	result = pipeline.onTravelTick(context.Background(), deps, pipelineStepWaitEntryArea, startTown, resendAt, base)
+	if result.complete || result.failed || waypoint.retryCalls != 1 || waypoint.retryTarget != pathing.WaypointTargetLowerKurast {
+		t.Fatalf("resend tick=%+v retries=%d target=%q", result, waypoint.retryCalls, waypoint.retryTarget)
+	}
+
+	// Der Versand endet mit dem Zeilenklick; danach öffnet der Lauf den
+	// Wegpunkt erneut und wählt die Zielzeile noch einmal aus.
+	doneAt := resendAt.Add(200 * time.Millisecond)
+	result = pipeline.onTravelTick(context.Background(), deps, pipelineStepWaitEntryArea, startTown, doneAt, base)
+	if result.failed || waypoint.retryCalls != 2 {
+		t.Fatalf("resend done tick=%+v retries=%d", result, waypoint.retryCalls)
+	}
+	at := doneAt.Add(entryAreaReopenDelay)
+	result = pipeline.onTravelTick(context.Background(), deps, pipelineStepWaitEntryArea, startTown, at, base)
+	if result.failed || waypoint.tickCalls != 1 {
+		t.Fatalf("reopen tick=%+v waypoint_ticks=%d", result, waypoint.tickCalls)
+	}
+	result = pipeline.onTravelTick(context.Background(), deps, pipelineStepWaitEntryArea, startTown, at.Add(waypointSelectSettleDelay), base)
+	if result.failed || waypoint.selectCalls != 1 || waypoint.selectedTarget != pathing.WaypointTargetLowerKurast {
+		t.Fatalf("reselect tick=%+v selects=%d target=%q", result, waypoint.selectCalls, waypoint.selectedTarget)
+	}
+
+	// Die Rettung bleibt begrenzt: weitere Ticks in der Startstadt senden keine Eingabe.
+	result = pipeline.onTravelTick(context.Background(), deps, pipelineStepWaitEntryArea, startTown, at.Add(10*time.Second), base)
+	if result.complete || result.failed || waypoint.retryCalls != 2 || waypoint.selectCalls != 1 {
+		t.Fatalf("bounded tick=%+v retries=%d selects=%d", result, waypoint.retryCalls, waypoint.selectCalls)
+	}
+
+	// Erst die erreichte Ziel-Area beendet den Schritt.
+	arrived := areaState(world.LowerKurast)
+	arriveBase := at.Add(20 * time.Second)
+	for index, elapsed := range []time.Duration{0, time.Second, entryAreaArriveSettle} {
+		arrived.At = arriveBase.Add(elapsed)
+		result = pipeline.onTravelTick(context.Background(), deps, pipelineStepWaitEntryArea, arrived, arrived.At, base)
+		wantComplete := index == 2
+		if result.failed || result.complete != wantComplete {
+			t.Fatalf("arrival tick %d=%+v, want complete=%v", index, result, wantComplete)
+		}
 	}
 }
 

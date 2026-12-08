@@ -358,7 +358,7 @@ func ValidateInstalledDataRoot(root string) ([]telemetry.HistoryFileDiagnostic, 
 	for _, candidate := range []string{
 		cfg.ResolvePath(cfg.Routes.FarmingRoot), cfg.ResolvePath(cfg.Routes.CandidateRoot),
 		cfg.ResolvePath(cfg.Routes.LifecycleFile), cfg.ResolvePath(cfg.Routes.AssignmentsFile),
-		cfg.ResolvePath(cfg.Routes.RecoveryFile), cfg.ResolvePath("pickit/profiles"),
+		cfg.ResolvePath(cfg.Routes.RecoveryFile), cfg.ResolvePath(cfg.Routes.CampfireFile), cfg.ResolvePath("pickit/profiles"),
 		cfg.ResolvePath("pickit-assignments.local.yaml"), cfg.Telemetry.Directory,
 	} {
 		if !pathInsideOrEqual(candidate, root) {

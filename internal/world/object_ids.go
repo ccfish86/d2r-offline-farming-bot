@@ -14,6 +14,9 @@ const (
 	ObjectKindWirtsBody
 	ObjectKindSuperChest
 	ObjectKindRack
+	// ObjectKindCampFire is the Lower-Kurast hut camp fire. It is a landmark,
+	// not a lootable object: the sweep aims at the camp it marks.
+	ObjectKindCampFire
 )
 
 // String returns a stable label for logging.
@@ -35,6 +38,8 @@ func (k ObjectKind) String() string {
 		return "super_chest"
 	case ObjectKindRack:
 		return "rack"
+	case ObjectKindCampFire:
+		return "camp_fire"
 	default:
 		return "unknown"
 	}
@@ -42,7 +47,7 @@ func (k ObjectKind) String() string {
 
 // ParseObjectKind maps a stable kind label back to [ObjectKind].
 func ParseObjectKind(value string) (ObjectKind, bool) {
-	for kind := ObjectKindUnknown; kind <= ObjectKindRack; kind++ {
+	for kind := ObjectKindUnknown; kind <= ObjectKindCampFire; kind++ {
 		if kind.String() == value {
 			return kind, true
 		}
@@ -99,6 +104,9 @@ func LookupObjectKind(id uint32) ObjectKind {
 	}
 	if IsRackID(id) {
 		return ObjectKindRack
+	}
+	if id == CampFireID {
+		return ObjectKindCampFire
 	}
 	return ObjectKindUnknown
 }

@@ -18,6 +18,7 @@ func TestReadAndSelectObjectsUsesExplicitExportIDs(t *testing.T) {
 		"WaypointOutsideAct1\tWaypoint\twaypoint portal\t811",
 		"Expansion\t\t\t",
 		"Bank\tbank\tbank\t901",
+		"Ecfra\tecfra\tcamp fire\t435",
 		"PlaceUniqueChest\tPlaceUniqueChest\tPlaces a Unique Chest\t999",
 		"JungleChest\tchest\tjungle chest act 3\t181",
 		"JungleChest2\tchest\tchest-L-med jungle\t183",
@@ -44,6 +45,9 @@ func TestReadAndSelectObjectsUsesExplicitExportIDs(t *testing.T) {
 	if selected.Stash.ID != 901 {
 		t.Fatalf("stash ID = %d, want 901", selected.Stash.ID)
 	}
+	if selected.CampFire.ID != 435 || selected.CampFire.Class != "Ecfra" {
+		t.Fatalf("camp fire = %+v, want ID 435 class Ecfra", selected.CampFire)
+	}
 	if len(selected.Waypoints) != 1 || selected.Waypoints[0].ID != 811 {
 		t.Fatalf("waypoints = %+v, want ID 811", selected.Waypoints)
 	}
@@ -62,13 +66,14 @@ func TestRenderedCatalogsKeepMemoryAndWorldIDsInSync(t *testing.T) {
 		WirtsBody:       objectRow{ID: 703, Class: "Wirt"},
 		GoodChest:       objectRow{ID: 999, Class: "PlaceUniqueChest"},
 		Stash:           objectRow{ID: 901, Class: "Bank"},
+		CampFire:        objectRow{ID: 435, Class: "Ecfra"},
 		Waypoints:       []objectRow{{ID: 811, Class: "WaypointOutsideAct1"}},
 		SuperChests:     []objectRow{{ID: 181, Class: "JungleChest"}, {ID: 183, Class: "JungleChest2"}},
 		Racks:           []objectRow{{ID: 104, Class: "ArmorStand1"}, {ID: 107, Class: "WeaponRack2"}},
 	}
 	memorySource := string(renderMemory("test-version", selected))
 	worldSource := string(renderWorld("test-version", selected))
-	for _, want := range []string{"701", "702", "703", "999", "901", "811", "181", "183", "104", "107", "test-version"} {
+	for _, want := range []string{"701", "702", "703", "999", "901", "435", "811", "181", "183", "104", "107", "test-version"} {
 		if !strings.Contains(memorySource, want) || !strings.Contains(worldSource, want) {
 			t.Fatalf("generated sources do not both contain %q", want)
 		}
@@ -85,6 +90,7 @@ func TestSelectObjectsRejectsMissingLiveCampfireClasses(t *testing.T) {
 		{ID: 703, Class: "Wirt"},
 		{ID: 811, Class: "WaypointOutsideAct1", Name: "Waypoint"},
 		{ID: 901, Class: "Bank"},
+		{ID: 435, Class: "Ecfra"},
 		{ID: 999, Class: "PlaceUniqueChest"},
 		{ID: 181, Class: "JungleChest"},
 	}

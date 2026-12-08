@@ -33,6 +33,9 @@ routes:
   lifecycle_file: route-lifecycle.local.yaml
   assignments_file: route-assignments.local.yaml
   recovery_file: route-recovery.local.yaml
+  # Gemerkte Lagerfeuer je Karte (Charakter, Schwierigkeit, Spielversion,
+  # Karten-Seed). Ab dem zweiten Lauf ersetzt sie fuer Lower Kurast die Route.
+  campfire_file: campfire-landmarks.local.yaml
 
 loot:
   pickup:
@@ -345,6 +348,11 @@ character_setup:
 
 town:
   repair_interval_runs: 10
+  # Startidentifikation in Kurast Docks: Ist der Rucksack beim Spielstart fast
+  # voll, identifiziert Cain den Bestand und Pickit-Verkaufsware wird abgelegt.
+  entry_intake:
+    enabled: true
+    max_free_cells: 4
   thresholds:
     healing: 2
     mana: 4

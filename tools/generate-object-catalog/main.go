@@ -27,6 +27,7 @@ type selectedObjects struct {
 	WirtsBody       objectRow
 	GoodChest       objectRow
 	Stash           objectRow
+	CampFire        objectRow
 	Waypoints       []objectRow
 	SuperChests     []objectRow
 	Racks           []objectRow
@@ -131,6 +132,7 @@ func selectObjects(rows []objectRow) (selectedObjects, error) {
 	wirtsBodyCount := 0
 	chestCount := 0
 	stashCount := 0
+	campFireCount := 0
 	superChestCounts := map[string]int{}
 	rackCounts := map[string]int{}
 	for _, row := range rows {
@@ -150,6 +152,11 @@ func selectObjects(rows []objectRow) (selectedObjects, error) {
 		case "Bank":
 			selected.Stash = row
 			stashCount++
+		case "Ecfra":
+			// Ecfra is the hut camp fire. Lower Kurast reads it as a landmark
+			// so the sweep can aim at a camp instead of a recorded path point.
+			selected.CampFire = row
+			campFireCount++
 		case "JungleChest", "JungleChest2":
 			selected.SuperChests = append(selected.SuperChests, row)
 			superChestCounts[row.Class]++
@@ -175,6 +182,9 @@ func selectObjects(rows []objectRow) (selectedObjects, error) {
 	}
 	if stashCount != 1 {
 		return selectedObjects{}, fmt.Errorf("Class=Bank count = %d, want 1", stashCount)
+	}
+	if campFireCount != 1 {
+		return selectedObjects{}, fmt.Errorf("Class=Ecfra count = %d, want 1", campFireCount)
 	}
 	if len(selected.Waypoints) == 0 {
 		return selectedObjects{}, fmt.Errorf("Name=Waypoint count = 0")
@@ -205,6 +215,7 @@ func renderMemory(version string, selected selectedObjects) []byte {
 	fmt.Fprintf(&b, "\t%d: {}, // %s\n", selected.WirtsBody.ID, selected.WirtsBody.Class)
 	fmt.Fprintf(&b, "\t%d: {}, // %s\n", selected.GoodChest.ID, selected.GoodChest.Class)
 	fmt.Fprintf(&b, "\t%d: {}, // %s\n", selected.Stash.ID, selected.Stash.Class)
+	fmt.Fprintf(&b, "\t%d: {}, // %s\n", selected.CampFire.ID, selected.CampFire.Class)
 	for _, chest := range selected.SuperChests {
 		fmt.Fprintf(&b, "\t%d: {}, // %s\n", chest.ID, chest.Class)
 	}
@@ -228,6 +239,7 @@ func renderWorld(version string, selected selectedObjects) []byte {
 	fmt.Fprintf(&b, "\t// WirtsBodyID is the Tristram quest object from objects.txt Class=Wirt.\n\tWirtsBodyID uint32 = %d\n", selected.WirtsBody.ID)
 	fmt.Fprintf(&b, "\t// GoodChestID is the unique chest placement object for this generated D2R version.\n\tGoodChestID uint32 = %d\n", selected.GoodChest.ID)
 	fmt.Fprintf(&b, "\t// PersonalStashID is the character stash object for this generated D2R version.\n\tPersonalStashID uint32 = %d\n", selected.Stash.ID)
+	fmt.Fprintf(&b, "\t// CampFireID is objects.txt Class=Ecfra, the Lower-Kurast hut camp fire landmark.\n\tCampFireID uint32 = %d\n", selected.CampFire.ID)
 	for _, chest := range selected.SuperChests {
 		fmt.Fprintf(&b, "\t// %sID is objects.txt Class=%s, live Lower-Kurast Supertruhe.\n\t%sID uint32 = %d\n", chest.Class, chest.Class, chest.Class, chest.ID)
 	}
@@ -264,6 +276,7 @@ func renderWorld(version string, selected selectedObjects) []byte {
 	b.WriteString("func AllRackIDs() []uint32 { return append([]uint32(nil), rackIDs...) }\n\n")
 	b.WriteString("var objectNames = map[uint32]string{\n")
 	fmt.Fprintf(&b, "\tTownPortalID: \"Town Portal\",\n\tPermanentPortalID: \"Permanent Portal\",\n\tWirtsBodyID: \"Wirt's Body\",\n\tGoodChestID: \"Good Chest\",\n\tPersonalStashID: \"Personal Stash\",\n")
+	fmt.Fprintf(&b, "\tCampFireID: \"Camp Fire\",\n")
 	for _, chest := range selected.SuperChests {
 		fmt.Fprintf(&b, "\t%d: \"Super Chest\",\n", chest.ID)
 	}

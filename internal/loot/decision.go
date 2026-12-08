@@ -186,6 +186,21 @@ func (f *Filter) evaluate(item world.Item) PickitResult {
 // Evaluate applies this filter's policy without performing input.
 func (f *Filter) Evaluate(item world.Item) PickitResult { return f.evaluate(item) }
 
+// InventoryFreeSlots reports the unlocked, unoccupied personal-inventory cells
+// of one snapshot. ok is false when the snapshot cannot prove a safe grid (an
+// item without size, outside the configured rows, or overlapping another item);
+// callers must then treat the free count as unknown instead of full.
+func (f *Filter) InventoryFreeSlots(state world.State) (free int, ok bool) {
+	if f == nil {
+		return 0, false
+	}
+	capacity := NewInventoryGrid(f.inventoryLock, state.InventoryItems()).Capacity()
+	if capacity.Unsafe {
+		return 0, false
+	}
+	return capacity.FreeSlots, true
+}
+
 // InventoryLocked reports whether any cell of item intersects the protected grid.
 func (f *Filter) InventoryLocked(item world.Item) bool {
 	if f == nil {

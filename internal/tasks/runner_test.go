@@ -95,9 +95,12 @@ func countessMonster(unitID uint32, pos world.Position) world.Monster {
 type mockWaypointActions struct {
 	results        []pathing.WaypointActionResult
 	selectResult   pathing.WaypointActionResult
+	retryResults   []pathing.WaypointActionResult
 	tickCalls      int
 	selectCalls    int
+	retryCalls     int
 	selectedTarget pathing.WaypointTargetID
+	retryTarget    pathing.WaypointTargetID
 	resetCalls     int
 	lastTickState  world.State
 }
@@ -209,6 +212,10 @@ type mockLootActions struct {
 	lastTickNow  time.Time
 	stashTicks   []LootStashResult
 	closeTicks   []LootStashResult
+	// skipOnMonsterNearby bildet die Skip-Liste des Loot-Adapters nach: ein vom
+	// Monster-Guard abgelehntes Ziel bleibt bis ClearSkippedPickup unsichtbar.
+	skipOnMonsterNearby bool
+	skippedUnits        map[uint32]bool
 }
 
 type countingRun struct {
@@ -350,6 +357,17 @@ func (m *mockWaypointActions) SelectWaypointTarget(_ context.Context, _ world.St
 	return m.selectResult
 }
 
+func (m *mockWaypointActions) RetryDestinationSelection(_ context.Context, _ world.State, target pathing.WaypointTargetID, _ time.Time) pathing.WaypointActionResult {
+	m.retryCalls++
+	m.retryTarget = target
+	if len(m.retryResults) == 0 {
+		return pathing.WaypointActionResult{Status: pathing.WaypointActionClicked, Done: true}
+	}
+	res := m.retryResults[0]
+	m.retryResults = m.retryResults[1:]
+	return res
+}
+
 func (m *mockNavigator) Ready() bool { return true }
 
 func (m *mockNavigator) Start(goal pathing.Goal) error {
@@ -479,6 +497,9 @@ func (m *mockLootActions) Scan(world.State) LootScanResult {
 	if len(m.scans) == 0 {
 		return LootScanResult{}
 	}
+	if m.skipOnMonsterNearby && m.skippedUnits[m.scans[0].NextTarget.UnitID] {
+		return LootScanResult{}
+	}
 	res := m.scans[0]
 	m.scans = m.scans[1:]
 	return res
@@ -499,6 +520,7 @@ func (m *mockLootActions) StartCowLegPickup(target LootTarget) error {
 
 func (m *mockLootActions) ClearSkippedPickup(unitID uint32) {
 	m.clearSkipIDs = append(m.clearSkipIDs, unitID)
+	delete(m.skippedUnits, unitID)
 }
 
 func (m *mockLootActions) TickPickup(_ world.State, now time.Time) LootPickupResult {
@@ -509,6 +531,12 @@ func (m *mockLootActions) TickPickup(_ world.State, now time.Time) LootPickupRes
 	}
 	res := m.ticks[0]
 	m.ticks = m.ticks[1:]
+	if m.skipOnMonsterNearby && res.Done && res.Status == LootPickupMonsterNearby {
+		if m.skippedUnits == nil {
+			m.skippedUnits = make(map[uint32]bool)
+		}
+		m.skippedUnits[res.Target.UnitID] = true
+	}
 	return res
 }
 

@@ -11,8 +11,8 @@ func TestPipelineDependencyViewsStayNarrow(t *testing.T) {
 		value  any
 		fields []string
 	}{
-		{name: "travel", value: pipelineTravelDeps{}, fields: []string{"Waypoint", "TownWalk", "TownEgress", "Combat", "Loot", "Route", "RouteClear", "Profile", "Telemetry", "Chest"}},
-		{name: "chest", value: pipelineChestDeps{}, fields: []string{"Chest", "Combat", "Loot", "Route", "RouteClear", "Telemetry"}},
+		{name: "travel", value: pipelineTravelDeps{}, fields: []string{"Waypoint", "TownWalk", "TownEgress", "TownIntake", "Combat", "Loot", "Route", "RouteClear", "Profile", "Telemetry", "Chest", "Campfires"}},
+		{name: "chest", value: pipelineChestDeps{}, fields: []string{"Chest", "Combat", "Loot", "Route", "RouteClear", "Telemetry", "Campfires"}},
 		{name: "boss", value: pipelineBossDeps{}, fields: []string{"Pathing", "Combat", "RouteClear", "Profile", "Telemetry"}},
 		{name: "loot", value: pipelineLootDeps{}, fields: []string{"Combat", "Loot"}},
 		{name: "return", value: pipelineReturnDeps{}, fields: []string{"Waypoint", "Portal", "Stash", "Combat", "Actions", "Loot", "Compaction", "RouteClear", "Profile", "TownEgress", "Town", "Telemetry"}},

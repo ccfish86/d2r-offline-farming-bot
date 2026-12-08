@@ -21,6 +21,10 @@ Abschnitt 13.4 ersetzt die drei routenspezifischen NIP-Dateien durch globale, re
 
 Schreiben erfolgt im Zielverzeichnis über temporäre Datei, Flush, Close, atomischen Replace und anschließendes Re-Read. Ein Fehler vor dem Replace lässt die vorige Datei unverändert. Eine Profil-ID kann nicht umbenannt werden. Ohne bestätigte Kaskade ist Delete nur möglich, wenn keine Assignment-Liste die ID referenziert. Die bestätigte Kaskade entfernt alle Referenzen in einer Revision und stellt das vorherige Manifest wieder her, falls das anschließende Profil-Löschen fehlschlägt.
 
+### Regelzeile im Editor
+
+Jede Regelzeile zeigt Titel und Kurzzeile. Regeln, die der Regelbauer nicht beschreiben kann (etwa `[stat:80] >= 7`), zeigen den Pickit-Text als Kurzzeile; ein gesetztes `max_owned` erscheint bei jeder Regel als Zusatz. Die Detail-Schaltfläche der Zeile öffnet Pickit-Text und Höchstmenge direkt in der Regel und ersetzt damit den Umweg über „Pickit-Text bearbeiten“. Änderungen bleiben Entwurf bis „Profil speichern“, und ein bearbeiteter Text verliert bis zum nächsten Laden seine Kurzbeschreibung.
+
 ### Assignment-Store
 
 `PickitAssignmentStore` persistiert eine globale positive Revision und pro `(character, route)` eine nicht leere, geordnete, duplikatfreie Profilliste. Charaktere sind case-insensitiv eindeutig; die intern weiterhin als Run-IDs bezeichneten Routenschlüssel stammen aus der Registry und jede Profilreferenz muss beim Laden und Schreiben existieren. Replace ist revisionsgebunden, atomisch und bei bereits erreichtem Zielzustand idempotent.
@@ -29,7 +33,7 @@ Abschnitt 16.2 ergänzt `EnsureMissingDefaults`. Die Operation lädt und validie
 
 `Resolve` kompiliert die Profil- und YAML-Regelreihenfolge zu genau einer gemeinsamen Action Policy. Pickup, Stash und Cain/Akara werten denselben First-Match-Gewinner und dessen `keep`- oder `sell`-Aktion aus; eine zweite Sell-Teilpolicy existiert nicht.
 
-Eine Regel kann optional `max_owned` tragen: Erreicht der Inventarbestand des passenden Codes diese Menge, verwirft `Filter.Decide` den Bodenfund mit dem Decision-Grund `pickup_limit_reached`, statt einen Pickup-Kandidaten zu bilden; `0` bleibt unbegrenzt. Das Profil `lk-superchests` deckelt damit Stadt-Schlüssel (`city-keys`) auf 12, deckungsgleich mit `town.KeyRestockTarget`.
+Eine Regel kann optional `max_owned` tragen: Erreicht der Inventarbestand des passenden Codes diese Menge, verwirft `Filter.Decide` den Bodenfund mit dem Decision-Grund `pickup_limit_reached`, statt einen Pickup-Kandidaten zu bilden; `0` bleibt unbegrenzt. Das Profil `lk-superchests` deckelt damit Stadt-Schlüssel (`city-keys`) auf 4, die Zauber-Puffer (`charm-high`, `charm-hold`) auf je 3 und den Juwelen-Puffer (`jewel-hold`) auf 4; die Nachkaufmenge der Schlüssel bleibt `town.KeyRestockTarget`.
 
 ### Einmalige Migration
 
@@ -39,7 +43,7 @@ Die versionierten Startprofile sind:
 - `keys`: Key of Terror (`pk1`), Key of Hate (`pk2`) und Key of Destruction (`pk3`), jeweils `keep`
 - `countess-standard`: Runen und Rejuvenation Potions, `keep`
 - `mephisto-standard`: Exceptional-/Elite-Set/Unique, `sell`
-- `lk-superchests`: Io bis Zod (`r16`–`r33`), Juwelen (`jewl`), kleine und große Zauber (`scha`, `lcha`) sowie Elite-Unique und Elite-Set, `keep`
+- `lk-superchests`: Io bis Zod (`r16`–`r33`), Eliteset/-Unique sowie kleine und große Zauber (`scha`, `lcha`) mit Wertefilter (`charm-high`, inkl. +4 auf alle Resistenzen und +3 maximaler Schaden), `keep`; `charm-trash` verkauft identifizierte Zauber ohne hohen Wert, `charm-hold` hebt unidentifizierte Zauber bis zur Stadtbewertung auf. Juwelen (`jewl`) folgen demselben Muster: `jewel-high` behält 15 % Angriffstempo, 40 % erhöhten Schaden, 10 % auf alle Resistenzen oder 10 % Tempo mit 25 % Schaden, `jewel-hold` hebt unidentifizierte Juwelen auf, `jewel-trash` verkauft den Rest.
 - Das optionale Abnahmeprofil `tal-rasha` ist nach Phase 13 nicht Teil der versionierten Produktprofile. Es kann bei Bedarf über den Editor neu angelegt werden.
 
 Die Entwickler-Defaults für `MrBones` lauten Countess `[gems, keys, countess-standard]`, Mephisto `[gems, mephisto-standard]`, Lower Kurast `[gems, lk-superchests]` sowie Summoner und Nihlathak jeweils `[gems, keys]`. Damit bleibt die charakterisierte Pickup-/Keep-/Sell-Matrix der bestehenden Runs erhalten und beide Key-Runs verwenden dasselbe Profil für `pk1`/`pk2`/`pk3`. `Uber` bleibt als etablierter D2R-Eigenname für Uber Tristram und dessen Schlüssel unübersetzt; Lower Kurast hält keine Uber-Schlüssel. Das versionierte Beispiel referenziert ausschließlich vorhandene Produktprofile.

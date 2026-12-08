@@ -32,3 +32,12 @@ func (a *runWaypointAdapter) SelectWaypointTarget(ctx context.Context, state wor
 	}
 	return a.actions.SelectWaypointTarget(ctx, state, target, now)
 }
+
+// RetryDestinationSelection keeps the bounded destination recovery of
+// wait_entry_area available to the task pipeline.
+func (a *runWaypointAdapter) RetryDestinationSelection(ctx context.Context, state world.State, target pathing.WaypointTargetID, now time.Time) pathing.WaypointActionResult {
+	if a == nil || a.actions == nil {
+		return pathing.WaypointActionResult{Status: pathing.WaypointActionInputError, Reason: "waypoint actions not wired", Done: true}
+	}
+	return a.actions.RetryDestinationSelection(ctx, state, target, now)
+}

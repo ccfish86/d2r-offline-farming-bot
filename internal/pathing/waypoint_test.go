@@ -285,6 +285,73 @@ func TestWaypointActionsSelectionResetRestartsAtActTab(t *testing.T) {
 	}
 }
 
+func TestWaypointActionsRetryDestinationSelectionResendsMenuClicks(t *testing.T) {
+	in := newMockInput()
+	actions := NewWaypointActions(config.NewLogger("error"), in, DefaultConfig())
+	state := waypointMenuState()
+	now := time.Now()
+	actions.noteMenuRequested(now, world.Position{})
+	readyAt := now.Add(waypointMenuOpenSettle)
+
+	// Der reguläre Versand endet mit dem Zeilenklick.
+	_ = actions.SelectWaypointTarget(context.Background(), state, WaypointTargetLowerKurast, readyAt)
+	res := actions.SelectWaypointTarget(context.Background(), state, WaypointTargetLowerKurast, readyAt.Add(200*time.Millisecond))
+	if res.Status != WaypointActionClicked || len(in.clicks) != 2 {
+		t.Fatalf("select res=%+v clicks=%v", res, in.clicks)
+	}
+
+	// Nach einem verlorenen Klick wiederholt der Neuversand Tab und Zeile
+	// vollständig, ohne eigene Menü-Evidenz zu verlangen.
+	retryAt := readyAt.Add(6 * time.Second)
+	res = actions.RetryDestinationSelection(context.Background(), state, WaypointTargetLowerKurast, retryAt)
+	if res.Status != WaypointActionPending || len(in.moves) != 3 || in.moves[2] != [2]int{273, 148} {
+		t.Fatalf("retry tab res=%+v moves=%v", res, in.moves)
+	}
+	res = actions.RetryDestinationSelection(context.Background(), state, WaypointTargetLowerKurast, retryAt.Add(200*time.Millisecond))
+	if res.Status != WaypointActionClicked || !res.Done || len(in.moves) != 4 || in.moves[3] != [2]int{200, 342} {
+		t.Fatalf("retry row res=%+v moves=%v", res, in.moves)
+	}
+}
+
+func TestWaypointActionsRetryDestinationSelectionFailsClosed(t *testing.T) {
+	in := newMockInput()
+	actions := NewWaypointActions(config.NewLogger("error"), in, DefaultConfig())
+	res := actions.RetryDestinationSelection(context.Background(), world.State{Valid: true, Phase: world.GamePhaseLoading}, WaypointTargetLowerKurast, time.Now())
+	if res.Status != WaypointActionUIUnconfirmed || len(in.clicks) != 0 || len(in.moves) != 0 {
+		t.Fatalf("res=%+v moves=%v clicks=%v, want no input", res, in.moves, in.clicks)
+	}
+}
+
+func TestWaypointActionsReopenAllowsFreshDestinationSelection(t *testing.T) {
+	in := newMockInput()
+	actions := NewWaypointActions(config.NewLogger("error"), in, DefaultConfig())
+	state := waypointMenuState()
+	state.Player.Position = world.Position{X: 100, Y: 100}
+	now := time.Now()
+	actions.noteMenuRequested(now, state.Player.Position)
+	readyAt := now.Add(waypointMenuOpenSettle)
+	_ = actions.SelectWaypointTarget(context.Background(), state, WaypointTargetLowerKurast, readyAt)
+	_ = actions.SelectWaypointTarget(context.Background(), state, WaypointTargetLowerKurast, readyAt.Add(200*time.Millisecond))
+
+	// Ein erneut geöffnetes Panel hat keine Auswahl: der nächste Versand
+	// beginnt wieder am Akt-Tab und klickt die Zeile erneut.
+	town := waypointState()
+	town.At = readyAt.Add(time.Second)
+	_ = actions.TickTownWaypoint(context.Background(), town)
+	town.Hover = world.HoverInfo{IsHovered: true, UnitType: world.HoverUnitTypeObject, UnitID: 7}
+	if res := actions.TickTownWaypoint(context.Background(), town); res.Status != WaypointActionClicked {
+		t.Fatalf("reopen res=%+v", res)
+	}
+	selectAt := town.At.Add(waypointMenuOpenSettle)
+	if res := actions.SelectWaypointTarget(context.Background(), state, WaypointTargetLowerKurast, selectAt); res.Status != WaypointActionPending {
+		t.Fatalf("fresh tab res=%+v", res)
+	}
+	res := actions.SelectWaypointTarget(context.Background(), state, WaypointTargetLowerKurast, selectAt.Add(200*time.Millisecond))
+	if res.Status != WaypointActionClicked || !res.Done {
+		t.Fatalf("fresh row res=%+v", res)
+	}
+}
+
 func TestWaypointActionsSelectWaitsPostOpenSettleAndPosition(t *testing.T) {
 	in := newMockInput()
 	cfg := DefaultConfig()

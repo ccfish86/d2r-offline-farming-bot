@@ -675,6 +675,7 @@
       "barbarianHelms": "野蛮人头盔",
       "druidHelms": "德鲁伊头盔",
       "circlets": "头环",
+      "jewels": "珠宝",
       "clubs": "棍棒",
       "assassinClaws": "刺客爪",
       "smallCharms": "小护身符（SC）",
@@ -693,6 +694,22 @@
       "maces": "钉头锤",
       "scepters": "权杖",
       "wands": "魔杖"
+    },
+    "valuableStats": {
+      "all_resist": "全部抗性",
+      "fire_resist": "火焰抗性",
+      "cold_resist": "冰冷抗性",
+      "lightning_resist": "闪电抗性",
+      "poison_resist": "毒素抗性",
+      "life": "生命",
+      "mana": "法力",
+      "magic_find": "魔法发现",
+      "max_damage": "最大伤害",
+      "faster_hit_recovery": "快速恢复",
+      "skill_tab": "技能树",
+      "enhanced_damage": "增强伤害",
+      "attack_speed": "攻击速度",
+      "cast_speed": "施法速度"
     },
     "keep": "保留",
     "sell": "鉴定 / 出售",
@@ -817,7 +834,8 @@
         "created": "配置已创建。",
         "deletedWithAssignments": "配置及其分配已移除。",
         "assignmentChanged": "顺序已更改。",
-        "assignmentSaved": "分配已保存。"
+        "assignmentSaved": "分配已保存。",
+        "valuableRulesAdded": "已添加保留规则和出售规则。"
       },
       "undo": "撤销",
       "createTitle": "新建配置",
@@ -884,6 +902,11 @@
       "anySockets": "任意",
       "noSockets": "无镶孔",
       "charmsOnlyHint": "护身符没有物品等级、镶孔和无形状态，这些筛选会被忽略。",
+      "valuableStats": "有价值的属性",
+      "valuableStatsHint": "勾选让护身符或珠宝有价值的属性，满足其中一项即可。",
+      "valuableStatsThreshold": "{{name}} 的最小值",
+      "valuableStatsInvalid": "最小值必须是不小于 1 的整数。",
+      "valuableStatsSellHint": "同时会生成一条出售规则：已鉴定但不满足这些属性的物品直接出售。",
       "addCombinedRule": "添加规则",
       "firstMatchHelp": "规则自上而下检查。首个匹配者决定结果。",
       "advanced": "高级",
@@ -892,6 +915,9 @@
       "editExpressions": "编辑 Pickit 文本",
       "expressionEditorHint": "更改应用于配置草稿，仅在保存配置后生效。",
       "expressionLabel": "规则 {{number}} 的 Pickit 文本：{{name}}",
+      "ruleDetails": "第 {{number}} 条规则的细则",
+      "maxOwnedLabel": "背包上限",
+      "maxOwnedUnlimited": "留空 = 不限",
       "unsavedTitle": "有未保存的更改",
       "savedTitle": "全部已保存",
       "unsavedDetail": "保存配置以应用新顺序。",
@@ -917,7 +943,8 @@
         "tier": "品级：{{tier}}",
         "qualityTier": "{{quality}} · {{tier}}",
         "socketFilter": "镶孔筛选：{{count}}",
-        "custom": "手动编辑的规则"
+        "custom": "手动编辑的规则",
+        "maxOwned": "背包上限 {{count}} 个"
       },
       "rules": {
         "runes": {

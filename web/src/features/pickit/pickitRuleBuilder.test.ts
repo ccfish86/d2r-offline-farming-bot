@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   buildCombinedRuleExpression,
+  buildIdentifiedSellExpression,
   equipmentTypeLabel,
   equipmentTypeOptions,
   missingEquipmentTypeCodes,
   socketOperators,
+  valuableStatCondition,
+  valuableStatsForTypes,
 } from "./pickitRuleBuilder";
 import { i18n } from "../../i18n";
 
@@ -156,11 +159,65 @@ describe("buildCombinedRuleExpression", () => {
   });
 });
 
+describe("wertvolle Eigenschaften", () => {
+  const charmRule = { quality: "", tier: "" as const, socketsOperator: "" as const, sockets: "", ethereal: false };
+
+  it("bildet eine einzelne Eigenschaft ohne Klammer ab", () => {
+    expect(valuableStatCondition({ statIDs: [22], min: 3 })).toBe("[stat:22] >= 3");
+  });
+
+  it("verlangt bei einer Gruppe alle beteiligten IDs", () => {
+    expect(valuableStatCondition({ statIDs: [39, 41, 43, 45], min: 4 }))
+      .toBe("([stat:39] >= 4 && [stat:41] >= 4 && [stat:43] >= 4 && [stat:45] >= 4)");
+  });
+
+  it("verknüpft ausgewählte Eigenschaften mit ODER", () => {
+    expect(buildCombinedRuleExpression({
+      ...charmRule,
+      types: [option("smallCharms")],
+      valuableStats: [{ statIDs: [39, 41, 43, 45], min: 4 }, { statIDs: [22], min: 3 }],
+    }).expression).toBe(`[type] == "scha" && (([stat:39] >= 4 && [stat:41] >= 4 && [stat:43] >= 4 && [stat:45] >= 4) || [stat:22] >= 3)`);
+  });
+
+  it("hält eine einzelne Eigenschaft ohne Klammer", () => {
+    expect(buildCombinedRuleExpression({
+      ...charmRule,
+      types: [option("jewels")],
+      valuableStats: [{ statIDs: [17], min: 40 }],
+    }).expression).toBe(`[type] == "jewl" && [stat:17] >= 40`);
+  });
+
+  it("lehnt ungültige Mindestwerte ab", () => {
+    expect(buildCombinedRuleExpression({
+      ...charmRule,
+      types: [option("jewels")],
+      valuableStats: [{ statIDs: [17], min: 0 }],
+    }).errors.valuableStats).toBe("Mindestwert muss eine ganze Zahl ab 1 sein.");
+  });
+
+  it("filtert Katalogeinträge auf die gewählten Itemtypen", () => {
+    const stats = [
+      { key: "all_resist", types: ["scha", "jewl"] },
+      { key: "enhanced_damage", types: ["jewl"] },
+    ];
+    expect(valuableStatsForTypes(stats, ["jewl"]).map((entry) => entry.key)).toEqual(["all_resist", "enhanced_damage"]);
+    expect(valuableStatsForTypes(stats, ["scha"]).map((entry) => entry.key)).toEqual(["all_resist"]);
+    expect(valuableStatsForTypes(stats, ["shie"])).toEqual([]);
+  });
+
+  it("baut die Verkaufsregel für identifizierte Ware", () => {
+    expect(buildIdentifiedSellExpression([option("jewels")])).toBe(`[type] == "jewl" && [flag] == identified`);
+    expect(buildIdentifiedSellExpression([option("smallCharms"), option("jewels")]))
+      .toBe(`([type] == "scha" || [type] == "jewl") && [flag] == identified`);
+    expect(buildIdentifiedSellExpression([])).toBe("");
+  });
+});
+
 describe("equipmentTypeOptions", () => {
   it("verwendet nur Typcodes, die der API-Katalog liefert", () => {
     const catalogTypes = [
       "abow", "ashd", "aspe", "axe", "bow", "circ", "club", "grim", "h2h", "h2h2",
-      "hamm", "head", "helm", "knif", "lcha", "mace", "mcha", "orb", "pelt", "phlm", "pole",
+      "hamm", "head", "helm", "jewl", "knif", "lcha", "mace", "mcha", "orb", "pelt", "phlm", "pole",
       "scep", "scha", "shie", "spea", "staf", "swor", "tors", "wand", "xbow",
     ];
     const apiCatalog = {

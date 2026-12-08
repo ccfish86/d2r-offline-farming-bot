@@ -7,13 +7,24 @@ import (
 
 // PickitCatalogDTO ist der patchgenaue Katalogvertrag des Regel-Editors.
 type PickitCatalogDTO struct {
-	SchemaVersion   int                 `json:"schema_version"`
-	CatalogVersion  string              `json:"catalog_version"`
-	Bases           []PickitBaseDTO     `json:"bases"`
-	Identities      []PickitIdentityDTO `json:"identities"`
-	Actions         []string            `json:"actions"`
-	Qualities       []string            `json:"qualities"`
-	SpeedCategories []string            `json:"speed_categories"`
+	SchemaVersion   int                     `json:"schema_version"`
+	CatalogVersion  string                  `json:"catalog_version"`
+	Bases           []PickitBaseDTO         `json:"bases"`
+	Identities      []PickitIdentityDTO     `json:"identities"`
+	Actions         []string                `json:"actions"`
+	Qualities       []string                `json:"qualities"`
+	SpeedCategories []string                `json:"speed_categories"`
+	ValuableStats   []PickitValuableStatDTO `json:"valuable_stats"`
+}
+
+// PickitValuableStatDTO ist eine kuratierte, für Zauber und Schmuckstücke
+// wertvolle Eigenschaft. Mehrere stat_ids bilden eine Gruppe, die gemeinsam
+// erfüllt sein muss; der Editor verknüpft ausgewählte Einträge mit ODER.
+type PickitValuableStatDTO struct {
+	Key     string   `json:"key"`
+	StatIDs []uint16 `json:"stat_ids"`
+	Min     int      `json:"min"`
+	Types   []string `json:"types"`
 }
 
 // PickitBaseDTO beschreibt eine auswählbare Item-Basis.
@@ -39,9 +50,9 @@ type PickitIdentityDTO struct {
 
 // PickitRuleDTO ist eine geordnete Editor-Regel.
 type PickitRuleDTO struct {
-	ID         string                `json:"id"`
-	Action     string                `json:"action"`
-	Expression string                `json:"expression"`
+	ID         string `json:"id"`
+	Action     string `json:"action"`
+	Expression string `json:"expression"`
 	// MaxOwned begrenzt Bodenfunde des passenden Codes durch den Bestand.
 	MaxOwned int                   `json:"max_owned,omitempty"`
 	Summary  *PickitRuleSummaryDTO `json:"summary,omitempty"`

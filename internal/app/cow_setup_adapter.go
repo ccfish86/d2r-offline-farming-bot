@@ -453,7 +453,7 @@ func (a *cowSetupAdapter) beginTomeNPC() {
 	clickCfg := a.pathCfg.Click
 	clickCfg.AnchorOffsetTiles = 0
 	clicker := pathing.NewEntityClicker(a.log, a.controller, a.pathCfg.Projector(), clickCfg)
-	a.tomeNPC = town.NewNPCInteractor(townNPCClickerAdapter{clicker: clicker}, world.Akara, cowAkaraInteractDistance, 8*time.Second)
+	a.tomeNPC = town.NewNPCInteractor(townNPCClickerAdapter{clicker: clicker}, world.RogueEncampment, world.Akara, cowAkaraInteractDistance, 8*time.Second)
 }
 
 var _ tasks.CowSetupActions = (*cowSetupAdapter)(nil)

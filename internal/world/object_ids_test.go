@@ -17,6 +17,18 @@ func TestLookupObjectKindMapsLiveLowerKurastClasses(t *testing.T) {
 	}
 }
 
+func TestLookupObjectKindMapsCampFireLandmark(t *testing.T) {
+	if CampFireID != 435 {
+		t.Fatalf("CampFireID = %d, want 435 from objects.txt Class=Ecfra", CampFireID)
+	}
+	if got := LookupObjectKind(CampFireID); got != ObjectKindCampFire || got.String() != "camp_fire" {
+		t.Fatalf("CampFire kind = %s, want camp_fire", got)
+	}
+	if got := LookupObjectName(CampFireID); got != "Camp Fire" {
+		t.Fatalf("CampFire name = %q", got)
+	}
+}
+
 func TestLookupObjectKindKeepsUnknownIDsUnknown(t *testing.T) {
 	for _, id := range []uint32{105, 106, 240, 241, 242, 455, 548, 551} {
 		if got := LookupObjectKind(id); got != ObjectKindUnknown {
@@ -26,7 +38,7 @@ func TestLookupObjectKindKeepsUnknownIDsUnknown(t *testing.T) {
 }
 
 func TestParseObjectKindRoundTripsNewKinds(t *testing.T) {
-	for _, kind := range []ObjectKind{ObjectKindSuperChest, ObjectKindRack, ObjectKindWirtsBody} {
+	for _, kind := range []ObjectKind{ObjectKindSuperChest, ObjectKindRack, ObjectKindWirtsBody, ObjectKindCampFire} {
 		got, ok := ParseObjectKind(kind.String())
 		if !ok || got != kind {
 			t.Fatalf("ParseObjectKind(%q) = %s ok=%t", kind.String(), got, ok)

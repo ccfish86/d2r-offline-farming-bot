@@ -675,6 +675,7 @@
       "barbarianHelms": "Barbarian helms",
       "druidHelms": "Druid helms",
       "circlets": "Circlets",
+      "jewels": "Jewels",
       "clubs": "Clubs",
       "assassinClaws": "Assassin claws",
       "smallCharms": "Small charms",
@@ -693,6 +694,22 @@
       "maces": "Maces",
       "scepters": "Scepters",
       "wands": "Wands"
+    },
+    "valuableStats": {
+      "all_resist": "All resistances",
+      "fire_resist": "Fire resistance",
+      "cold_resist": "Cold resistance",
+      "lightning_resist": "Lightning resistance",
+      "poison_resist": "Poison resistance",
+      "life": "Life",
+      "mana": "Mana",
+      "magic_find": "Magic find",
+      "max_damage": "Maximum damage",
+      "faster_hit_recovery": "Faster hit recovery",
+      "skill_tab": "Skill tree",
+      "enhanced_damage": "Enhanced damage",
+      "attack_speed": "Attack speed",
+      "cast_speed": "Cast speed"
     },
     "keep": "Keep",
     "sell": "Identify / sell",
@@ -817,7 +834,8 @@
         "created": "Profile created.",
         "deletedWithAssignments": "Profile and its assignments were removed.",
         "assignmentChanged": "Order changed.",
-        "assignmentSaved": "Assignment saved."
+        "assignmentSaved": "Assignment saved.",
+        "valuableRulesAdded": "Keep and sell rule added."
       },
       "undo": "Undo",
       "createTitle": "New profile",
@@ -884,6 +902,11 @@
       "anySockets": "Any",
       "noSockets": "No sockets",
       "charmsOnlyHint": "Charms have no item tier, sockets, or ethereal state – these filters are skipped.",
+      "valuableStats": "Valuable properties",
+      "valuableStatsHint": "Pick what makes a charm or jewel valuable. One property is enough.",
+      "valuableStatsThreshold": "Minimum value for {{name}}",
+      "valuableStatsInvalid": "Minimum value must be a whole number starting at 1.",
+      "valuableStatsSellHint": "A sell rule for identified items without these properties is added as well.",
       "addCombinedRule": "Add rule",
       "firstMatchHelp": "Rules are checked from top to bottom. The first match decides.",
       "advanced": "Advanced",
@@ -892,6 +915,9 @@
       "editExpressions": "Edit Pickit text",
       "expressionEditorHint": "Changes apply to the profile draft and take effect only after you save the profile.",
       "expressionLabel": "Pickit text for rule {{number}}: {{name}}",
+      "ruleDetails": "Details for rule {{number}}",
+      "maxOwnedLabel": "Inventory limit",
+      "maxOwnedUnlimited": "Empty = unlimited",
       "unsavedTitle": "Unsaved changes",
       "savedTitle": "Everything saved",
       "unsavedDetail": "Save the profile to apply the new order.",
@@ -917,7 +943,8 @@
         "tier": "Tier: {{tier}}",
         "qualityTier": "{{quality}} · {{tier}}",
         "socketFilter": "Socket filter: {{count}}",
-        "custom": "Manually edited rule"
+        "custom": "Manually edited rule",
+        "maxOwned": "at most {{count}} in the inventory"
       },
       "rules": {
         "runes": {

@@ -73,6 +73,9 @@ type RoutesConfig struct {
 	LifecycleFile   string `yaml:"lifecycle_file"`
 	AssignmentsFile string `yaml:"assignments_file"`
 	RecoveryFile    string `yaml:"recovery_file"`
+	// CampfireFile hält gemerkte Lagerfeuer je Kartenbindung. Die Datei ersetzt
+	// für Lower Kurast die aufgezeichnete Route und enthält keine Routendaten.
+	CampfireFile string `yaml:"campfire_file"`
 }
 
 // UnmarshalYAML rejects the removed single-directory route source instead of
@@ -422,6 +425,9 @@ func (c *Config) validate() error {
 	if strings.TrimSpace(c.Routes.RecoveryFile) == "" {
 		return fmt.Errorf("routes.recovery_file is required")
 	}
+	if strings.TrimSpace(c.Routes.CampfireFile) == "" {
+		return fmt.Errorf("routes.campfire_file is required")
+	}
 	if err := c.Loot.validate(); err != nil {
 		return err
 	}
@@ -483,6 +489,9 @@ func (c *RoutesConfig) applyDefaults() {
 	}
 	if c.RecoveryFile == "" {
 		c.RecoveryFile = "route-recovery.local.yaml"
+	}
+	if c.CampfireFile == "" {
+		c.CampfireFile = "campfire-landmarks.local.yaml"
 	}
 }
 

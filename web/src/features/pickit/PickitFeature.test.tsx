@@ -63,6 +63,11 @@ describe("PickitFeature", () => {
       actions: ["keep", "sell", "ignore"],
       qualities: ["low_quality", "normal", "superior", "magic", "set", "rare", "unique", "crafted"],
       speed_categories: [],
+      valuable_stats: [
+        { key: "all_resist", stat_ids: [39, 41, 43, 45], min: 4, types: ["scha", "mcha", "lcha", "jewl"] },
+        { key: "max_damage", stat_ids: [22], min: 3, types: ["scha", "jewl"] },
+        { key: "enhanced_damage", stat_ids: [17], min: 40, types: ["jewl"] },
+      ],
     });
     mocks.profiles.mockResolvedValue({ profiles: [baseProfile], assignment_revision: 1 });
     mocks.assignments.mockResolvedValue({ schema_version: 1, revision: 1, assignments: { MrBones: { countess: ["base"], summoner: ["base"], nihlathak: ["base"] } } });
@@ -99,6 +104,23 @@ describe("PickitFeature", () => {
     expect(screen.getByRole("status")).toHaveTextContent("5 Einzelregeln");
     openExpressionEditor();
     expect(screen.getAllByText(/\[setitem\]/)).toHaveLength(5);
+  });
+
+  it("zeigt den Pickit-Text unbeschreibbarer Regeln und bearbeitet ihn mit der Höchstmenge", async () => {
+    mocks.profiles.mockResolvedValue({
+      profiles: [{ ...baseProfile, rules: [{ id: "zauber", action: "keep", expression: `[type] == "scha" && [stat:80] >= 7`, max_owned: 3, summary: { kind: "custom", params: {} } }] }],
+      assignment_revision: 1,
+    });
+    await renderLoaded();
+    expect(screen.getByText(`[type] == "scha" && [stat:80] >= 7 · höchstens 3 im Inventar`)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Details zu Regel 1" }));
+    const [editor] = screen.getAllByRole("textbox", { name: "Pickit-Text für Regel 1: Manuell bearbeitete Regel" });
+    fireEvent.change(editor, { target: { value: `[type] == "lcha"` } });
+    fireEvent.change(screen.getByLabelText("Höchstmenge im Inventar"), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Profil speichern" }));
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith("base", expect.objectContaining({
+      profile: expect.objectContaining({ rules: [expect.objectContaining({ expression: `[type] == "lcha"`, max_owned: 5 })] }),
+    })));
   });
 
   it("behält die durchsuchbare Itemtyp-Mehrfachauswahl und erzeugt eine kombinierte Regel", async () => {
@@ -142,6 +164,53 @@ describe("PickitFeature", () => {
     expect(screen.getByText(`[type] == "pole" && [tier] == "elite" && [sockets] == 0 && [flag] == ethereal`)).toBeInTheDocument();
   });
 
+  it("erzeugt aus gewählten wertvollen Eigenschaften eine Behalte- und eine Verkaufsregel", async () => {
+    await renderLoaded();
+    openBuilder();
+    fireEvent.click(screen.getByRole("button", { name: "Auswahl leeren" }));
+    fireEvent.click(screen.getByRole("button", { name: "Itemtypen Typen auswählen" }));
+    fireEvent.click(screen.getByLabelText("Juwelen"));
+    fireEvent.click(screen.getByRole("button", { name: "Auswahl schließen" }));
+    fireEvent.click(screen.getByLabelText("Maximaler Schaden"));
+    fireEvent.change(screen.getByLabelText("Mindestwert für Maximaler Schaden"), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Regel hinzufügen" }));
+    expect(screen.getByText("Behalte- und Verkaufsregel hinzugefügt.")).toBeInTheDocument();
+    openExpressionEditor();
+    expect(screen.getAllByText(`[type] == "jewl" && [stat:22] >= 5`)).not.toHaveLength(0);
+    expect(screen.getAllByText(`[type] == "jewl" && [flag] == identified`)).not.toHaveLength(0);
+  });
+
+  it("lehnt einen ungültigen Mindestwert ab und behält die Auswahl", async () => {
+    await renderLoaded();
+    openBuilder();
+    fireEvent.click(screen.getByRole("button", { name: "Auswahl leeren" }));
+    fireEvent.click(screen.getByRole("button", { name: "Itemtypen Typen auswählen" }));
+    fireEvent.click(screen.getByLabelText("Kleine Zauber"));
+    fireEvent.click(screen.getByRole("button", { name: "Auswahl schließen" }));
+    fireEvent.click(screen.getByLabelText("Alle Resistenzen"));
+    fireEvent.change(screen.getByLabelText("Mindestwert für Alle Resistenzen"), { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: "Regel hinzufügen" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Mindestwert muss eine ganze Zahl ab 1 sein.");
+    fireEvent.change(screen.getByLabelText("Mindestwert für Alle Resistenzen"), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Regel hinzufügen" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    openExpressionEditor();
+    expect(screen.getAllByText(`[type] == "scha" && ([stat:39] >= 5 && [stat:41] >= 5 && [stat:43] >= 5 && [stat:45] >= 5)`)).not.toHaveLength(0);
+  });
+
+  it("zeigt wertvolle Eigenschaften nur für Zauber und Juwelen", async () => {
+    await renderLoaded();
+    openBuilder();
+    expect(screen.queryByText("Wertvolle Eigenschaften")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Auswahl leeren" }));
+    fireEvent.click(screen.getByRole("button", { name: "Itemtypen Typen auswählen" }));
+    fireEvent.click(screen.getByLabelText("Kleine Zauber"));
+    fireEvent.click(screen.getByRole("button", { name: "Auswahl schließen" }));
+    expect(screen.getByText("Wertvolle Eigenschaften")).toBeInTheDocument();
+    expect(screen.getByLabelText("Maximaler Schaden")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Erhöhter Schaden")).not.toBeInTheDocument();
+  });
+
   it("speichert normale ungesockelte Stangenwaffen und zeigt die Qualität nach erneutem Laden", async () => {
     await renderLoaded();
     openBuilder();
@@ -158,10 +227,12 @@ describe("PickitFeature", () => {
     expect(screen.getByText(detail)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Profil speichern" }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith("base", expect.objectContaining({
-      profile: expect.objectContaining({ rules: expect.arrayContaining([expect.objectContaining({
-        expression: `[type] == "pole" && [quality] == "normal" && [sockets] == 0`,
-        summary: expect.objectContaining({ params: expect.objectContaining({ qualities: ["normal"], socket_count: 0 }) }),
-      })]) }),
+      profile: expect.objectContaining({
+        rules: expect.arrayContaining([expect.objectContaining({
+          expression: `[type] == "pole" && [quality] == "normal" && [sockets] == 0`,
+          summary: expect.objectContaining({ params: expect.objectContaining({ qualities: ["normal"], socket_count: 0 }) }),
+        })])
+      }),
     })));
     const savedProfile = await mocks.update.mock.results[0].value;
     mocks.profiles.mockResolvedValue({ profiles: [savedProfile], assignment_revision: 1 });
@@ -184,11 +255,13 @@ describe("PickitFeature", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Aktion für Qualität: Selten" }), { target: { value: "keep" } });
     fireEvent.click(screen.getByRole("button", { name: "Profil speichern" }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith("base", expect.objectContaining({
-      profile: expect.objectContaining({ rules: expect.arrayContaining([
-        expect.objectContaining({ id: "zweite", action: "keep" }),
-        expect.objectContaining({ expression: `[type] == "rune"`, action: "sell" }),
-        expect.objectContaining({ expression: `[type] == "shie" && [tier] == "elite" && [sockets] == 4`, action: "sell" }),
-      ]) }),
+      profile: expect.objectContaining({
+        rules: expect.arrayContaining([
+          expect.objectContaining({ id: "zweite", action: "keep" }),
+          expect.objectContaining({ expression: `[type] == "rune"`, action: "sell" }),
+          expect.objectContaining({ expression: `[type] == "shie" && [tier] == "elite" && [sockets] == 4`, action: "sell" }),
+        ])
+      }),
     })));
     const savedProfile = await mocks.update.mock.results[0].value;
     mocks.profiles.mockResolvedValue({ profiles: [savedProfile], assignment_revision: 1 });

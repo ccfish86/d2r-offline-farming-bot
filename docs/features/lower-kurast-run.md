@@ -22,6 +22,8 @@ Ohne Schlüssel überspringt `chest_sweep` eine verschlossene Supertruhe mit `ch
 
 Der Act-3-Waypoint wählt Lower Kurast (Tab `273,148`, Zeile 5 / `200,342` bei 1280×720) und erwartet Area 79.
 
+Entschieden wird nur über die erreichte Area. Steht der Charakter nach dem Zielklick weiterhin in der Startstadt, wiederholt `wait_entry_area` nach 6 s einmalig den Menü-Versand (Akt-Tab plus Zielzeile), öffnet nach weiteren 3 s den Wegpunkt erneut über den Hover-Klick und wählt die Zielzeile nochmals. Grund ist die Sticky-Bit `UI.WaypointOpen`: Das Panel kann den Zeilenklick verschlucken, ohne dass der Klick selbst als Fehler auffällt. Greift auch die Wiederholung nicht, endet der Schritt wie bisher im Schritt-Timeout mit `waypoint_destination_timeout`; die Rettung fügt dem Lauf keine unbegrenzten Versuche hinzu.
+
 Ein frisches Spiel startet direkt in Kurast Docks und läuft über den Act-3-Spawn-Egress (`routes/town/act3/egress/spawn-waypoint.yaml`) zum Wegpunkt; der Umweg über Rogue Encampment entfällt. Liegt noch Keep-Loot aus dem vorherigen Lauf im Inventar, leert der Start die Truhe in Kurast Docks: Die Truhe liegt im oberen Stadtteil, den der Client erst beim Erreichen des Wegpunkts streamt, deshalb läuft der Charakter zuerst den Wegpunkt-Weg und stasht danach, bevor er den Wegpunkt öffnet. Akt 1 bleibt nur für die Merc-Rettung Pflicht; der frühere Rückweg über Rogue Encampment am Rundenende entfällt (siehe [Loot und Rückkehr](#loot-und-rückkehr)).
 
 ### Route und Lagerfeuer
@@ -29,6 +31,18 @@ Ein frisches Spiel startet direkt in Kurast Docks und läuft über den Act-3-Spa
 Aufnahme startet nur am LK-Wegpunkt. Der Vertragstext verlangt die Hüttenreihen bis zum Lagerfeuer: zwei rechteckige Hütten, darunter ein Feuer mit kurzer Mauer. Westliche Hütte zwei große Truhen, östliche eine; dieselben Hütten haben Rüstungs- und Waffengestell. Ein zweites Feuer derselben Anordnung darf mit aufgenommen werden. Truhen und Gestelle werden bei der Aufnahme nicht angeklickt. Ende per F9 in der Nähe der letzten Hüttengruppe.
 
 Playback ist eine Teleport-Einzelroute in Area 79. `RequiresRouteClear()` bleibt `false`. Operate-on-sight hält die Wiedergabe erst, wenn die nächste geschlossene Hütten-Supertruhe höchstens 40 Kacheln entfernt ist. Nach dem Terminal räumt der Rest-Sweep ohne `Route.Hold`. Hover-Misses aus der Fahrt werden dort genau einmal freigegeben.
+
+### Lagerfeuer als Kartenanker
+
+Lower Kurast merkt sich die Lagerfeuer (`Ecfra`, `objects.txt` Class `Ecfra`, ID 435) je Kartenbindung: Charakter, Schwierigkeit, Game-Version, Karten-Seed und Area 79. Die Datei steht unter `routes.campfire_file` (Default `campfire-landmarks.local.yaml`, atomisch geschrieben, nur bei neuen Feuern). Ein neuer Seed macht die Koordinaten ungültig und erzwingt eine neue Erkundung.
+
+- **Erster Lauf einer Karte:** Die Pipeline folgt der aufgezeichneten Route. Sobald ein Feuer sichtbar wird, nimmt der Store es auf; die Route bleibt bis zum Ende zuständig, damit beide Camps eingesammelt werden.
+- **Ab dem zweiten Lauf:** `play_bound_route` fliegt direkt zum nächstgelegenen gemerkten Feuer (`campfireStopTiles` 5, Ankunft ab 12 Kacheln) und spielt keine Route mehr ab. Danach übernimmt `chest_sweep`.
+- **Zweiter Camp:** Ist der aktuelle Camp abgearbeitet, fliegt `tickCampfireRelocate` das nächste noch nicht besuchte Feuer an. Sechs Anflüge ohne Distanzgewinn markieren den Camp als unerreichbar; der Sweep endet dann regulär.
+- **Ohne Route und ohne gemerktes Feuer:** Der Lauf endet mit `campfire_landmarks_missing`, statt in einen Routenfehler zu laufen. Availability meldet den Run in diesem Fall wie bisher ohne Assignment als `unavailable`.
+- **Route weiterhin optional:** Ist eine gültige Route zugewiesen, bleibt sie als Rückfall verfügbar; der Betrieb liest sie in dieser Karte nur nicht mehr.
+
+Damit braucht Lower Kurast auf einer bereits erkundeten Karte keine aufgezeichnete Route mehr und meldet sich in `--runs-inspect` auch ohne Route-Assignment als `available`, solange Feuer für Charakter, Schwierigkeit, Version und Seed gemerkt sind.
 
 ### Supertruhen und Gestelle
 
@@ -58,15 +72,23 @@ Ist das aktive Profil eine Zauberin (`character_class: sorceress`), öffnen Supe
 
 Pickit-Default `[gems, lk-superchests]`: Io bis Zod (`r16`–`r33`), alle Juwelen (`[type] == jewl`), kleine und große Zauber (`[type] == scha`, `[type] == lcha`), Elite-Unique und Elite-Set sowie Stadt-Schlüssel (`[name] == key`), `keep`. Magische, seltene und Unique-Zauber sind damit abgedeckt; mittlere Zauber (`mcha`) bleiben bewusst außen vor, weil sie keinen Runen-Charm tragen. Nach jedem bestätigten Operate an einer Truhe oder einem Gestell wartet die Pipeline auf Drops und hebt Keep-Treffer auf. Danach setzt sie denselben Hütten-Cluster fort. Town Portal, Kurast Docks, `wait_origin_town`; dort endet der Lauf. Als letzter Queue-Eintrag vor Wrap oder Stop entfällt das Stadtportal: Der Lauf endet direkt nach dem Pickup in Lower Kurast, und Save & Exit nutzt die Freigabe im bestätigten Routengebiet. Der Stash bleibt am Rundenende zu und der Folgelauf überträgt den Bestand beim Start. Bleibt der Charakter nach dem ersten Portal-Klick stabil in Lower Kurast, räumt die gemeinsame Portal-Recovery einmal Gegner im 12-Kachel-Kreis, teleportiert zum gepinnten Portal und klickt es erneut. Nur die Memory-bestätigten Kurast Docks schließen `wait_origin_town` erfolgreich ab.
 
+#### Runen trotz bewachender Monster
+
+Der Lauf kämpft nicht (`EvadeChestBlockers`), die Hütten stehen aber oft mitten in einer Monstergruppe. Der Pickup-Guard `loot.pickup.monster_abort_distance_tiles` (Default 12) lehnt ein Ziel **vor** dem ersten Klick ab, sobald ein Monster im Radius steht — die Pickit-Regel ist dann bereits erfüllt und trotzdem bleibt die Rune liegen. Zwei Stellschrauben:
+
+- Sweep-Freigabe: `keep`-Beute, die mit `monster_nearby` abbricht, wird nach 3 s zweimal erneut angeboten (`lootThreatRetryDelay`, `lootThreatRetryMax` in `internal/tasks/chest_sweep.go`). Zieht die Gruppe weiter, greift der zweite Versuch.
+- Operator: `loot.pickup.monster_abort_distance_tiles` kleiner stellen (z. B. 5), wenn der Lauf in einer dichten Gruppe farmen soll. Der Wert gilt für jeden Pickup, nicht nur für LK.
+
 ## Datenmodell
 
 - `RunIDLowerKurast` — `lower-kurast`
 - `RunCapabilityChestSweep` — ersetzt Boss-Acquire; Fake-NPC unzulässig
 - `RecordingTerminalEndpoint` — Area 79, Maximaldistanz 60
 - `ReturnOrigin` — `act3`
-- `world.JungleChestID` / `JungleChest2ID` / `ArmorStand1ID` / `WeaponRack2ID`
+- `world.JungleChestID` / `JungleChest2ID` / `ArmorStand1ID` / `WeaponRack2ID` / `CampFireID`
 - `world.Object.AreaID` / `AreaKnown` — Kartenmarkierung aus der Level-Kette; `AreaKnown == false` heißt unbekannt, nicht fremde Area
 - `town.KeyRestockThreshold` 6, `KeyRestockTarget` 12, `KeyItemCode` `key`
+- `app.CampfireLandmarkMap` — Charakter, Schwierigkeit, Game-Version, Map-Seed, AreaID und Feuerkacheln; `routes.campfire_file`
 
 ## Operator / CLI
 
@@ -76,7 +98,7 @@ go run ./cmd/d2rbot --run lower-kurast --phase boss --probe --verbose
 go run ./cmd/d2rbot --town-test waypoint:lower_kurast
 ```
 
-`--phase boss` ist hier `precheck -> chest_sweep` und startet in Area 79. Vollständiger Lauf verlangt einen Start in Rogue Encampment oder Kurast Docks, Akara-Shop, LK-Wegpunkt, gebundene Route und Act-3-Egress. Isoliertes `--object-inspect` bleibt die Diagnose vor Produkt-IDs.
+`--phase boss` ist hier `precheck -> chest_sweep` und startet in Area 79. Vollständiger Lauf verlangt einen Start in Rogue Encampment oder Kurast Docks, Akara-Shop, LK-Wegpunkt, gebundene Route und Act-3-Egress. Sobald Lagerfeuer für die Karte gemerkt sind, entfällt die gebundene Route. Isoliertes `--object-inspect` bleibt die Diagnose vor Produkt-IDs.
 
 ## Live-Gate
 
@@ -102,4 +124,4 @@ Session `session-20260820t183916999999999z-a7b983e6`, MrHammer Hell, Route `lowe
 - [Mephisto-Run](mephisto-run.md)
 
 ---
-*Zuletzt aktualisiert: 2026-11-24*
+*Zuletzt aktualisiert: 2026-12-08*

@@ -30,6 +30,10 @@ type ItemServiceCandidate struct {
 	InventoryLocked  bool
 	// TrashSell marks a Cow town-dump candidate that must not reuse Pickit sell.
 	TrashSell bool
+	// IdentifySell marks an unidentified Pickit keep candidate: Cain identifies
+	// the inventory, then the same Pickit rules decide whether the item keeps its
+	// keep-match or may be vendored.
+	IdentifySell bool
 }
 
 // ItemServiceOrder pins one item and its only authorized operation.
@@ -43,6 +47,7 @@ type ItemServiceOrder struct {
 	IdentityKey   string
 	IdentityValid bool
 	TrashSell     bool
+	IdentifySell  bool
 }
 
 // PlanItemServices rejects protected service candidates and emits identify then
@@ -57,6 +62,11 @@ func PlanItemServices(candidates []ItemServiceCandidate) ([]ItemServiceOrder, Re
 			return nil, ReasonItemClassificationInvalid
 		}
 		seen[candidate.UnitID] = true
+		// Ein Identify-Sell-Kandidat wird erst durch die Identifikation
+		// bewertbar; er darf deshalb keinen vorab bestätigten Keep tragen.
+		if candidate.IdentifySell && (!candidate.IdentifyRequired || !candidate.VendorCandidate) {
+			return nil, ReasonItemClassificationInvalid
+		}
 		serviceIntent := candidate.IdentifyRequired || candidate.VendorCandidate
 		if serviceIntent && (candidate.Keep || candidate.Stash || candidate.InventoryLocked) {
 			return nil, ReasonItemClassificationInvalid
@@ -79,7 +89,7 @@ func itemServiceOrder(kind ItemServiceKind, candidate ItemServiceCandidate) Item
 		Kind: kind, UnitID: candidate.UnitID, Code: candidate.Code, Name: candidate.Name,
 		Quality: candidate.Quality, IdentityKind: candidate.IdentityKind,
 		IdentityKey: candidate.IdentityKey, IdentityValid: candidate.IdentityValid,
-		TrashSell: candidate.TrashSell,
+		TrashSell: candidate.TrashSell, IdentifySell: candidate.IdentifySell,
 	}
 }
 

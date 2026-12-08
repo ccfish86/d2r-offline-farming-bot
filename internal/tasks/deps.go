@@ -31,11 +31,26 @@ type Deps struct {
 	TownEgress TownEgressPlayback
 	Profile    ProfileActions
 	Town       TownPreparationActions
+	TownIntake TownIntakeActions
 	Cow        CowSetupActions
 	CowRecipe  CowPortalRecipeActions
 	Chest      ChestOperateActions
+	Campfires  CampfireLandmarks
 	Corpse     CorpseRecoverActions
 	Telemetry  RunTelemetry
+}
+
+// CampfireLandmarks liest die zuletzt beobachteten Lagerfeuer einer Karte und
+// nimmt neue Beobachtungen auf. Lower Kurast nutzt sie als Camp-Anker, damit
+// die Wiedergabe nicht auf aufgezeichnete Pfadpunkte angewiesen bleibt.
+type CampfireLandmarks interface {
+	// Campfires liefert die gemerkten Feuer, die zur aktuellen Kartenbindung
+	// (Charakter, Schwierigkeit, Spielversion, map_seed, Area) passen.
+	Campfires(state world.State) []world.Position
+	// LearnCampfires übernimmt die im Snapshot sichtbaren Feuer. Der Aufruf
+	// läuft in jedem betroffenen Tick; die Implementierung schreibt nur bei
+	// einer geänderten Position auf die Platte.
+	LearnCampfires(state world.State)
 }
 
 // ChestOperateActions is the hover-confirmed object click used by chest_sweep.
@@ -155,6 +170,27 @@ type TownPreparationActions interface {
 	Reset()
 	// AllowIntervalRepair enables Charsi interval repair for post-run handoff only.
 	AllowIntervalRepair(bool)
+}
+
+// TownIntakeActions runs the bounded identification pass at the start of an
+// Act-3 game. Der Lauf steht beim Aufruf bereits am Stadt-Wegpunkt, also neben
+// Truhe und Cain; die Task-Ebene kennt nur dieses schmale Urteil.
+type TownIntakeActions interface {
+	// Pending reports whether this snapshot qualifies: the town is Act 3, fewer
+	// personal-inventory cells are free than the configured floor, and at least
+	// one carried item is still unidentified.
+	Pending(state world.State) bool
+	// Tick advances the intake state machine by one step. Every terminal
+	// outcome ends the step; the pass never blocks the run.
+	Tick(state world.State) TownIntakeResult
+	Reset()
+}
+
+// TownIntakeResult reports one entry-intake tick.
+type TownIntakeResult struct {
+	Done bool
+	// Reason is set for a terminal fail-closed skip, e.g. `cain_not_found`.
+	Reason string
 }
 
 // TownPreparationResult reports the verified central Town endpoint.

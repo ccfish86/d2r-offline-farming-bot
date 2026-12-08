@@ -675,6 +675,7 @@
       "barbarianHelms": "Helme – Barbar",
       "druidHelms": "Helme – Druide",
       "circlets": "Helme – Reife",
+      "jewels": "Juwelen",
       "clubs": "Keulen",
       "assassinClaws": "Klauen – Assassine",
       "smallCharms": "Kleine Zauber",
@@ -693,6 +694,22 @@
       "maces": "Streitkolben",
       "scepters": "Szepter",
       "wands": "Zauberstäbe"
+    },
+    "valuableStats": {
+      "all_resist": "Alle Resistenzen",
+      "fire_resist": "Feuerresistenz",
+      "cold_resist": "Kälteresistenz",
+      "lightning_resist": "Blitzresistenz",
+      "poison_resist": "Giftresistenz",
+      "life": "Leben",
+      "mana": "Mana",
+      "magic_find": "Magiefund",
+      "max_damage": "Maximaler Schaden",
+      "faster_hit_recovery": "Schnellere Erholung nach Treffer",
+      "skill_tab": "Fertigkeitsbaum",
+      "enhanced_damage": "Erhöhter Schaden",
+      "attack_speed": "Angriffsgeschwindigkeit",
+      "cast_speed": "Zaubergeschwindigkeit"
     },
     "keep": "Behalten",
     "sell": "Identifizieren / verkaufen",
@@ -817,7 +834,8 @@
         "created": "Profil angelegt.",
         "deletedWithAssignments": "Profil und seine Zuordnungen wurden entfernt.",
         "assignmentChanged": "Reihenfolge geändert.",
-        "assignmentSaved": "Zuordnung gespeichert."
+        "assignmentSaved": "Zuordnung gespeichert.",
+        "valuableRulesAdded": "Behalte- und Verkaufsregel hinzugefügt."
       },
       "undo": "Rückgängig",
       "createTitle": "Neues Profil",
@@ -884,6 +902,11 @@
       "anySockets": "Beliebig",
       "noSockets": "Keine Sockel",
       "charmsOnlyHint": "Zauber haben keine Gegenstandsstufe, Sockel oder ätherischen Zustand – diese Filter entfallen.",
+      "valuableStats": "Wertvolle Eigenschaften",
+      "valuableStatsHint": "Wähle aus, was einen Zauber oder ein Juwel wertvoll macht. Eine Eigenschaft genügt.",
+      "valuableStatsThreshold": "Mindestwert für {{name}}",
+      "valuableStatsInvalid": "Mindestwert muss eine ganze Zahl ab 1 sein.",
+      "valuableStatsSellHint": "Zusätzlich entsteht eine Verkaufsregel für identifizierte Ware ohne diese Eigenschaften.",
       "addCombinedRule": "Regel hinzufügen",
       "firstMatchHelp": "Regeln werden von oben nach unten geprüft. Der erste Treffer entscheidet.",
       "advanced": "Erweitert",
@@ -892,6 +915,9 @@
       "editExpressions": "Pickit-Text bearbeiten",
       "expressionEditorHint": "Änderungen gelten für den Profilentwurf und werden erst mit „Profil speichern“ übernommen.",
       "expressionLabel": "Pickit-Text für Regel {{number}}: {{name}}",
+      "ruleDetails": "Details zu Regel {{number}}",
+      "maxOwnedLabel": "Höchstmenge im Inventar",
+      "maxOwnedUnlimited": "Leer = unbegrenzt",
       "unsavedTitle": "Ungespeicherte Änderungen",
       "savedTitle": "Alles gespeichert",
       "unsavedDetail": "Speichere das Profil, damit die neue Reihenfolge übernommen wird.",
@@ -917,7 +943,8 @@
         "tier": "Stufe: {{tier}}",
         "qualityTier": "{{quality}} · {{tier}}",
         "socketFilter": "Sockelfilter: {{count}}",
-        "custom": "Manuell bearbeitete Regel"
+        "custom": "Manuell bearbeitete Regel",
+        "maxOwned": "höchstens {{count}} im Inventar"
       },
       "rules": {
         "runes": {
