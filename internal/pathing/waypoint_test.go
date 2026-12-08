@@ -55,14 +55,22 @@ func TestWaypointActionsTickTownWaypointFailures(t *testing.T) {
 		}
 	})
 
-	t.Run("too far", func(t *testing.T) {
+	t.Run("too far walks then fails stuck", func(t *testing.T) {
 		in := newMockInput()
 		cfg := DefaultConfig()
 		cfg.Waypoint.MaxClickDistance = 1
+		cfg.TownWalk.StuckTimeout = 3 * time.Second
 		actions := NewWaypointActions(config.NewLogger("error"), in, cfg)
-		res := actions.TickTownWaypoint(context.Background(), waypointState())
+		st := waypointState()
+		st.At = time.Unix(100, 0)
+		res := actions.TickTownWaypoint(context.Background(), st)
+		if res.Status != WaypointActionPending || len(in.moves) != 1 || len(in.keys) != 1 {
+			t.Fatalf("approach tick = %+v moves=%v keys=%v, want one force move", res, in.moves, in.keys)
+		}
+		st.At = st.At.Add(3500 * time.Millisecond)
+		res = actions.TickTownWaypoint(context.Background(), st)
 		if res.Status != WaypointActionTooFar || !res.Done {
-			t.Fatalf("res = %+v, want too_far", res)
+			t.Fatalf("stuck tick = %+v, want too_far", res)
 		}
 	})
 
@@ -97,6 +105,40 @@ func TestWaypointActionsTickTownWaypointFailures(t *testing.T) {
 			t.Fatalf("res = %+v, want hover_not_found", res)
 		}
 	})
+}
+
+func TestWaypointActionsWalksIntoClickRangeBeforeClicking(t *testing.T) {
+	in := newMockInput()
+	actions := NewWaypointActions(config.NewLogger("error"), in, DefaultConfig())
+	st := waypointState()
+	st.At = time.Unix(100, 0)
+	st.Objects[0].Position = world.Position{X: 120, Y: 100}
+
+	// 20 Felder entfernt: erst Force Move, kein Klick.
+	res := actions.TickTownWaypoint(context.Background(), st)
+	if res.Status != WaypointActionPending || len(in.moves) != 1 || len(in.clicks) != 0 {
+		t.Fatalf("far tick = %+v moves=%v clicks=%v, want force move only", res, in.moves, in.clicks)
+	}
+
+	// Innerhalb der Ankunftsdistanz, aber noch in Bewegung: kein Klick.
+	st.Player.Position = world.Position{X: 113, Y: 100}
+	st.At = st.At.Add(100 * time.Millisecond)
+	res = actions.TickTownWaypoint(context.Background(), st)
+	if res.Status != WaypointActionPending || len(in.moves) != 1 {
+		t.Fatalf("settling tick = %+v moves=%v, want pending without input", res, in.moves)
+	}
+
+	// Ruhe nach der Bewegung: der Hover-Klick-Loop startet.
+	st.At = st.At.Add(DefaultConfig().TownWalk.SettleTimeout)
+	res = actions.TickTownWaypoint(context.Background(), st)
+	if res.Status != WaypointActionPending || len(in.moves) != 2 || len(in.clicks) != 0 {
+		t.Fatalf("aim tick = %+v moves=%v clicks=%v", res, in.moves, in.clicks)
+	}
+	st.Hover = world.HoverInfo{IsHovered: true, UnitType: world.HoverUnitTypeObject, UnitID: 7}
+	res = actions.TickTownWaypoint(context.Background(), st)
+	if res.Status != WaypointActionClicked || !res.Done || len(in.clicks) != 1 {
+		t.Fatalf("click tick = %+v clicks=%v, want clicked", res, in.clicks)
+	}
 }
 
 func TestWaypointActionsResetClearsHoverState(t *testing.T) {
@@ -290,5 +332,78 @@ func TestWaypointActionsObjectClickArmsMenuSettle(t *testing.T) {
 	res = actions.TickTownWaypoint(context.Background(), st)
 	if res.Status != WaypointActionClicked || actions.menuRequestedAt != st.At {
 		t.Fatalf("click tick = %+v menuRequestedAt=%v want %v", res, actions.menuRequestedAt, st.At)
+	}
+}
+
+// fakeWaypointCaster mimics the sorceress Telekinesis opener: the first
+// confirmed hover only selects the skill, the next tick casts.
+type fakeWaypointCaster struct {
+	calls      int
+	sent       bool
+	rangeTiles float64
+}
+
+func (f *fakeWaypointCaster) CastWaypoint(world.State) (bool, error) {
+	f.calls++
+	return f.sent, nil
+}
+
+func (f *fakeWaypointCaster) CastRangeTiles() float64 { return f.rangeTiles }
+
+func TestWaypointActionsCastsFromRangeWithoutWalking(t *testing.T) {
+	in := newMockInput()
+	cfg := DefaultConfig()
+	actions := NewWaypointActions(config.NewLogger("error"), in, cfg)
+	caster := &fakeWaypointCaster{rangeTiles: cfg.Waypoint.MaxClickDistance + 5}
+	actions.SetCaster(caster)
+	st := waypointState()
+	st.At = time.Unix(100, 0)
+	st.Objects[0].Position = world.Position{X: 100 + uint32(cfg.Waypoint.MaxClickDistance) + 2, Y: 100}
+
+	// Hover-Probe, noch kein Zauber.
+	res := actions.TickTownWaypoint(context.Background(), st)
+	if res.Status != WaypointActionPending || caster.calls != 0 || len(in.keys) != 0 {
+		t.Fatalf("probe tick = %+v cast_calls=%d keys=%v", res, caster.calls, in.keys)
+	}
+
+	// Bestätigter Hover, aber die Skill-Auswahl läuft noch: kein Klick.
+	st.Hover = world.HoverInfo{IsHovered: true, UnitType: world.HoverUnitTypeObject, UnitID: 7}
+	res = actions.TickTownWaypoint(context.Background(), st)
+	if res.Status != WaypointActionPending || caster.calls != 1 || len(in.clicks) != 0 {
+		t.Fatalf("select tick = %+v cast_calls=%d clicks=%v", res, caster.calls, in.clicks)
+	}
+
+	// Zauber bestätigt: Menü ist angefordert, der Charakter bleibt stehen.
+	caster.sent = true
+	res = actions.TickTownWaypoint(context.Background(), st)
+	if res.Status != WaypointActionClicked || !res.Done || caster.calls != 2 {
+		t.Fatalf("cast tick = %+v cast_calls=%d", res, caster.calls)
+	}
+	if len(in.keys) != 0 || len(in.clicks) != 0 {
+		t.Fatalf("keys=%v clicks=%v, want no walking and no left click", in.keys, in.clicks)
+	}
+}
+
+func TestWaypointActionsFallsBackToWalkingWhenCastHoverFails(t *testing.T) {
+	in := newMockInput()
+	cfg := DefaultConfig()
+	cfg.Click.MaxHoverAttempts = 1
+	actions := NewWaypointActions(config.NewLogger("error"), in, cfg)
+	caster := &fakeWaypointCaster{rangeTiles: cfg.Waypoint.MaxClickDistance + 5, sent: true}
+	actions.SetCaster(caster)
+	st := waypointState()
+	st.At = time.Unix(100, 0)
+	st.Objects[0].Position = world.Position{X: 100 + uint32(cfg.Waypoint.MaxClickDistance) + 2, Y: 100}
+
+	_ = actions.TickTownWaypoint(context.Background(), st)
+	res := actions.TickTownWaypoint(context.Background(), st)
+	if res.Status != WaypointActionPending || caster.calls != 0 {
+		t.Fatalf("failed cast tick = %+v cast_calls=%d, want pending without cast", res, caster.calls)
+	}
+
+	// Nach dem Fehlversuch läuft der Charakter zu Fuß, kein zweiter Versuch.
+	res = actions.TickTownWaypoint(context.Background(), st)
+	if res.Status != WaypointActionPending || len(in.keys) != 1 || caster.calls != 0 {
+		t.Fatalf("walk tick = %+v keys=%v cast_calls=%d", res, in.keys, caster.calls)
 	}
 }

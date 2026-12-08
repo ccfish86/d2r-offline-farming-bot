@@ -65,6 +65,9 @@ func (a *runActionsAdapter) CastTownPortal(now time.Time, state world.State) err
 		return nil
 	})
 	if err != nil {
+		// Der Selector nennt gewünschte und gelesene Skill-ID; ohne dieses Log
+		// bleibt dem Betreiber oben nur das generische `town_portal_failed`.
+		a.log.Warn("run town portal selection failed", "right_skill_id", player.RightSkillID, "err", err)
 		return err
 	}
 	if !sent {

@@ -106,6 +106,39 @@ describe("buildCombinedRuleExpression", () => {
     }).errors.sockets).toBe("Sockelzahl muss eine ganze Zahl von 0 bis 6 sein.");
   });
 
+  it("verwirft Stufen- und Sockelfilter bei reiner Zauber-Auswahl", () => {
+    expect(buildCombinedRuleExpression({
+      types: [option("grandCharms")],
+      quality: "",
+      tier: "elite",
+      socketsOperator: "==",
+      sockets: "4",
+      ethereal: true,
+    })).toEqual({ expression: `[type] == "lcha"`, errors: {} });
+  });
+
+  it("behält einen Qualitätsfilter für Zauber", () => {
+    expect(buildCombinedRuleExpression({
+      types: [option("smallCharms")],
+      quality: "unique",
+      tier: "elite",
+      socketsOperator: "==",
+      sockets: "4",
+      ethereal: false,
+    }).expression).toBe(`[type] == "scha" && [quality] == "unique"`);
+  });
+
+  it("kombiniert Zauber und Ausrüstung weiterhin mit Sockelfiltern", () => {
+    expect(buildCombinedRuleExpression({
+      types: [option("smallCharms"), option("polearms")],
+      quality: "",
+      tier: "elite",
+      socketsOperator: "==",
+      sockets: "0",
+      ethereal: false,
+    }).expression).toBe(`([type] == "scha" || [type] == "pole") && [tier] == "elite" && [sockets] == 0`);
+  });
+
   it("liefert deutsche Pflichtfeldfehler", () => {
     expect(buildCombinedRuleExpression({
       types: [],
@@ -127,8 +160,8 @@ describe("equipmentTypeOptions", () => {
   it("verwendet nur Typcodes, die der API-Katalog liefert", () => {
     const catalogTypes = [
       "abow", "ashd", "aspe", "axe", "bow", "circ", "club", "grim", "h2h", "h2h2",
-      "hamm", "head", "helm", "knif", "mace", "orb", "pelt", "phlm", "pole",
-      "scep", "shie", "spea", "staf", "swor", "tors", "wand", "xbow",
+      "hamm", "head", "helm", "knif", "lcha", "mace", "mcha", "orb", "pelt", "phlm", "pole",
+      "scep", "scha", "shie", "spea", "staf", "swor", "tors", "wand", "xbow",
     ];
     const apiCatalog = {
       bases: catalogTypes.map((type, txt_file_no) => ({ txt_file_no, code: `base-${type}`, name: type, type, base_tier: "normal" })),

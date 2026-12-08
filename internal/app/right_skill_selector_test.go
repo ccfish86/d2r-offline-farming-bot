@@ -142,6 +142,37 @@ func TestRightSkillSelectorCastsImmediatelyWhenAlreadySelected(t *testing.T) {
 	}
 }
 
+// TestRightSkillSelectorTreatsEmptySnapshotAsUnknown deckt den Fall ab, dass der
+// rechte Slot nach dem Tastendruck kurzzeitig nichts liefert. Ein leerer
+// Snapshot ist kein Gegenbeweis und darf die Auswahl nicht sofort verwerfen.
+func TestRightSkillSelectorTreatsEmptySnapshotAsUnknown(t *testing.T) {
+	in := &recordingCombatInput{}
+	bindings := configBindingSource{skills: map[uint16]input.SkillCast{
+		memory.SkillTeleport: {SkillID: memory.SkillTeleport, SelectKey: "f7", CastButton: input.MouseRight},
+	}}
+	selector := NewRightSkillSelector(bindings, in)
+	now := time.Now()
+	if _, err := selector.EnsureAndCast(memory.SkillTeleport, memory.SkillBoneSpear, now, nil); err != nil {
+		t.Fatal(err)
+	}
+	sent, err := selector.EnsureAndCast(memory.SkillTeleport, 0, now.Add(10*time.Millisecond), func() error {
+		t.Fatal("click on empty snapshot")
+		return nil
+	})
+	if err != nil || sent {
+		t.Fatalf("empty snapshot sent=%t err=%v", sent, err)
+	}
+	if selector.selector.pending[SkillSlotRight] != memory.SkillTeleport {
+		t.Fatal("pending must survive an empty snapshot")
+	}
+	sent, err = selector.EnsureAndCast(memory.SkillTeleport, memory.SkillTeleport, now.Add(20*time.Millisecond), func() error {
+		return nil
+	})
+	if err != nil || !sent {
+		t.Fatalf("confirm sent=%t err=%v", sent, err)
+	}
+}
+
 func TestRightSkillSelectorWaitsThenConfirms(t *testing.T) {
 	in := &recordingCombatInput{}
 	bindings := configBindingSource{skills: map[uint16]input.SkillCast{

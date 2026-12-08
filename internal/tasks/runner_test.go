@@ -299,15 +299,22 @@ func (m *mockWaypointActions) Reset() { m.resetCalls++ }
 type mockTownPreparationActions struct{ calls, resets int }
 
 type mockTownEgressPlayback struct {
-	starts []town.OriginAct
-	ticks  int
-	resets int
-	done   bool
-	err    error
+	starts  []town.OriginAct
+	anchors []town.Anchor
+	ticks   int
+	resets  int
+	done    bool
+	err     error
 }
 
 func (m *mockTownEgressPlayback) Start(act town.OriginAct, _ world.State) error {
 	m.starts = append(m.starts, act)
+	m.anchors = append(m.anchors, town.AnchorPortalArrival)
+	return m.err
+}
+func (m *mockTownEgressPlayback) StartFrom(act town.OriginAct, anchor town.Anchor, _ world.State) error {
+	m.starts = append(m.starts, act)
+	m.anchors = append(m.anchors, anchor)
 	return m.err
 }
 func (m *mockTownEgressPlayback) Tick(context.Context, world.State) (bool, error) {
@@ -548,6 +555,37 @@ func newTestRunner(runName string) *Runner {
 	return NewRunner(config.NewLogger("error"), RunSelection{Run: runName}, RunConfig{StepTimeout: 30 * time.Second}, Deps{})
 }
 
+// TestRunnerConfirmsPlayerDeathAfterConsecutiveTicks sichert die Todes-Erkennung
+// ab: ein einzelner leerer Lebens-Tick wird unterdrückt, ein lebendiger Tick
+// setzt das Bestätigungsfenster zurück, und erst aufeinanderfolgende
+// Todes-Ticks lassen den Lauf in den Wiederaufbau fallen.
+func TestRunnerConfirmsPlayerDeathAfterConsecutiveTicks(t *testing.T) {
+	r := newTestRunner("tick")
+	r.run = &tickRun{}
+	now := time.Now()
+	dead := world.State{Valid: true, Phase: world.GamePhaseInGame, Player: world.Player{Dead: true, MaxHP: 100}}
+
+	res := r.Tick(context.Background(), dead, now)
+	if res.Outcome != RunOutcomeRunning || r.Terminal() {
+		t.Fatalf("first dead tick = %+v terminal=%t, want running", res, r.Terminal())
+	}
+
+	alive := dead
+	alive.Player.Dead = false
+	alive.Player.HP = 100
+	res = r.Tick(context.Background(), alive, now.Add(time.Millisecond))
+	if res.Outcome != RunOutcomeRunning {
+		t.Fatalf("alive tick = %+v, want running (confirmation must reset)", res)
+	}
+
+	for i := 0; i < playerDeathConfirmTicks; i++ {
+		res = r.Tick(context.Background(), dead, now.Add(time.Duration(i+2)*time.Millisecond))
+	}
+	if res.Outcome != RunOutcomeFailed || res.Reason != "player_died" || !r.Terminal() {
+		t.Fatalf("confirmed death = %+v terminal=%t, want player_died", res, r.Terminal())
+	}
+}
+
 func killRunConfig() RunConfig {
 	return RunConfig{
 		StepTimeout: time.Second,
@@ -594,6 +632,38 @@ func TestRunnerLazyStartBeginsFullCountessRun(t *testing.T) {
 	}
 	if !r.started {
 		t.Fatal("expected started after first tick")
+	}
+}
+
+// backlogLootActions ergänzt den Loot-Mock um die optionale Backlog-Abfrage.
+type backlogLootActions struct {
+	*mockLootActions
+	backlog bool
+}
+
+func (m *backlogLootActions) StashBacklog(world.State) bool { return m.backlog }
+
+func TestRunTransfersCarriedBacklogBeforeTravel(t *testing.T) {
+	loot := &backlogLootActions{mockLootActions: &mockLootActions{}, backlog: true}
+	r := NewRunner(config.NewLogger("error"), RunSelection{Run: "countess"}, RunConfig{StepTimeout: time.Second, RouteID: "test-countess-route"}, Deps{
+		Loot: loot, Stash: &mockPersonalStashActions{}, TownWalk: &mockTownWalker{},
+	})
+	now := time.Now()
+	res := r.Tick(context.Background(), townState(), now)
+	if res.Step != pipelineStepOpenStash || res.Outcome != RunOutcomeRunning {
+		t.Fatalf("first tick = %+v, want open_personal_stash", res)
+	}
+	res = r.Tick(context.Background(), townState(), now.Add(time.Millisecond))
+	if res.Step != pipelineStepStashItems {
+		t.Fatalf("open tick = %+v, want stash_items", res)
+	}
+	res = r.Tick(context.Background(), townState(), now.Add(2*time.Millisecond))
+	if res.Step != pipelineStepCloseStash {
+		t.Fatalf("stash tick = %+v, want close_personal_stash", res)
+	}
+	res = r.Tick(context.Background(), townState(), now.Add(3*time.Millisecond))
+	if res.Step != pipelineStepAcquireTownWaypoint {
+		t.Fatalf("close tick = %+v, want acquire_town_waypoint", res)
 	}
 }
 
@@ -1110,10 +1180,12 @@ func TestRunWaypointWaitRejectsWrongAreaAndUsesStableTimeoutReason(t *testing.T)
 	}
 }
 
-func TestMephistoTownNormalizationUsesBoundEgressAndRegisteredHubTarget(t *testing.T) {
+func TestMephistoTownEgressPlaybackStaysWired(t *testing.T) {
 	definition, _ := DefaultRunRegistry().Definition(RunIDMephisto)
 	pipeline := &runPipeline{definition: definition}
-	if got := pipeline.nextStep(pipelineStepWaitOriginTown); got != pipelineStepPlayTownEgress {
+	// Der erfolgreiche Rückweg endet in der Heimatstadt des Laufs; die
+	// Egress-Wiedergabe bleibt als eigenständig verdrahtetes Bauteil prüfbar.
+	if got := pipeline.nextStep(pipelineStepWaitOriginTown); got != pipelineStepComplete {
 		t.Fatalf("wait origin successor = %q", got)
 	}
 	egress := &mockTownEgressPlayback{done: true}
@@ -1203,6 +1275,46 @@ func TestCountessTravelMarshAcquiresWaypointByTownWalk(t *testing.T) {
 	res = r.Tick(context.Background(), townStateWithFarWaypoint(), now.Add(2*time.Millisecond))
 	if res.Step != pipelineStepOpenWaypoint {
 		t.Fatalf("visible acquire = %+v, want open_waypoint", res)
+	}
+}
+
+func TestLowerKurastTravelStartsInKurastDocksWithSpawnEgress(t *testing.T) {
+	egress := &mockTownEgressPlayback{done: true}
+	r := NewRunner(config.NewLogger("error"), RunSelection{Run: "lower-kurast", Phase: RunPhaseTravelEntry}, RunConfig{StepTimeout: time.Second}, Deps{TownEgress: egress})
+	now := time.Now()
+	res := r.Tick(context.Background(), areaState(world.KurastDocks), now)
+	if res.Step != pipelineStepAcquireTownWaypoint || res.Outcome != RunOutcomeRunning {
+		t.Fatalf("precheck in Kurast Docks = %+v, want acquire_town_waypoint", res)
+	}
+	res = r.Tick(context.Background(), areaState(world.KurastDocks), now.Add(time.Millisecond))
+	if res.Step != pipelineStepOpenWaypoint || res.Outcome != RunOutcomeRunning {
+		t.Fatalf("egress tick = %+v, want open_waypoint", res)
+	}
+	if len(egress.starts) != 1 || egress.starts[0] != town.OriginAct3 || len(egress.anchors) != 1 || egress.anchors[0] != town.AnchorSpawn {
+		t.Fatalf("egress starts=%v anchors=%v, want one Act3 spawn start", egress.starts, egress.anchors)
+	}
+}
+
+func TestLowerKurastTravelKeepsAct1TownWalkAfterHandoff(t *testing.T) {
+	townWalk := &mockTownWalker{}
+	egress := &mockTownEgressPlayback{done: true}
+	r := NewRunner(config.NewLogger("error"), RunSelection{Run: "lower-kurast", Phase: RunPhaseTravelEntry}, RunConfig{StepTimeout: time.Second}, Deps{TownWalk: townWalk, TownEgress: egress})
+	now := time.Now()
+	_ = r.Tick(context.Background(), townStateWithWaypoint(), now)
+	res := r.Tick(context.Background(), townStateWithWaypoint(), now.Add(time.Millisecond))
+	if res.Step != pipelineStepOpenWaypoint {
+		t.Fatalf("Act-1 acquire = %+v, want open_waypoint", res)
+	}
+	if townWalk.calls == 0 || len(egress.starts) != 0 {
+		t.Fatalf("Act-1 start must use the town walk: calls=%d egress=%v", townWalk.calls, egress.starts)
+	}
+}
+
+func TestCountessTravelRejectsForeignTownStart(t *testing.T) {
+	r := NewRunner(config.NewLogger("error"), RunSelection{Run: "countess", Phase: RunPhaseTravelEntry}, RunConfig{StepTimeout: time.Second}, Deps{})
+	res := r.Tick(context.Background(), areaState(world.KurastDocks), time.Now())
+	if res.Outcome != RunOutcomeFailed || res.Reason != "not_act1_town" {
+		t.Fatalf("tick = %+v, want not_act1_town failure", res)
 	}
 }
 
@@ -2046,23 +2158,13 @@ func TestCountessLootNoCandidatesCastsTownPortalAndSucceeds(t *testing.T) {
 	if res.Step != pipelineStepWaitOriginTown || res.Outcome != RunOutcomeRunning {
 		t.Fatalf("entry tick = %+v, want wait_origin_town running", res)
 	}
+	// Loot bleibt im Inventar: Kein Truhen-Umweg mehr am Rundenende. Der
+	// nächste Stadtstart überträgt den Bestand.
 	res = r.Tick(context.Background(), townState(), now.Add(9*time.Millisecond))
-	if res.Step != pipelineStepOpenStash || res.Outcome != RunOutcomeRunning {
-		t.Fatalf("town tick = %+v, want open_personal_stash", res)
+	if res.Step != pipelineStepComplete || res.Outcome != RunOutcomeRunning {
+		t.Fatalf("town tick = %+v, want complete without stash", res)
 	}
 	res = r.Tick(context.Background(), townState(), now.Add(10*time.Millisecond))
-	if res.Step != pipelineStepStashItems || res.Outcome != RunOutcomeRunning {
-		t.Fatalf("open tick = %+v, want stash_items", res)
-	}
-	res = r.Tick(context.Background(), townState(), now.Add(11*time.Millisecond))
-	if res.Step != pipelineStepCloseStash || res.Outcome != RunOutcomeRunning {
-		t.Fatalf("stash tick = %+v, want close_personal_stash", res)
-	}
-	res = r.Tick(context.Background(), townState(), now.Add(12*time.Millisecond))
-	if res.Step != pipelineStepComplete || res.Outcome != RunOutcomeRunning {
-		t.Fatalf("close tick = %+v, want complete", res)
-	}
-	res = r.Tick(context.Background(), townState(), now.Add(13*time.Millisecond))
 	if res.Outcome != RunOutcomeSuccess || actions.portalCalls != 1 {
 		t.Fatalf("complete tick = %+v portalCalls=%d, want success with one portal", res, actions.portalCalls)
 	}

@@ -3806,6 +3806,9 @@
           "expression": {
             "type": "string"
           },
+          "max_owned": {
+            "type": "integer"
+          },
           "summary": {
             "$ref": "#/components/schemas/PickitRuleSummaryDTO"
           }

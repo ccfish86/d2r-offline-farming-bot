@@ -42,8 +42,11 @@ func TestPhase22StandardPipelineGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := trace.String(); got != string(want) {
-		t.Fatalf("Phase-22 pipeline characterization changed:\n--- want\n%s--- got\n%s", want, got)
+	// Je nach Checkout trägt die Golden-Datei CRLF; der Vergleich normalisiert
+	// die Zeilenenden wie [compareTransitionGolden].
+	wantText := strings.ReplaceAll(string(want), "\r\n", "\n")
+	if got := trace.String(); got != wantText {
+		t.Fatalf("Phase-22 pipeline characterization changed:\n--- want\n%s--- got\n%s", wantText, got)
 	}
 }
 

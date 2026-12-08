@@ -51,6 +51,15 @@ func newLootActionsAdapter(log *slog.Logger, filter *loot.Filter, profile config
 	}
 }
 
+// StashBacklog meldet dem Lauf, ob das Inventar Keep-Ziele enthält, die der
+// Stadtstart vor dem Wegpunkt übertragen muss.
+func (a *lootActionsAdapter) StashBacklog(state world.State) bool {
+	if a == nil || a.stash == nil {
+		return false
+	}
+	return a.stash.HasCandidates(state)
+}
+
 func (a *lootActionsAdapter) TickStash(state world.State, now time.Time) tasks.LootStashResult {
 	if a == nil {
 		return tasks.LootStashResult{Status: tasks.LootStashFailed, Done: true}

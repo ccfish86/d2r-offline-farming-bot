@@ -314,7 +314,7 @@ func TestLowerKurastPickitDefaultKeepsPulAndEliteNotKeys(t *testing.T) {
 	}{
 		{name: "pul", item: world.Item{Code: "r21", Type: "rune"}, keep: true},
 		{name: "ber", item: world.Item{Code: "r30", Type: "rune"}, keep: true},
-		{name: "jah", item: world.Item{Code: "r31", Type: "rune"}},
+		{name: "jah", item: world.Item{Code: "r31", Type: "rune"}, keep: true},
 		{name: "el", item: world.Item{Code: "r01", Type: "rune"}},
 		{name: "unique elite", item: world.Item{Quality: world.ItemQualityUnique, BaseTier: world.BaseTierElite}, keep: true},
 		{name: "set elite", item: world.Item{Quality: world.ItemQualitySet, BaseTier: world.BaseTierElite}, keep: true},

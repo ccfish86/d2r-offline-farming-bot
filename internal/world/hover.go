@@ -6,6 +6,9 @@ type HoverUnitType uint32
 
 // HoverUnitType values relevant for entity matching.
 const (
+	// HoverUnitTypePlayer is the segment reported while the cursor is over a
+	// dropped player corpse (d2go compares the raw section number to 0).
+	HoverUnitTypePlayer   HoverUnitType = 0
 	HoverUnitTypeMonster  HoverUnitType = 1
 	HoverUnitTypeObject   HoverUnitType = 2
 	HoverUnitTypeItem     HoverUnitType = 4
@@ -15,6 +18,8 @@ const (
 // String returns a stable label for structured logging.
 func (t HoverUnitType) String() string {
 	switch t {
+	case HoverUnitTypePlayer:
+		return "player"
 	case HoverUnitTypeMonster:
 		return "monster"
 	case HoverUnitTypeObject:

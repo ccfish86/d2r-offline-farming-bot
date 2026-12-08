@@ -97,6 +97,42 @@ func TestInstalledOfflineAnchorsResolveBelowAbsoluteConfigDirectory(t *testing.T
 	}
 }
 
+func TestResolveCharacterAnchorPathFallsBackToOtherResolutionProfile(t *testing.T) {
+	root := t.TempDir()
+	cfg := &config.Config{LoadedFrom: filepath.Join(root, "configs", "config.yaml")}
+	fallback := cfg.ResolvePath(filepath.Join("ui-1080", "characters", "ws-selected.png"))
+	writeCatalogPNG(t, fallback, 315, 90)
+
+	path := readableCharacterAnchorPath(cfg, screen.Profile720(), cfg.ResolvePath(filepath.Join("ui", "characters", "ws-selected.png")))
+	if path != fallback {
+		t.Fatalf("fallback path=%q, want %q", path, fallback)
+	}
+}
+
+func TestResolveCharacterAnchorPathPrefersCurrentProfile(t *testing.T) {
+	root := t.TempDir()
+	cfg := &config.Config{LoadedFrom: filepath.Join(root, "configs", "config.yaml")}
+	primary := cfg.ResolvePath(filepath.Join("ui", "characters", "ws-selected.png"))
+	writeCatalogPNG(t, primary, 210, 60)
+	writeCatalogPNG(t, cfg.ResolvePath(filepath.Join("ui-1080", "characters", "ws-selected.png")), 315, 90)
+
+	path := readableCharacterAnchorPath(cfg, screen.Profile720(), primary)
+	if path != primary {
+		t.Fatalf("primary path=%q, want %q", path, primary)
+	}
+}
+
+func TestResolveCharacterAnchorPathKeepsMissingAnchorForFailClosedStart(t *testing.T) {
+	root := t.TempDir()
+	cfg := &config.Config{LoadedFrom: filepath.Join(root, "configs", "config.yaml")}
+	missing := cfg.ResolvePath(filepath.Join("ui", "characters", "ghost-selected.png"))
+
+	path := readableCharacterAnchorPath(cfg, screen.Profile720(), missing)
+	if path != missing {
+		t.Fatalf("missing anchor path=%q, want %q", path, missing)
+	}
+}
+
 func TestOfflineStartMachineCompletesAfterStableIdentity(t *testing.T) {
 	now := time.Now()
 	machine := &offlineStartMachine{character: "MrBones"}

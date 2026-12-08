@@ -61,7 +61,13 @@ Zwei Abschluss-Mechanismen (nicht vermischen):
 
 **Gemeinsame Full-Run-Pipeline (Boss-Runs):**
 
-`precheck -> acquire_town_waypoint -> open_waypoint -> select_run_waypoint -> wait_entry_area -> play_bound_route -> acquire_boss -> engage_boss -> [clear_nearby_hostiles] -> reposition_for_loot -> wait_for_drops -> scan_loot -> pick_loot -> cast_town_portal -> enter_town_portal -> wait_origin_town -> open_personal_stash -> stash_items -> close_personal_stash -> prepare_town_handoff -> complete`
+`precheck -> acquire_town_waypoint -> open_waypoint -> select_run_waypoint -> wait_entry_area -> play_bound_route -> acquire_boss -> engage_boss -> [clear_nearby_hostiles] -> reposition_for_loot -> wait_for_drops -> scan_loot -> pick_loot -> cast_town_portal -> enter_town_portal -> wait_origin_town -> [play_town_egress -> open_origin_waypoint -> select_hub_waypoint -> wait_hub_area] -> prepare_town_handoff -> complete`
+
+Der Rundenabschluss überträgt bewusst keinen Loot: Keep-Kandidaten bleiben im Inventar. Hat der vorherige Lauf Keep-Loot hinterlassen, schiebt der nächste Lauf nach `precheck` die drei Steps `open_personal_stash -> stash_items -> close_personal_stash` ein und läuft erst danach zum Wegpunkt. Ohne Keep-Kandidaten (oder bei unsicherem Inventar-Grid) entfallen sie.
+
+Der `precheck` beginnt nach dem In-Game-Gate mit der Leichen-Reclamation: Ist eine vollständig projizierte Spielerleiche in der Startstadt vorhanden (typisch nach einem Todes-Rebuild), holt `tickCorpseRecovery` die Ausrüstung hover-bestätigt zurück, bevor die Pipeline die Startstadt verlässt. Details: [Tod, Rebuild und Leichen-Reclamation](death-corpse-recovery.md).
+
+Ist der Lauf der letzte Queue-Eintrag vor Queue-Wrap oder Stop-after-run, entfallen `cast_town_portal -> enter_town_portal -> wait_origin_town` bei einem Lauf mit fremder Heimatstadt (Akt 2–5, z. B. Lower Kurast): Nach `scan_loot` beziehungsweise `pick_loot` endet die Pipeline direkt mit `complete`, weil das Spiel ohnehin verlassen wird und jedes neue Spiel in einer Stadt beginnt. Akt-1-Läufe behalten den Stadt-Handoff, weil dort Tränke und Schriftrollen für das folgende Spiel nachgekauft werden; ein Folgelauf im selben Spiel behält ihn ohnehin.
 
 **Lower Kurast** bleibt auf derselben Pipeline. `chest_sweep` ersetzt `acquire_boss`. Während `play_bound_route` hält die Wiedergabe erst, wenn die nächste bedienbare Hütten-Supertruhe höchstens 40 Kacheln entfernt ist. Der Bot nähert sich mit höchstens sechs Teleports, klickt hover-bestätigt auf den sichtbaren Objektkörper (`anchor_offset_tiles`, Default 2), wartet nach jedem bestätigten Operate `wait_for_drops` und Pickup und setzt erst danach den Hütten-Cluster mit Gestellen oder weiteren Truhen fort. Ohne lesbaren Mode wird eine UnitID genau einmal bedient, terminal markiert und durchläuft dasselbe Drop-Fenster. Das gilt unabhängig von globalem `route_clear`. Beobachtet die Hover-Suche einen Monster-Hover und erschöpft danach ihr Budget, räumt das aktive Profil genau einmal lebende Gegner im 12-Kachel-Kreis um das Objekt. Der Hammerdin verwendet Blessed Hammer; der Bone-Spear-Necro eröffnet einmal mit Amplify Damage und setzt mit Bone Spear fort. Sitzt der Hover auf einem Söldner oder einer Leiche, die nicht in der feindlichen Liste stehen, gilt der nächste lebende Gegner in dem Kreis. Zwölf Kampfaktionen, sechs Sekunden Laufzeit und drei Sekunden ohne Aktion begrenzen den Clear. Drei monsterfreie Snapshots beenden ihn; danach erhält dieselbe Truhe oder dasselbe Gestell genau einen neuen Hover-Versuch. Verdeckt ein Monster-Hover das Pickup nach dem Öffnen, folgt derselbe lokale Clear und anschließend ein Pickup-Retry statt einer Teleport-Recovery. Ohne lebenden Gegner im Kreis bleibt der Skip; der Rest-Sweep nach dem Terminal gibt Hover-Misses genau einmal frei, weil der Standpunkt am Lagerfeuer ein anderer ist. Ein zweiter Hover-Miss bleibt übersprungen. 0 sichtbare und 0 geöffnete Supertruhen endet mit `chest_sweep_empty`. Gestelle ohne Supertruhe in der Nähe bleiben unberührt. Die Extra-JungleChest neben der Westhütte darf mitlaufen, damit beide westlichen Supertruhen im Filter bleiben. Isoliertes `--phase boss` ist hier `precheck -> chest_sweep`.
 
@@ -74,13 +80,13 @@ Zwei Abschluss-Mechanismen (nicht vermischen):
 | `travel-entry` | `precheck -> acquire_town_waypoint -> open_waypoint -> select_run_waypoint -> wait_entry_area` |
 | `play-route` | `precheck -> acquire_town_waypoint -> open_waypoint -> select_run_waypoint -> wait_entry_area -> play_bound_route` |
 | `boss` | `precheck -> acquire_boss -> engage_boss` (Lower Kurast: `precheck -> chest_sweep`) |
-| `loot-and-return` | `precheck -> wait_for_drops -> scan_loot -> cast_town_portal -> enter_town_portal -> wait_origin_town -> open_personal_stash -> stash_items -> close_personal_stash -> complete` |
+| `loot-and-return` | `precheck -> wait_for_drops -> scan_loot -> cast_town_portal -> enter_town_portal -> wait_origin_town -> complete` |
 
-Loot-Ziel, Fremdakt-Rückweg und Travel-Resume bleiben dynamische Abzweigungen und stehen nicht in dieser Default-Tabelle. `loot-and-return` endet nach dem Stash bei `complete` und überspringt `prepare_town_handoff`.
+Loot-Ziel, Fremdakt-Rückweg und Travel-Resume bleiben dynamische Abzweigungen und stehen nicht in dieser Default-Tabelle. `loot-and-return` endet nach `wait_origin_town` (Fremdakt: nach `wait_hub_area`) bei `complete` und überspringt sowohl den Stash als auch `prepare_town_handoff`. Den zurückgebliebenen Bestand überträgt der Start des Folgelaufs.
 
 **Vollständige Cow-Pipeline ab Gate 20.6:**
 
-`cow_preflight -> cow_discard_existing_leg -> cow_town_ready_profile -> cow_acquire_town_waypoint -> cow_open_waypoint -> cow_select_stony_field -> cow_wait_stony_field -> cow_play_leg_acquisition -> cow_open_wirt -> cow_pickup_leg -> cow_cast_return_portal -> cow_enter_return_portal -> cow_wait_rogue_encampment -> cow_buy_recipe_tome -> cow_setup_gate_complete -> cow_portal_recipe -> cow_recipe_gate_complete -> cow_play_cow_sweep -> cow_sweep_gate_complete -> cast_town_portal -> enter_town_portal -> wait_origin_town -> open_personal_stash -> stash_items -> close_personal_stash -> prepare_town_handoff -> complete`
+`cow_preflight -> cow_discard_existing_leg -> cow_town_ready_profile -> cow_acquire_town_waypoint -> cow_open_waypoint -> cow_select_stony_field -> cow_wait_stony_field -> cow_play_leg_acquisition -> cow_open_wirt -> cow_pickup_leg -> cow_cast_return_portal -> cow_enter_return_portal -> cow_wait_rogue_encampment -> cow_buy_recipe_tome -> cow_setup_gate_complete -> cow_portal_recipe -> cow_recipe_gate_complete -> cow_play_cow_sweep -> cow_sweep_gate_complete -> cast_town_portal -> enter_town_portal -> wait_origin_town -> prepare_town_handoff -> complete`
 
 `cow_discard_existing_leg` läuft nur, wenn Preflight ein altes persönliches Inventar-Bein gefunden hat. Die Cow-Pipeline sperrt die automatische Runner-Profil- und Safety-Eingabe, weil jeder Setup-Schritt genau einen eigenen Input-Eigentümer besitzt. `cow_play_leg_acquisition` delegiert die reine Wiedergabe an den vorhandenen RoutePlayer, lässt Route-Combat wegen des fehlenden autoritativen LOS-Modells für Stony-/Tristram-Hausgeometrie aber deaktiviert. Route-, Drift-, Stuck-, Timeout- und Portal-Gates bleiben aktiv; Setup-Route-Loot ist ebenfalls ausgeschaltet. Wirt-/Leg-Fehler kehren vor dem terminalen Ergebnis nach Town zurück. `cow_wirt_hover_failed` und `cow_leg_pickup_failed` werden dort über `session.retry_classes` zu Save & Exit und demselben Queue-Index. Bleibt der hover-bestätigte Tristram-Rückkehrklick ohne Ortswechsel, folgt genau ein Retry auf derselben Portal-UnitID; `cow_return_portal_failed` nimmt danach denselben Memory-gated Save-&-Exit und denselben Queue-Index wie `town_portal_enter_failed`.
 
@@ -124,6 +130,10 @@ Vor dem normalen `run.onTick` prüft der Runner globale Safety:
 - Throttle: 1500 ms
 - ein erfolgreicher Potion-Cast verbraucht den Poll-Tick; der normale Step läuft erst im nächsten Tick weiter
 - fehlende Run-Actions werden ignoriert; fehlschlagende vorhandene Belt-Actions beenden den Run mit `safety_potion_failed`
+
+### Todeserkennung
+
+Vor der Safety- und Ressourcen-Eingabe prüft der Runner einen bestätigten Charaktertod: `Player.Dead` ist nur wahr bei belegtem Null-Leben (`HP == 0` bei positivem `MaxHP`). Drei aufeinanderfolgende tote Ticks beenden den Run mit `player_died`; ein lebender oder ungültiger Tick setzt den Zähler zurück, damit ein transienter Null-Read keinen Rebuild startet. Solange der Tod noch nicht bestätigt ist, gibt der Tick `Running` ohne Input zurück, damit HP=0 keine Safety-Tränke oder Angriffe auslöst. Der Supervisor startet über `isDirectCurrentAreaRetry` denselben Queue-Index neu; Details: [Tod, Rebuild und Leichen-Reclamation](death-corpse-recovery.md).
 
 ### Nach Run-Ende und process_lost
 
@@ -182,4 +192,4 @@ JSONL-Transitionen `run_step_started`, `run_step_completed` und `run_step_failed
 - [Notfall-Recovery für Run und Spielstart](emergency-run-recovery.md)
 
 ---
-*Zuletzt aktualisiert: 2026-09-25*
+*Zuletzt aktualisiert: 2026-12-07*

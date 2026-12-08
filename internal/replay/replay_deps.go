@@ -123,6 +123,9 @@ func (r replayRoute) Reset() {}
 func (e replayTownEgress) Start(town.OriginAct, world.State) error {
 	return replayCallError(e.deps.consume("town_egress.start"))
 }
+func (e replayTownEgress) StartFrom(town.OriginAct, town.Anchor, world.State) error {
+	return replayCallError(e.deps.consume("town_egress.start_from"))
+}
 func (e replayTownEgress) Tick(context.Context, world.State) (bool, error) {
 	call := e.deps.consume("town_egress.tick")
 	return boolValue(call.Result, "done"), replayCallError(call)
@@ -172,6 +175,8 @@ func (d *replayDependencies) taskDeps(names []string) (tasks.Deps, error) {
 			deps.CowRecipe = replayCowRecipe{d}
 		case "chest":
 			deps.Chest = replayChest{d}
+		case "corpse":
+			deps.Corpse = replayCorpse{d}
 		case "telemetry":
 			deps.Telemetry = d
 		default:
@@ -385,6 +390,26 @@ func (d *replayDependencies) TickChest(world.State, world.Object, float64) tasks
 
 func (d *replayDependencies) ChestOperateRange() float64 {
 	return float64Value(d.consume("chest.operate_range").Result, "tiles")
+}
+
+type replayCorpse struct{ deps *replayDependencies }
+
+func (c replayCorpse) Tick(state world.State, target world.PlayerCorpse, maxDistance float64) tasks.CorpseRecoverResult {
+	return c.deps.TickCorpse(state, target, maxDistance)
+}
+func (c replayCorpse) RecoverRangeTiles() float64 { return c.deps.CorpseRecoverRange() }
+func (c replayCorpse) Reset()                     {}
+
+func (d *replayDependencies) TickCorpse(world.State, world.PlayerCorpse, float64) tasks.CorpseRecoverResult {
+	call := d.consume("corpse.tick")
+	return tasks.CorpseRecoverResult{
+		Status: tasks.CorpseRecoverStatus(stringValue(call.Result, "status")), Done: boolValue(call.Result, "done"),
+		Reason: stringValue(call.Result, "reason"), Attempt: int(uint64Value(call.Result, "attempt")),
+	}
+}
+
+func (d *replayDependencies) CorpseRecoverRange() float64 {
+	return float64Value(d.consume("corpse.recover_range").Result, "tiles")
 }
 
 func (d *replayDependencies) Emit(telemetry.Event) error {

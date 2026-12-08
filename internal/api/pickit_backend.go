@@ -45,7 +45,7 @@ func (b *LiveBackend) PickitProfiles() (PickitProfilesDTO, error) {
 func pickitDocument(dto PickitProfileDTO) app.PickitProfileDocument {
 	rules := make([]app.PickitProfileRuleDocument, len(dto.Rules))
 	for i, rule := range dto.Rules {
-		rules[i] = app.PickitProfileRuleDocument{ID: rule.ID, Action: loot.Action(rule.Action), Expression: rule.Expression}
+		rules[i] = app.PickitProfileRuleDocument{ID: rule.ID, Action: loot.Action(rule.Action), Expression: rule.Expression, MaxOwned: rule.MaxOwned}
 	}
 	return app.PickitProfileDocument{SchemaVersion: dto.SchemaVersion, Revision: dto.Revision, ID: dto.ID, Name: dto.Name, Rules: rules}
 }
@@ -61,7 +61,7 @@ func (b *LiveBackend) ValidatePickit(request PickitValidationRequest) (PickitVal
 	}
 	specs := make([]loot.PickitRuleSpec, len(document.Rules))
 	for i, rule := range document.Rules {
-		specs[i] = loot.PickitRuleSpec{ProfileID: document.ID, RuleID: rule.ID, Action: rule.Action, Expression: rule.Expression, ProfileRevision: document.Revision}
+		specs[i] = loot.PickitRuleSpec{ProfileID: document.ID, RuleID: rule.ID, Action: rule.Action, Expression: rule.Expression, ProfileRevision: document.Revision, MaxOwned: rule.MaxOwned}
 	}
 	if err := document.Validate(); err != nil {
 		return PickitValidationDTO{}, err
@@ -83,7 +83,7 @@ func (b *LiveBackend) PreviewPickit(request PickitPreviewRequest) (PickitPreview
 	document := pickitDocument(validated.Profile)
 	specs := make([]loot.PickitRuleSpec, len(document.Rules))
 	for i, rule := range document.Rules {
-		specs[i] = loot.PickitRuleSpec{ProfileID: document.ID, RuleID: rule.ID, Action: rule.Action, Expression: rule.Expression, ProfileRevision: document.Revision}
+		specs[i] = loot.PickitRuleSpec{ProfileID: document.ID, RuleID: rule.ID, Action: rule.Action, Expression: rule.Expression, ProfileRevision: document.Revision, MaxOwned: rule.MaxOwned}
 	}
 	compiled, _ := loot.CompilePickitRules("pickit API preview", specs)
 	item := world.Item{

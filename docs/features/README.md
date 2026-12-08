@@ -64,7 +64,7 @@ Spätere Ideen (noch nicht umgesetzt): [`docs/backlog.md`](../backlog.md).
 | [Hover-Confirmed Item Pickup](hover-confirmed-item-pickup.md) | Phase 5.5: Hover-bestätigter Ground-Item-Pickup mit Retry-, Distanz-, Verify- und Monster-Abbruchregeln |
 | [Loot- und Recovery-Loop](loot-recovery-loop.md) | Phase 5.6: Ground-Loot, Pickit, Inventory-Lock, hover-bestätigter Pickup und Countess-Loot-Integration; spätere Recovery-Slices bleiben geplant |
 | [Inventory-Full-Recovery](inventory-full-recovery.md) | Phase 5.7: explizites `inventory_full`, hover-bestätigter Town-Portal-Eintritt und verifizierte Rückkehr ins Rogue Encampment |
-| [Personal-Stash MVP](personal-stash-mvp.md) | Phase 5.8: Memory-bestätigte Town-Navigation, geschützte Ctrl+LMB-Transfers und sauberer UI-Abschluss |
+| [Personal-Stash MVP](personal-stash-mvp.md) | Phase 5.8: Memory-bestätigte Truhe in allen Städten, geschützte Ctrl+LMB-Transfers; Keep-Loot bleibt am Rundenende im Inventar und wird erst beim Start des Folgelaufs übertragen |
 | [Identification-Strategie](identification-strategy.md) | Phase 5.9: Statregeln nur für identifizierte Items und `identify_required` vor Keep/Stash |
 | [Pickit-Profile und Assignments](pickit-profiles.md) | Atomare revisionierte YAML-Profile, geordnete Charakter-/Routenzuordnung, bestätigte Löschkaskade und idempotente Ergänzung vollständig fehlender Setup-Defaults |
 | [Pickit-API und sichere Routengrenze](pickit-api.md) | Sprachneutrale Regel-Summaries, revisionsgeschützte Mutationen, kaskadierendes Löschen und unveränderlicher Policy-Snapshot pro Route |
@@ -85,6 +85,7 @@ Spätere Ideen (noch nicht umgesetzt): [`docs/backlog.md`](../backlog.md).
 | [Verifizierter Offline-Game-Start](offline-difficulty-selection.md) | Phase 7.3: Screen- und Memory-gated Charakter-, Play- und Difficulty-Auswahl mit bestätigter Ankunft in Rogue Encampment |
 | [Offline-Spieleranzahl](offline-players.md) | Pro Charakter `/players 1–8` nach bestätigtem Spielstart, Default 1, Chat nur nach zertifiziertem In-Game |
 | [Verifiziertes Offline Save & Exit](offline-game-exit.md) | Phase 7.2: isolierter Memory-gated Exit mit einmaligem Esc/Klick, 1280×720-Gate und bestätigter Menü-Ankunft |
+| [Tod, Rebuild und Leichen-Reclamation](death-corpse-recovery.md) | Todeserkennung mit Rebuild im selben Queue-Eintrag, Todeswarte vor dem Exit und hover-bestätigte Leichen-Reclamation in der Stadt vor dem Weiterlauf |
 
 ## Telemetrie und Historie
 

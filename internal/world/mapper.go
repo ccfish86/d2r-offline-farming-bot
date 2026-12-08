@@ -62,24 +62,41 @@ func FromSnapshot(snap memory.Snapshot) State {
 		items = append(items, mapItem(i, hover))
 	}
 
+	playerCorpses := make([]PlayerCorpse, 0, len(snap.PlayerCorpses))
+	playerCorpsesComplete := snap.Valid && snap.Phase == memory.GamePhaseInGame && snap.PlayerCorpsesComplete
+	playerCorpseIDs := make(map[uint32]struct{}, len(snap.PlayerCorpses))
+	for _, corpse := range snap.PlayerCorpses {
+		_, duplicate := playerCorpseIDs[corpse.UnitID]
+		if corpse.UnitID == 0 || corpse.PosX == 0 || corpse.PosY == 0 || duplicate {
+			// A malformed or duplicated body cannot be trusted as a recovery
+			// target; keep the projection incomplete so consumers stay permissive.
+			playerCorpsesComplete = false
+			continue
+		}
+		playerCorpseIDs[corpse.UnitID] = struct{}{}
+		playerCorpses = append(playerCorpses, PlayerCorpse{UnitID: corpse.UnitID, Position: Position{X: corpse.PosX, Y: corpse.PosY}})
+	}
+
 	if !snap.Valid {
 		return State{
-			At:                  snap.At,
-			Generation:          snap.Generation,
-			Valid:               false,
-			Reason:              snap.Reason,
-			Phase:               phase,
-			Objects:             objects,
-			Entrances:           entrances,
-			Monsters:            monsters,
-			CowCorpses:          cowCorpses,
-			CowCorpsesComplete:  false,
-			MonsterCoverage:     mapMonsterCoverage(snap.MonsterCoverage),
-			Items:               items,
-			ItemsTruncated:      incompleteItemWalk(snap.ItemCoverage),
-			UnreadableItemUnits: snap.ItemCoverage.UnreadableUnits,
-			Hover:               hover,
-			UI:                  mapUIState(snap.UI),
+			At:                    snap.At,
+			Generation:            snap.Generation,
+			Valid:                 false,
+			Reason:                snap.Reason,
+			Phase:                 phase,
+			Objects:               objects,
+			Entrances:             entrances,
+			Monsters:              monsters,
+			CowCorpses:            cowCorpses,
+			CowCorpsesComplete:    false,
+			PlayerCorpses:         playerCorpses,
+			PlayerCorpsesComplete: false,
+			MonsterCoverage:       mapMonsterCoverage(snap.MonsterCoverage),
+			Items:                 items,
+			ItemsTruncated:        incompleteItemWalk(snap.ItemCoverage),
+			UnreadableItemUnits:   snap.ItemCoverage.UnreadableUnits,
+			Hover:                 hover,
+			UI:                    mapUIState(snap.UI),
 		}
 	}
 
@@ -105,21 +122,24 @@ func FromSnapshot(snap memory.Snapshot) State {
 			SkillsKnown:            cloneSkillKnown(snap.PlayerSkills.SkillsKnown),
 			SkillsComplete:         snap.PlayerSkills.Complete,
 			SkillsIncompleteReason: snap.PlayerSkills.IncompleteReason,
+			Dead:                   snap.HP == 0 && snap.MaxHP > 0,
 		},
-		Mercenary:           mapMercenary(snap.Mercenary),
-		Identity:            mapGameIdentity(snap.Identity),
-		Objects:             objects,
-		Entrances:           entrances,
-		Monsters:            monsters,
-		CowCorpses:          cowCorpses,
-		CowCorpsesComplete:  cowCorpsesComplete,
-		MonsterCoverage:     mapMonsterCoverage(snap.MonsterCoverage),
-		Items:               items,
-		ItemsTruncated:      incompleteItemWalk(snap.ItemCoverage),
-		UnreadableItemUnits: snap.ItemCoverage.UnreadableUnits,
-		Hover:               hover,
-		UI:                  mapUIState(snap.UI),
-		Collection:          mapCollection(snap),
+		Mercenary:             mapMercenary(snap.Mercenary),
+		Identity:              mapGameIdentity(snap.Identity),
+		Objects:               objects,
+		Entrances:             entrances,
+		Monsters:              monsters,
+		CowCorpses:            cowCorpses,
+		CowCorpsesComplete:    cowCorpsesComplete,
+		PlayerCorpses:         playerCorpses,
+		PlayerCorpsesComplete: playerCorpsesComplete,
+		MonsterCoverage:       mapMonsterCoverage(snap.MonsterCoverage),
+		Items:                 items,
+		ItemsTruncated:        incompleteItemWalk(snap.ItemCoverage),
+		UnreadableItemUnits:   snap.ItemCoverage.UnreadableUnits,
+		Hover:                 hover,
+		UI:                    mapUIState(snap.UI),
+		Collection:            mapCollection(snap),
 	}
 }
 

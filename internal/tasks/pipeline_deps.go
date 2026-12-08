@@ -6,6 +6,7 @@ package tasks
 type pipelineTravelDeps struct {
 	Waypoint   WaypointActions
 	TownWalk   TownWalker
+	TownEgress TownEgressPlayback
 	Combat     CombatActions
 	Loot       LootActions
 	Route      RoutePlayback
@@ -53,7 +54,7 @@ type pipelineReturnDeps struct {
 }
 
 func narrowTravelDeps(deps Deps) pipelineTravelDeps {
-	return pipelineTravelDeps{Waypoint: deps.Waypoint, TownWalk: deps.TownWalk, Combat: deps.Combat, Loot: deps.Loot, Route: deps.Route, RouteClear: deps.RouteClear, Profile: deps.Profile, Telemetry: deps.Telemetry, Chest: deps.Chest}
+	return pipelineTravelDeps{Waypoint: deps.Waypoint, TownWalk: deps.TownWalk, TownEgress: deps.TownEgress, Combat: deps.Combat, Loot: deps.Loot, Route: deps.Route, RouteClear: deps.RouteClear, Profile: deps.Profile, Telemetry: deps.Telemetry, Chest: deps.Chest}
 }
 
 func narrowChestDeps(deps Deps) pipelineChestDeps {

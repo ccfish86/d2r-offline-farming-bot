@@ -29,6 +29,14 @@ type WeaponSetState struct {
 	Available bool
 }
 
+// PlayerCorpse is one dropped main-player body awaiting equipment recovery.
+// After a death the game is rebuilt and the body reappears in the starting
+// town; Position is the tile the character must click to recover the gear.
+type PlayerCorpse struct {
+	UnitID   uint32
+	Position Position
+}
+
 // Player holds interpreted main-player vitals without memory pointers.
 // Carried and private-Stash gold remain separate because only carried gold is
 // a verified vendor source; the Known flags preserve unavailable-versus-zero.
@@ -51,6 +59,9 @@ type Player struct {
 	SkillsComplete bool
 	// SkillsIncompleteReason explains why SkillsComplete is false.
 	SkillsIncompleteReason string
+	// Dead is true only when the snapshot proved a zero life pool with a known
+	// positive maximum. It gates death recovery and suppresses potion input.
+	Dead bool
 }
 
 // HPPercent returns current HP as an integer percentage of MaxHP.

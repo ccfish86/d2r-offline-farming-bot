@@ -22,6 +22,11 @@ type RunSelection struct {
 	Run string
 	// Phase is an optional run phase; empty preserves the run's default behavior.
 	Phase string
+	// SkipTownReturn lets a final queue run with a foreign home town (Act 2–5)
+	// finish where it stands: the supervisor leaves the game afterwards, the
+	// next game starts in Town, and such a run never reaches the Act-1 town
+	// preparation. Act-1 runs and non-final entries keep the Town handoff.
+	SkipTownReturn bool
 }
 
 // runMachine executes step logic for a configured run name.
@@ -219,8 +224,11 @@ func defaultRunDefinitions() []RunDefinition {
 		{
 			ID: RunIDLowerKurast, DisplayName: "Lower Kurast", EntryArea: world.LowerKurast,
 			RouteTerminalArea: world.LowerKurast, WaypointTarget: pathing.WaypointTargetLowerKurast,
-			ReturnOrigin: town.OriginAct3,
-			RequiredCaps: append(append([]RunCapability(nil), shared...), RunCapabilityForeignTownEgress, RunCapabilityChestSweep),
+			// Supertruhen lohnen sich, Kämpfe in der Camp-Gruppe nicht: Ein
+			// blockierender Hover wird mit einem Ausweich-Teleport gelöst.
+			EvadeChestBlockers: true,
+			ReturnOrigin:       town.OriginAct3,
+			RequiredCaps:       append(append([]RunCapability(nil), shared...), RunCapabilityForeignTownEgress, RunCapabilityChestSweep),
 			Recording: RecordingContract{
 				InstructionCode: "record_lower_kurast",
 				StartKind:       RecordingStartWaypoint, StartWaypoint: pathing.WaypointTargetLowerKurast, AllowedStartArea: world.LowerKurast,
@@ -459,7 +467,7 @@ func newRunMachine(sel RunSelection, cfg RunConfig) (runMachine, error) {
 	case "", RunPhaseTravelEntry, RunPhasePlayRoute, RunPhaseBoss, RunPhaseLootAndReturn, RunPhaseRetryReturn, RunPhaseStashPersonal, RunPhaseTownReady:
 		return &runPipeline{
 			definition: definition, phase: sel.Phase,
-			core: pipelineCoreState{combat: cfg.Combat, routeID: cfg.RouteID, routeCombat: cfg.RouteCombat, lootPickupDistanceTiles: cfg.LootPickupDistanceTiles},
+			core: pipelineCoreState{combat: cfg.Combat, routeID: cfg.RouteID, routeCombat: cfg.RouteCombat, lootPickupDistanceTiles: cfg.LootPickupDistanceTiles, skipTownReturn: sel.SkipTownReturn},
 		}, nil
 	default:
 		return nil, fmt.Errorf("unknown run phase %q", sel.Phase)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"image/draw"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -170,7 +171,7 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 				return fmt.Errorf("character selection: %w", err)
 			}
 			// Config.ResolvePath uses paths.config_dir, matching the production anchor root.
-			selectedAnchorPath := resolveCharacterAnchorPath(rt.Config, profile, anchorPath)
+			selectedAnchorPath := readableCharacterAnchorPath(rt.Config, profile, anchorPath)
 			play = screenAnchor{name: "active_play", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "character-play.png")), rect: profile.Menu.PlayAnchorRect}
 			dialog = screenAnchor{name: "difficulty_dialog", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "difficulty-dialog.png")), rect: profile.Menu.DiaglogRect}
 			status := ctrl.Status()
@@ -274,11 +275,42 @@ func (rt *Runtime) storeCharacterRowDiagnostic(step int, capture image.Image) {
 // Auflösungsprofil ab: der Dateiname bleibt, das Template-Verzeichnis folgt
 // profile.TemplatesSubdir. Für 720p ergibt sich derselbe Pfad wie im Katalog
 // (ui/characters/…); für 1080p zeigt er auf ui-1080/characters/….
+//
+// Der Pfad ist auch das Schreibziel einer Neuaufnahme und wird deshalb nie auf
+// ein fremdes Profil umgebogen; Leser nutzen [readableCharacterAnchorPath].
 func resolveCharacterAnchorPath(cfg *config.Config, profile screen.Profile, anchorPath string) string {
 	if cfg == nil || anchorPath == "" {
 		return anchorPath
 	}
 	return cfg.ResolvePath(filepath.Join(profile.TemplatesSubdir, "characters", filepath.Base(anchorPath)))
+}
+
+// readableCharacterAnchorPath liefert die Vorlage für den Namensvergleich.
+// Fehlt sie im aktiven Auflösungsprofil, wird die gleichnamige Vorlage eines
+// anderen Profils gelesen: der Vergleich skaliert die Vorlage auf das gemessene
+// Namensband und ist damit auflösungsunabhängig; ohne diesen Rückfall endete ein
+// Start, dessen Anker nur für 1080p aufgenommen wurde, im 720p-Fenster mit einem
+// nackten ENOENT im ersten Startschritt. Schreibziele dürfen diese Funktion
+// nicht verwenden. Fehlt die Vorlage überall, bleibt der fail-closed Pfad des
+// aktiven Profils.
+func readableCharacterAnchorPath(cfg *config.Config, profile screen.Profile, anchorPath string) string {
+	primary := resolveCharacterAnchorPath(cfg, profile, anchorPath)
+	if cfg == nil || primary == "" {
+		return primary
+	}
+	if _, err := os.Stat(primary); err == nil {
+		return primary
+	}
+	for _, other := range screen.Supported() {
+		if other.TemplatesSubdir == profile.TemplatesSubdir {
+			continue
+		}
+		candidate := cfg.ResolvePath(filepath.Join(other.TemplatesSubdir, "characters", filepath.Base(anchorPath)))
+		if _, err := os.Stat(candidate); err == nil {
+			return candidate
+		}
+	}
+	return primary
 }
 
 func verifyCharacterScreenCapture(capture image.Image, play, dialog screenAnchor) error {

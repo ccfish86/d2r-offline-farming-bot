@@ -23,7 +23,6 @@ func TestOfflineExitMachineRequiresVerifiedSequence(t *testing.T) {
 	machine := &offlineExitMachine{}
 	now := time.Unix(100, 0)
 	state := safeOfflineExitState()
-	const maximumTownSettle = 500 * time.Millisecond
 
 	for i := 0; i < offlineExitStableTicks; i++ {
 		action, done, err := machine.tick(now.Add(time.Duration(i)*time.Millisecond), state)
@@ -31,7 +30,8 @@ func TestOfflineExitMachineRequiresVerifiedSequence(t *testing.T) {
 			t.Fatalf("safe tick %d = action %d done %v err %v", i, action, done, err)
 		}
 	}
-	action, done, err := machine.tick(now.Add(maximumTownSettle), state)
+	// Die Eingabe beruhigt sich erst nach der Portalblende.
+	action, done, err := machine.tick(now.Add(offlineExitTownSettle), state)
 	if err != nil || done || action != offlineExitPressEscape {
 		t.Fatalf("escape tick = action %d done %v err %v", action, done, err)
 	}
@@ -101,15 +101,143 @@ func TestOfflineExitMachineDirectModeAcceptsStableFieldAndForeignTown(t *testing
 			for tick := 0; tick < offlineExitStableTicks; tick++ {
 				state.At = base.Add(time.Duration(tick) * time.Millisecond)
 				action, done, err := machine.tick(state.At, state)
-				want := offlineExitNoAction
-				if tick == offlineExitStableTicks-1 {
-					want = offlineExitPressEscape
-				}
-				if err != nil || done || action != want {
-					t.Fatalf("tick %d action=%d want=%d done=%v err=%v", tick, action, want, done, err)
+				if err != nil || done || action != offlineExitNoAction {
+					t.Fatalf("tick %d action=%d done=%v err=%v", tick, action, done, err)
 				}
 			}
+			// Die Eingabe beruhigt sich erst nach der Portalblende; der Escape
+			// geht deshalb nicht im letzten Stabilisierungstick raus.
+			state.At = base.Add(time.Duration(offlineExitStableTicks) * time.Millisecond)
+			action, done, err := machine.tick(state.At, state)
+			if err != nil || done || action != offlineExitNoAction {
+				t.Fatalf("settle tick action=%d done=%v err=%v", action, done, err)
+			}
+			state.At = base.Add(time.Duration(offlineExitStableTicks)*time.Millisecond + offlineExitTownSettle)
+			action, done, err = machine.tick(state.At, state)
+			if err != nil || done || action != offlineExitPressEscape {
+				t.Fatalf("escape tick action=%d done=%v err=%v", action, done, err)
+			}
 		})
+	}
+}
+
+// TestOfflineExitMachineFallsBackToCurrentAreaInField deckt den Endzustand ab,
+// der bisher als `game_exit_failed` die Sitzung stoppte: Der Lauf endet im Feld,
+// die Freigabe ist aber streng. Mit belegtem Areal, Identität und Seed gilt der
+// Handoff am Ort.
+func TestOfflineExitMachineFallsBackToCurrentAreaInField(t *testing.T) {
+	machine := &offlineExitMachine{}
+	base := time.Unix(100, 0)
+	state := safeOfflineExitState()
+	state.Area = world.LookupArea(world.BlackMarsh)
+	state.Identity.MapSeed = 42
+	for tick := 0; tick < offlineExitStableTicks; tick++ {
+		state.At = base.Add(time.Duration(tick) * time.Millisecond)
+		action, done, err := machine.tick(state.At, state)
+		if err != nil || done || action != offlineExitNoAction || machine.mode != offlineExitCurrentArea {
+			t.Fatalf("tick %d action=%d done=%v mode=%s err=%v", tick, action, done, machine.mode, err)
+		}
+	}
+	state.At = base.Add(time.Duration(offlineExitStableTicks)*time.Millisecond + offlineExitTownSettle)
+	if action, _, err := machine.tick(state.At, state); err != nil || action != offlineExitPressEscape {
+		t.Fatalf("escape action=%d err=%v", action, err)
+	}
+}
+
+// TestOfflineExitMachineRetreatsBeforeSaveExit deckt den Ausweichsprung ab:
+// Solange ein Gegner im Kreis steht, geht kein Escape raus, sondern erst ein
+// begrenzter Sprung weg vom Gegner.
+func TestOfflineExitMachineRetreatsBeforeSaveExit(t *testing.T) {
+	fieldState := func() world.State {
+		state := safeOfflineExitState()
+		state.Area = world.LookupArea(world.BlackMarsh)
+		state.Identity.MapSeed = 42
+		state.Player.Position = world.Position{X: 100, Y: 100}
+		return state
+	}
+
+	t.Run("threat cleared after retreat", func(t *testing.T) {
+		machine := &offlineExitMachine{mode: offlineExitCurrentArea, canEvade: true}
+		base := time.Unix(100, 0)
+		state := fieldState()
+		state.Monsters = []world.Monster{{UnitID: 7, Position: world.Position{X: 104, Y: 100}}}
+		for tick := 0; tick < offlineExitStableTicks-1; tick++ {
+			state.At = base.Add(time.Duration(tick) * time.Millisecond)
+			if action, _, err := machine.tick(state.At, state); err != nil || action != offlineExitNoAction {
+				t.Fatalf("stable tick %d action=%d err=%v", tick, action, err)
+			}
+		}
+		state.At = base.Add(time.Duration(offlineExitStableTicks-1) * time.Millisecond)
+		action, done, err := machine.tick(state.At, state)
+		if err != nil || done || action != offlineExitTeleportAway || machine.safeSpotAttempts != 1 {
+			t.Fatalf("retreat action=%d attempts=%d done=%v err=%v", action, machine.safeSpotAttempts, done, err)
+		}
+		// Ohne neue Gegnerlage bleibt der nächste Tick ruhig.
+		state.At = base.Add(time.Duration(offlineExitStableTicks)*time.Millisecond + offlineExitSafeSpotRetry/2)
+		if action, _, err := machine.tick(state.At, state); err != nil || action != offlineExitNoAction {
+			t.Fatalf("pending retreat action=%d err=%v", action, err)
+		}
+		state.Monsters = nil
+		state.At = base.Add(time.Duration(offlineExitStableTicks)*time.Millisecond + offlineExitSafeSpotRetry)
+		if action, _, err := machine.tick(state.At, state); err != nil || action != offlineExitNoAction {
+			t.Fatalf("settle action=%d err=%v", action, err)
+		}
+		state.At = state.At.Add(offlineExitTownSettle)
+		if action, _, err := machine.tick(state.At, state); err != nil || action != offlineExitPressEscape {
+			t.Fatalf("escape action=%d err=%v", action, err)
+		}
+	})
+
+	t.Run("retreat budget is bounded", func(t *testing.T) {
+		machine := &offlineExitMachine{mode: offlineExitCurrentArea, canEvade: true}
+		base := time.Unix(100, 0)
+		state := fieldState()
+		state.Monsters = []world.Monster{{UnitID: 7, Position: world.Position{X: 104, Y: 100}}}
+		for tick := 0; tick < offlineExitStableTicks-1; tick++ {
+			state.At = base.Add(time.Duration(tick) * time.Millisecond)
+			_, _, _ = machine.tick(state.At, state)
+		}
+		for attempt := 1; attempt <= offlineExitSafeSpotAttempts; attempt++ {
+			state.At = base.Add(time.Duration(offlineExitStableTicks-1)*time.Millisecond + time.Duration(attempt-1)*offlineExitSafeSpotRetry)
+			action, _, err := machine.tick(state.At, state)
+			if err != nil || action != offlineExitTeleportAway || machine.safeSpotAttempts != attempt {
+				t.Fatalf("attempt %d action=%d attempts=%d err=%v", attempt, action, machine.safeSpotAttempts, err)
+			}
+		}
+		state.At = state.At.Add(offlineExitSafeSpotRetry)
+		if action, _, err := machine.tick(state.At, state); err != nil || action != offlineExitNoAction {
+			t.Fatalf("settle after budget action=%d err=%v", action, err)
+		}
+		state.At = state.At.Add(offlineExitTownSettle)
+		if action, _, err := machine.tick(state.At, state); err != nil || action != offlineExitPressEscape {
+			t.Fatalf("escape after budget action=%d err=%v", action, err)
+		}
+	})
+
+	t.Run("no combat adapter keeps the old flow", func(t *testing.T) {
+		machine := &offlineExitMachine{mode: offlineExitCurrentArea}
+		base := time.Unix(100, 0)
+		state := fieldState()
+		state.Monsters = []world.Monster{{UnitID: 7, Position: world.Position{X: 104, Y: 100}}}
+		for tick := 0; tick < offlineExitStableTicks; tick++ {
+			state.At = base.Add(time.Duration(tick) * time.Millisecond)
+			_, _, _ = machine.tick(state.At, state)
+		}
+		state.At = state.At.Add(offlineExitTownSettle)
+		if action, _, err := machine.tick(state.At, state); err != nil || action != offlineExitPressEscape {
+			t.Fatalf("escape action=%d err=%v", action, err)
+		}
+	})
+}
+
+func TestOfflineExitRetreatPositionAwayFromThreat(t *testing.T) {
+	target := offlineExitRetreatPosition(world.Position{X: 100, Y: 100}, world.Position{X: 104, Y: 100})
+	if target.X != 88 || target.Y != 100 {
+		t.Fatalf("target = %+v", target)
+	}
+	same := offlineExitRetreatPosition(world.Position{X: 10, Y: 10}, world.Position{X: 10, Y: 10})
+	if same.X != 22 || same.Y != 10 {
+		t.Fatalf("same-position target = %+v", same)
 	}
 }
 
@@ -151,6 +279,44 @@ func TestOfflineExitMachineDirectModeRequiresFreshStableGameContext(t *testing.T
 	}
 }
 
+func TestOfflineExitMachineStopsEscapeRetriesAtBudget(t *testing.T) {
+	// Die Portalblende kann mehrere Tastendrücke schlucken. Der Escape wird
+	// deshalb wiederholt, aber nie über das Budget hinaus: der Aufrufer wertet
+	// eine weitere Anforderung als Invariantenbruch.
+	machine := &offlineExitMachine{mode: offlineExitCurrentArea}
+	base := time.Unix(100, 0)
+	state := safeOfflineExitState()
+	state.Area = world.LookupArea(world.BlackMarsh)
+	state.Identity.MapSeed = 42
+	for tick := 0; tick < offlineExitStableTicks; tick++ {
+		state.At = base.Add(time.Duration(tick) * time.Millisecond)
+		if _, _, err := machine.tick(state.At, state); err != nil {
+			t.Fatalf("stable tick %d err=%v", tick, err)
+		}
+	}
+	state.At = base.Add(time.Duration(offlineExitStableTicks) * time.Millisecond)
+	if _, _, err := machine.tick(state.At, state); err != nil {
+		t.Fatalf("settle start err=%v", err)
+	}
+	state.At = state.At.Add(offlineExitTownSettle)
+	action, _, err := machine.tick(state.At, state)
+	if err != nil || action != offlineExitPressEscape {
+		t.Fatalf("first escape action=%d err=%v", action, err)
+	}
+	for requests := 2; requests <= offlineExitQuitMenuAttempts; requests++ {
+		state.At = state.At.Add(offlineExitQuitMenuRetry + time.Millisecond)
+		action, _, err = machine.tick(state.At, state)
+		if err != nil || action != offlineExitPressEscape || machine.quitMenuRequests != requests {
+			t.Fatalf("retry %d action=%d requests=%d err=%v", requests, action, machine.quitMenuRequests, err)
+		}
+	}
+	state.At = state.At.Add(offlineExitQuitMenuRetry + time.Millisecond)
+	action, _, err = machine.tick(state.At, state)
+	if err != nil || action != offlineExitNoAction || machine.quitMenuRequests != offlineExitQuitMenuAttempts {
+		t.Fatalf("budget exhausted action=%d requests=%d err=%v", action, machine.quitMenuRequests, err)
+	}
+}
+
 func TestOfflineExitMachineAlreadyOpenQuitMenuNeedsNoEscape(t *testing.T) {
 	machine := &offlineExitMachine{mode: offlineExitCurrentArea}
 	base := time.Unix(100, 0)
@@ -165,11 +331,16 @@ func TestOfflineExitMachineAlreadyOpenQuitMenuNeedsNoEscape(t *testing.T) {
 			t.Fatalf("precondition tick %d action=%d err=%v", tick, action, err)
 		}
 	}
-	for tick := 0; tick < offlineExitStableTicks; tick++ {
-		state.At = base.Add(time.Duration(offlineExitStableTicks+tick) * time.Millisecond)
+	settleAt := base.Add(time.Duration(offlineExitStableTicks) * time.Millisecond)
+	state.At = settleAt
+	if action, _, err := machine.tick(state.At, state); err != nil || action != offlineExitNoAction {
+		t.Fatalf("settle tick action=%d err=%v", action, err)
+	}
+	for tick := 0; tick < offlineExitStableTicks+1; tick++ {
+		state.At = settleAt.Add(offlineExitTownSettle + time.Duration(tick)*time.Millisecond)
 		action, _, err := machine.tick(state.At, state)
 		want := offlineExitNoAction
-		if tick == offlineExitStableTicks-1 {
+		if tick == offlineExitStableTicks {
 			want = offlineExitClickSave
 		}
 		if err != nil || action != want {

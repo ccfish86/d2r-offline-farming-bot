@@ -44,6 +44,8 @@ type Snapshot struct {
 	CowEvidenceComplete   bool
 	CowCorpses            []CowCorpseUnit
 	CowCorpsesComplete    bool
+	PlayerCorpses         []PlayerCorpseUnit
+	PlayerCorpsesComplete bool
 	MonsterCoverage       MonsterCoverage
 	Mercenary             MercenarySnapshot
 	Items                 []ItemUnit
@@ -328,6 +330,8 @@ func (p *ProbeReader) Snapshot() Snapshot {
 			snap.Objects = make([]ObjectUnit, 0)
 			snap.Entrances = make([]EntranceUnit, 0)
 			snap.Monsters = make([]MonsterUnit, 0)
+			snap.PlayerCorpses = make([]PlayerCorpseUnit, 0)
+			snap.PlayerCorpsesComplete = false
 		}
 		if err := p.enumerateItems(moduleBase, off, &snap); err != nil {
 			p.reader.log.Debug("item enumeration failed", "error", err)
@@ -521,6 +525,13 @@ func (p *ProbeReader) findMainPlayer(moduleBase uintptr, off OffsetSet) (uintptr
 	var found uintptr
 	visited := 0
 	err = p.walkUnitSegment(moduleBase, off, unitSegmentPlayer, &visited, 0, func(unitAddr uintptr) (unitWalkAction, error) {
+		// The living player and a dropped body share the player segment. A
+		// corpse keeps the owner's inventory marker, so it must be skipped to
+		// keep vitals bound to the resurrected character. An unreadable flag
+		// falls through to the normal main-player probe instead of aborting.
+		if corpse, corpseErr := p.reader.ReadUint8(unitAddr + unitOffsetCorpse); corpseErr == nil && corpse == 1 {
+			return unitWalkContinue, nil
+		}
 		isMain, mainErr := p.isMainPlayer(unitAddr, expansion, off)
 		if mainErr != nil {
 			return unitWalkContinue, mainErr

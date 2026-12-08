@@ -89,7 +89,7 @@ func TestExitAuthorizationAllowsOnlySpecifiedQueueDispositions(t *testing.T) {
 		{name: "verified town stops", authorization: ExitAuthorizationVerifiedRogueTown, disposition: QueueRunStop, allowed: true},
 		{name: "current area retries", authorization: ExitAuthorizationMemoryGatedCurrentArea, disposition: QueueRunRetryCurrent, allowed: true},
 		{name: "current area stops", authorization: ExitAuthorizationMemoryGatedCurrentArea, disposition: QueueRunStop, allowed: true},
-		{name: "current area cannot advance", authorization: ExitAuthorizationMemoryGatedCurrentArea, disposition: QueueRunAdvance},
+		{name: "current area advances", authorization: ExitAuthorizationMemoryGatedCurrentArea, disposition: QueueRunAdvance, allowed: true},
 		{name: "unknown authorization", authorization: ExitAuthorization("unknown"), disposition: QueueRunStop},
 		{name: "unknown disposition", authorization: ExitAuthorizationNone, disposition: QueueRunDisposition("unknown")},
 	}
@@ -116,7 +116,7 @@ func TestSupervisorRunResultValidateExitContract(t *testing.T) {
 		{name: "stop from current area", result: SupervisorRunResult{Disposition: QueueRunStop, ExitAuthorization: ExitAuthorizationMemoryGatedCurrentArea}},
 		{name: "advance without authorization", result: SupervisorRunResult{Disposition: QueueRunAdvance}, wantErr: true},
 		{name: "retry without authorization", result: SupervisorRunResult{Disposition: QueueRunRetryCurrent, ExitAuthorization: ExitAuthorizationNone}, wantErr: true},
-		{name: "advance from current area", result: SupervisorRunResult{Disposition: QueueRunAdvance, ExitAuthorization: ExitAuthorizationMemoryGatedCurrentArea}, wantErr: true},
+		{name: "advance from current area", result: SupervisorRunResult{Disposition: QueueRunAdvance, ExitAuthorization: ExitAuthorizationMemoryGatedCurrentArea}},
 		{name: "unknown disposition", result: SupervisorRunResult{Disposition: QueueRunDisposition("unknown"), ExitAuthorization: ExitAuthorizationNone}, wantErr: true},
 		{name: "unknown authorization", result: SupervisorRunResult{Disposition: QueueRunStop, ExitAuthorization: ExitAuthorization("unknown")}, wantErr: true},
 	}

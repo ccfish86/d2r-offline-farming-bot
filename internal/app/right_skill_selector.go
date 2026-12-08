@@ -117,8 +117,14 @@ func (s *SkillSelector) EnsureAndCast(slot SkillSlot, skillID, leftSkillID, righ
 		return true, nil
 	}
 	if pending == skillID {
-		unchanged := selected == s.skillAtRequest[slot]
 		timedOut := !s.requestedAt[slot].IsZero() && now.Sub(s.requestedAt[slot]) >= s.timeout
+		// Ein leerer Snapshot (0) belegt keinen Fremdskill: Während einer
+		// Skill-Synchronisation liest der Slot kurzzeitig nichts. Erst ein
+		// belegter abweichender Skill oder der Timeout entscheidet.
+		if selected == 0 && !timedOut {
+			return false, nil
+		}
+		unchanged := selected == s.skillAtRequest[slot]
 		if unchanged && !timedOut {
 			return false, nil
 		}

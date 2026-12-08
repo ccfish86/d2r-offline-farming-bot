@@ -2,7 +2,7 @@
 
 ## Überblick
 
-Phase 7.2 ergänzt einen isolierten CLI-Test für genau einen kontrollierten Offline-Game-Austritt. Der Flow startet ausschließlich im stabil bestätigten Rogue Encampment, öffnet das Quit-Menü mit genau einem `Esc`, wartet auf drei Memory-bestätigte `QuitMenuOpen`-Ticks, klickt Save & Exit bei exakt 1280×720 genau einmal und bestätigt danach drei stabile `menu`-Ticks ohne lesbaren In-Game-Player.
+Phase 7.2 ergänzt einen isolierten CLI-Test für genau einen kontrollierten Offline-Game-Austritt. Der Flow startet ausschließlich im stabil bestätigten Rogue Encampment, öffnet das Quit-Menü mit `Esc`, wartet auf drei Memory-bestätigte `QuitMenuOpen`-Ticks, klickt Save & Exit bei exakt 1280×720 genau einmal und bestätigt danach drei stabile `menu`-Ticks ohne lesbaren In-Game-Player.
 
 Der Slice ist noch keine Multi-Run-Schleife. Er beweist den später benötigten Game-Exit unabhängig vom Session-Orchestrator.
 
@@ -35,11 +35,21 @@ Vor `Esc` verlangt die State-Machine drei aufeinanderfolgende Ticks mit:
 
 Loading, `unknown` und vorübergehend ungültige In-Game-Snapshots setzen den Stabilitätszähler zurück. Ein bestätigter Menüscreen, eine falsche Area, offene kritische UI oder ein bereits geöffnetes Quit-Menü endet fail-closed vor Input.
 
-Nach dem ersten gültigen Rogue-Encampment-Snapshot mit bestätigter Character Identity wartet der Automat einmalig höchstens 500 ms, bevor er `Esc` sendet. Bewegung und stale Town-UI verlängern dieses Fenster nicht. Normaler Queue-Abschluss, Budgetende und kontrollierte Retry-Rückkehr verwenden denselben Wert.
+Nach dem ersten gültigen Rogue-Encampment-Snapshot mit bestätigter Character Identity wartet der Automat einmalig höchstens 1,2 s, bevor er `Esc` sendet. Das Fenster deckt die Blende nach einem Stadtportal ab: Memory meldet die Zielstadt nach wenigen Millisekunden, D2R nimmt Tastendrücke aber erst nach dem Einblenden an (belegt am 7. Dezember 2026: Escape 0,55 s nach dem Stadtportal in Kurast Docks blieb wirkungslos). Bewegung und stale Town-UI verlängern dieses Fenster nicht. Normaler Queue-Abschluss, Budgetende und kontrollierte Retry-Rückkehr verwenden denselben Wert.
+
+Der Modus `memory_gated_current_area` (Lauf endet in seiner Heimatstadt, im Feld oder im Notfall im aktuellen Routengebiet) verlangt zusätzlich drei stabile In-Game-Ticks mit bestätigter Area, Identity und Map-Seed, bevor das Settle-Fenster beginnt. Endet ein Lauf im Feld, obwohl die Freigabe streng ist (letzter Eintrag ohne Stadtportal, Stop nach dem Lauf, unvollständiger Erfolgs-Snapshot), hebt `resolveExitAuthorization` die Freigabe an den belegten Zustand an; die State-Machine fällt zusätzlich selbst auf diesen Modus zurück, statt mit `game_exit_failed` die Sitzung zu stoppen. Ohne bestätigte Identität und Map-Seed bleibt es beim Fehler.
+
+### Todesbildschirm
+
+Meldet Memory einen bestätigten Charaktertod (`Player.Dead`), setzt `tickCurrentAreaPrecondition` Kontext, Stabilitätszähler und Town-Settle zurück und sendet keinen Input. Der Sterbeort darf nicht als Sperr-Kontext gebunden werden: D2R lässt den Charakter in der Stadt wiederauferstehen, und ein festgehaltener Feldkontext würde den Handoff nach dem Respawn am Kontext-Check scheitern lassen und einen Ausweichsprung in Richtung der Leiche schicken. Erst wenn ein frischer In-Game-Snapshot die Stadt belegt, wird der Kontext erneut gebunden und der reguläre Exit fortgesetzt.
+
+### Sicherer Punkt vor dem Quit-Menü
+
+Steht innerhalb von 14 Kacheln noch ein Gegner, sendet die Machine vor dem `Esc` einen Ausweichsprung (`offlineExitTeleportAway`): `TeleportToward` zielt 12 Kacheln entlang der Fluchtlinie vom nächsten Gegner weg, höchstens zwei Versuche im Abstand von 800 ms. Ohne Teleport-Skill degradiert derselbe Aufruf auf einen kurzen Laufweg-Schritt; es fällt nie eine Attacke. Fehlt der Kampfadapter, bleibt der Ablauf unverändert. Danach gilt wie in der Stadt das Settle-Fenster, erst dann öffnet der `Esc` das Menü. Der Sprung ist best effort: Nach dem Budget geht der Handoff weiter, statt an einem stehenden Gegner zu scheitern.
 
 ### `await_quit_menu`
 
-Nach genau einem `Esc` wartet der Flow maximal fünf Sekunden auf drei stabile `QuitMenuOpen=true`-Ticks. Area, In-Game-Phase und geschlossene Inventory-/Stash-UI müssen erhalten bleiben. Ohne Bestätigung erfolgt kein Save-&-Exit-Klick und kein zweites `Esc`.
+Nach dem ersten `Esc` wartet der Flow maximal 15 s auf drei stabile `QuitMenuOpen=true`-Ticks. Area, In-Game-Phase und geschlossene Inventory-/Stash-UI müssen erhalten bleiben. Solange Memory das Menü als geschlossen meldet, wird der `Esc` höchstens viermal im Abstand von drei Sekunden wiederholt; sobald `QuitMenuOpen` stabil bestätigt ist, folgt kein weiterer `Esc` und ohne Bestätigung kein Save-&-Exit-Klick.
 
 ### `await_completion`
 
@@ -74,15 +84,16 @@ Der Modus ist gegenseitig exklusiv mit Run, Phase, Input-Test, Pathing-Test, Rou
 
 | Grenze | Wert | Reaktion |
 |--------|------|----------|
-| Gesamtflow | 30 s | Abbruch ohne weitere Inputs. |
-| Town-Settle vor `Esc` | 500 ms | Einmalige kurze Eingaberuhe nach bestätigtem Town-Handoff. |
-| Quit-Menü-Bestätigung | 5 s | Abbruch ohne Save-&-Exit-Klick. |
+| Gesamtflow | 45 s | Abbruch ohne weitere Inputs. |
+| Town-Settle vor `Esc` | 1,2 s | Einmalige Eingaberuhe nach Town-Handoff oder Stadtportal. |
+| Quit-Menü-Bestätigung | 15 s | Abbruch ohne Save-&-Exit-Klick. |
+| `Esc`-Wiederholungen | 4, Abstand 3 s | Nur solange `QuitMenuOpen=false`; danach kein weiterer `Esc`. |
 | Menü-Ankunft nach Klick | 15 s | Abbruch; kein zweiter Klick. |
 | Stabilität je Gate | 3 Ticks | Jeder abweichende Tick setzt nur das aktuelle Gate zurück. |
 
 Verbindliche Invarianten:
 
-1. höchstens ein `Esc`;
+1. höchstens vier `Esc`;
 2. kein Save-&-Exit-Klick ohne drei `QuitMenuOpen`-Ticks;
 3. höchstens ein Save-&-Exit-Klick;
 4. keine Aktion bei Pause oder Stop;
@@ -95,10 +106,12 @@ Verbindliche Invarianten:
 
 | Situation | Verhalten |
 |-----------|-----------|
-| Falsche Area | Sofortiger Fehler vor `Esc`. |
+| Fremde Area ohne Identität/Seed | Sofortiger Fehler vor `Esc`. |
+| Fremde Area mit belegtem Zustand | Wechsel in `memory_gated_current_area`; erst Ausweichsprung, dann Save & Exit. |
+| Bestätigter Charaktertod (`Player.Dead`) | Kein Input; Kontext, Stabilität und Town-Settle werden zurückgesetzt, bis ein frischer In-Game-Snapshot die Stadt belegt. |
 | Inventory/Stash offen | Sofortiger Fehler vor dem nächsten Input. |
 | Quit-Menü bereits offen | Fehler; der isolierte Test verlangt die vollständige eigene Sequenz. |
-| Quit-Flag bleibt aus | Timeout; kein Save-&-Exit-Klick. |
+| Quit-Flag bleibt aus | Timeout nach vier `Esc`-Versuchen; kein Save-&-Exit-Klick. |
 | Fenstergeometrie falsch | Fehler vor `Esc` beziehungsweise vor dem Klick. |
 | D2R-Fokus nicht bestätigt | Fehler vor dem nächsten Keyboard-/Mausinput; die Foreground-Prüfung wartet höchstens 200 ms. |
 | Input pausiert/gestoppt | Der Input Controller blockiert die Aktion; Flow endet mit Kontextfehler. |
@@ -108,7 +121,10 @@ Verbindliche Invarianten:
 ## Tests
 
 - Erfolgspfad mit je drei stabilen Town-, Quit- und Menü-Ticks;
+- wiederholter `Esc` bis zum Retry-Budget und danach keine weitere Anforderung;
 - falsche Area, offene Inventory-/Stash-UI, bereits geöffnetes Quit-Menü und anfänglicher Menüscreen;
+- Feldende mit belegtem Zustand wechselt in `memory_gated_current_area` und beendet am Ort;
+- Ausweichsprung bei Gegnern im Kreis, Pause zwischen den Versuchen und begrenztes Budget;
 - Quit-Menü-Timeout ohne Klickfreigabe;
 - 1280×720-Gate und abweichende Geometrie;
 - CLI-Opt-in, Input-Pflicht, Moduskonflikte und Deaktivierung von `runs.active`.
@@ -136,4 +152,4 @@ Phase 7.2 ist abgeschlossen. Längere Serien bleiben freiwillige Diagnose, keine
 - [Offline-Difficulty-Auswahl](offline-difficulty-selection.md)
 
 ---
-*Zuletzt aktualisiert: 2026-08-22*
+*Zuletzt aktualisiert: 2026-12-07*

@@ -378,6 +378,26 @@ func TestTownPreparationFailsBeforeInputWhenPotionGoldUnavailable(t *testing.T) 
 	}
 }
 
+func TestTownPreparationWithoutManaColumnSkipsPotionRestock(t *testing.T) {
+	// Ein Operator-Belt ohne Mana-Spalte darf kein Füllziel 0 gegen die
+	// konfigurierte Mana-Threshold stellen. Der Nachkauf entfällt still, statt
+	// den Lauf mit `town_restock_state_invalid` zu beenden.
+	a := &townPreparationAdapter{
+		log:        config.NewLogger("error"),
+		services:   true,
+		thresholds: town.Thresholds{Healing: 2, Mana: 4},
+		profile: config.ProfileResourcesConfig{
+			Healing:      config.ResourceRuleConfig{BeltSlots: []int{1}},
+			Rejuvenation: config.ResourceRuleConfig{BeltSlots: []int{2, 3, 4}},
+		},
+		nextRunID: "lower-kurast",
+	}
+	reason := a.start(preparationState(world.Position{X: 1, Y: 1}, time.Now(), false))
+	if reason == string(town.ReasonRestockStateInvalid) {
+		t.Fatalf("empty mana column must not invalidate restock, got %q", reason)
+	}
+}
+
 func TestTownPreparationIgnoresUnboundLegacyRoutes(t *testing.T) {
 	directory := filepath.Join("..", "..", "configs", "routes", "town", "act1", "graph")
 	graph, err := town.LoadServiceGraph(filepath.Join(directory, "graph.yaml"))

@@ -112,7 +112,7 @@ func telekinesisChestHarness(t *testing.T) (*recordingCombatInput, *chestOperate
 	bindings := configBindingSource{skills: map[uint16]input.SkillCast{
 		memory.SkillTelekinesis: {SkillID: memory.SkillTelekinesis, SelectKey: "f5", CastButton: input.MouseRight},
 	}}
-	tk := newChestTelekinesis(config.NewLogger("error"), "sorceress", config.PathingChestConfig{TelekinesisDistanceTiles: 18}, NewRightSkillSelector(bindings, in), in)
+	tk := newRemoteTelekinesis(config.NewLogger("error"), "sorceress", config.PathingChestConfig{TelekinesisDistanceTiles: 18}, NewRightSkillSelector(bindings, in), in)
 	if tk == nil {
 		t.Fatal("telekinesis opener not wired")
 	}
@@ -161,7 +161,7 @@ func TestChestOperateAdapterOpensChestWithTelekinesis(t *testing.T) {
 func TestChestOperateAdapterFallsBackWhenTelekinesisUnbound(t *testing.T) {
 	in := &recordingCombatInput{}
 	bindings := configBindingSource{skills: map[uint16]input.SkillCast{}}
-	tk := newChestTelekinesis(config.NewLogger("error"), "sorceress", config.PathingChestConfig{TelekinesisDistanceTiles: 18}, NewRightSkillSelector(bindings, in), in)
+	tk := newRemoteTelekinesis(config.NewLogger("error"), "sorceress", config.PathingChestConfig{TelekinesisDistanceTiles: 18}, NewRightSkillSelector(bindings, in), in)
 	if tk == nil {
 		t.Fatal("telekinesis opener not wired")
 	}
@@ -191,13 +191,13 @@ func TestChestOperateAdapterFallsBackWhenTelekinesisUnbound(t *testing.T) {
 	}
 }
 
-func TestNewChestTelekinesisRequiresSorceressProfile(t *testing.T) {
+func TestNewRemoteTelekinesisRequiresSorceressProfile(t *testing.T) {
 	in := &recordingCombatInput{}
 	selector := NewRightSkillSelector(configBindingSource{}, in)
-	if tk := newChestTelekinesis(config.NewLogger("error"), "paladin", config.PathingChestConfig{TelekinesisDistanceTiles: 18}, selector, in); tk != nil {
+	if tk := newRemoteTelekinesis(config.NewLogger("error"), "paladin", config.PathingChestConfig{TelekinesisDistanceTiles: 18}, selector, in); tk != nil {
 		t.Fatal("non-sorceress profile must keep the walking click")
 	}
-	if tk := newChestTelekinesis(config.NewLogger("error"), "sorceress", config.PathingChestConfig{TelekinesisDistanceTiles: -1}, selector, in); tk != nil {
+	if tk := newRemoteTelekinesis(config.NewLogger("error"), "sorceress", config.PathingChestConfig{TelekinesisDistanceTiles: -1}, selector, in); tk != nil {
 		t.Fatal("disabled distance must keep the walking click")
 	}
 }

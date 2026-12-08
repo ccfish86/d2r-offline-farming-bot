@@ -450,7 +450,7 @@ func (s *PickitAssignmentStore) Resolve(character string, runID tasks.RunID) (Ef
 		}
 		profileRevisions[profile.ID] = profile.Revision
 		for _, rule := range profile.Rules {
-			spec := loot.PickitRuleSpec{ProfileID: profile.ID, RuleID: rule.ID, Action: rule.Action, Expression: rule.Expression, ProfileRevision: profile.Revision, AssignmentRevision: manifest.Revision}
+			spec := loot.PickitRuleSpec{ProfileID: profile.ID, RuleID: rule.ID, Action: rule.Action, Expression: rule.Expression, ProfileRevision: profile.Revision, AssignmentRevision: manifest.Revision, MaxOwned: rule.MaxOwned}
 			allSpecs = append(allSpecs, spec)
 		}
 	}
@@ -552,7 +552,7 @@ func validateAndCompileProfile(profile PickitProfileDocument) error {
 	}
 	specs := make([]loot.PickitRuleSpec, 0, len(profile.Rules))
 	for _, rule := range profile.Rules {
-		specs = append(specs, loot.PickitRuleSpec{ProfileID: profile.ID, RuleID: rule.ID, Action: rule.Action, Expression: rule.Expression})
+		specs = append(specs, loot.PickitRuleSpec{ProfileID: profile.ID, RuleID: rule.ID, Action: rule.Action, Expression: rule.Expression, MaxOwned: rule.MaxOwned})
 	}
 	_, err := loot.CompilePickitRules(profile.ID, specs)
 	return err

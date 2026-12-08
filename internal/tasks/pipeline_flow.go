@@ -123,21 +123,6 @@ func nextSharedPortalReturn(current string) string {
 	}
 }
 
-// nextSharedForeignEgress returns the successor inside the shared foreign-town
-// egress subsequence. wait_hub_area stays a phase-specific branch.
-func nextSharedForeignEgress(current string) string {
-	switch current {
-	case pipelineStepPlayTownEgress:
-		return pipelineStepOpenOriginWaypoint
-	case pipelineStepOpenOriginWaypoint:
-		return pipelineStepSelectHubWaypoint
-	case pipelineStepSelectHubWaypoint:
-		return pipelineStepWaitHubArea
-	default:
-		return ""
-	}
-}
-
 // nextSharedWaypointTravel returns the successor inside the shared Act-1
 // waypoint subsequence. precheck and wait_entry_area stay phase-specific.
 func nextSharedWaypointTravel(current string) string {
@@ -171,6 +156,19 @@ func nextSharedStash(current string) string {
 // an AOE and already clears most nearby hostiles during the engage.
 func (c *runPipeline) shouldClearNearbyAfterBoss() bool {
 	return c.effectiveDefinition().ClearNearbyAfterBoss && !c.hammerdinBossCombat()
+}
+
+// townReturnStep ends the loot phase. Ein letzter Queue-Eintrag mit fremder
+// Heimatstadt endet direkt im Gebiet: Der Supervisor verlässt das Spiel
+// ohnehin, das nächste Spiel beginnt in einer Stadt, und ein solcher Lauf
+// erreicht den Akt-1-Town-Handoff nie (sein [pipelineStepWaitOriginTown]
+// schließt bereits ab). Akt-1-Läufe behalten das Portal, damit der Handoff
+// Tränke und Schriftrollen für das folgende Spiel nachkauft.
+func (c *runPipeline) townReturnStep() string {
+	if c.core.skipTownReturn && foreignTownOrigin(c.effectiveDefinition().ReturnOrigin) {
+		return pipelineStepComplete
+	}
+	return pipelineStepCastTownPortal
 }
 
 func (c *runPipeline) nextStep(current string) string {
@@ -240,20 +238,19 @@ func (c *runPipeline) nextStep(current string) string {
 			if c.loot.lootScanHasTarget {
 				return pipelineStepPickLoot
 			}
-			return pipelineStepCastTownPortal
+			return c.townReturnStep()
 		case pipelineStepPickLoot:
-			return pipelineStepCastTownPortal
+			return c.townReturnStep()
 		case pipelineStepCastTownPortal, pipelineStepEnterTownPortal:
 			return nextSharedPortalReturn(current)
 		case pipelineStepWaitOriginTown:
-			if foreignTownOrigin(c.effectiveDefinition().ReturnOrigin) {
-				return pipelineStepPlayTownEgress
-			}
-			return pipelineStepOpenStash
-		case pipelineStepPlayTownEgress, pipelineStepOpenOriginWaypoint, pipelineStepSelectHubWaypoint:
-			return nextSharedForeignEgress(current)
+			// Ein Lauf mit fremder Heimatstadt endet dort. Die frühere
+			// Waypoint-Reise nach Akt 1 diente nur der dortigen Versorgung;
+			// Auftanken und Einlagern übernimmt der nächste Start in der
+			// Heimatstadt selbst.
+			return pipelineStepComplete
 		case pipelineStepWaitHubArea:
-			return pipelineStepOpenStash
+			return pipelineStepComplete
 		case pipelineStepOpenStash, pipelineStepStashItems:
 			return nextSharedStash(current)
 		case pipelineStepCloseStash:
@@ -273,12 +270,7 @@ func (c *runPipeline) nextStep(current string) string {
 		case pipelineStepCastTownPortal, pipelineStepEnterTownPortal:
 			return nextSharedPortalReturn(current)
 		case pipelineStepWaitOriginTown:
-			if foreignTownOrigin(c.effectiveDefinition().ReturnOrigin) {
-				return pipelineStepPlayTownEgress
-			}
 			return pipelineStepComplete
-		case pipelineStepPlayTownEgress, pipelineStepOpenOriginWaypoint, pipelineStepSelectHubWaypoint:
-			return nextSharedForeignEgress(current)
 		case pipelineStepWaitHubArea:
 			return pipelineStepComplete
 		case pipelineStepComplete:
@@ -309,8 +301,21 @@ func (c *runPipeline) nextStep(current string) string {
 	}
 	switch current {
 	case pipelineStepPrecheck:
+		// Loot aus dem vorherigen Lauf liegt noch im Inventar. Erst die Truhe
+		// leeren, dann zum Wegpunkt — so bleibt der Start trotzdem lokal. In
+		// Akt 2–5 dreht [pipelineTravelState.stashAfterAcquire] die Reihenfolge.
+		if c.travel.stashBeforeTravel && !c.travel.stashAfterAcquire {
+			return pipelineStepOpenStash
+		}
 		return pipelineStepAcquireTownWaypoint
-	case pipelineStepAcquireTownWaypoint, pipelineStepOpenWaypoint, pipelineStepSelectRunWaypoint:
+	case pipelineStepAcquireTownWaypoint:
+		// Der Wegpunkt-Weg lädt den Stadtteil mit der Truhe. Erst danach kennt
+		// das World Model das Stash-Objekt.
+		if c.travel.stashAfterAcquire {
+			return pipelineStepOpenStash
+		}
+		return nextSharedWaypointTravel(current)
+	case pipelineStepOpenWaypoint, pipelineStepSelectRunWaypoint:
 		return nextSharedWaypointTravel(current)
 	case pipelineStepWaitEntryArea:
 		return pipelineStepPlayRoute
@@ -345,23 +350,30 @@ func (c *runPipeline) nextStep(current string) string {
 		if c.loot.lootScanHasTarget {
 			return pipelineStepPickLoot
 		}
-		return pipelineStepCastTownPortal
+		return c.townReturnStep()
 	case pipelineStepPickLoot:
-		return pipelineStepCastTownPortal
+		return c.townReturnStep()
 	case pipelineStepCastTownPortal, pipelineStepEnterTownPortal:
 		return nextSharedPortalReturn(current)
 	case pipelineStepWaitOriginTown:
 		if foreignTownOrigin(c.effectiveDefinition().ReturnOrigin) {
-			return pipelineStepPlayTownEgress
+			return pipelineStepComplete
 		}
-		return pipelineStepOpenStash
-	case pipelineStepPlayTownEgress, pipelineStepOpenOriginWaypoint, pipelineStepSelectHubWaypoint:
-		return nextSharedForeignEgress(current)
+		return pipelineStepPrepareTown
 	case pipelineStepWaitHubArea:
-		return pipelineStepOpenStash
+		return pipelineStepPrepareTown
 	case pipelineStepOpenStash, pipelineStepStashItems:
 		return nextSharedStash(current)
 	case pipelineStepCloseStash:
+		if c.travel.stashBeforeTravel {
+			c.travel.stashBeforeTravel = false
+			if c.travel.stashAfterAcquire {
+				// Der Wegpunkt ist bereits erreicht; nur noch öffnen.
+				c.travel.stashAfterAcquire = false
+				return pipelineStepOpenWaypoint
+			}
+			return pipelineStepAcquireTownWaypoint
+		}
 		return pipelineStepPrepareTown
 	case pipelineStepPrepareTown:
 		return pipelineStepComplete

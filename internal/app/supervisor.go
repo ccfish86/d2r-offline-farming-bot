@@ -65,6 +65,11 @@ type SupervisorRunRequest struct {
 	GameID       string
 	// StartedRuns is the session start counter after this generation's increment.
 	StartedRuns int
+	// ExitAfterRun marks the last queue entry before the supervisor-owned
+	// Save & Exit. Such a run may end where it stands instead of walking back
+	// to Town, because the next game always starts in Town anyway. A paused
+	// session keeps its game open and therefore never gets this shortcut.
+	ExitAfterRun bool
 }
 
 // SupervisorRunResult is the terminal result of one complete worker unit.
@@ -431,9 +436,23 @@ func (s *SessionSupervisor) startWorkerLocked() {
 	s.startedRuns++
 	generation := s.generation
 	runID := s.plan.RunIDs[s.queueIndex]
-	s.request = SupervisorRunRequest{DefinitionID: runID, ExecutionID: telemetry.NewRunID(runID), QueueIndex: s.queueIndex, Cycle: s.cycle, Retry: s.retry, GameID: s.gameID, StartedRuns: s.startedRuns}
+	s.request = SupervisorRunRequest{DefinitionID: runID, ExecutionID: telemetry.NewRunID(runID), QueueIndex: s.queueIndex, Cycle: s.cycle, Retry: s.retry, GameID: s.gameID, StartedRuns: s.startedRuns, ExitAfterRun: s.exitAfterCurrentRunLocked()}
 	request := s.request
 	go s.runWorker(ctx, generation, request)
+}
+
+// exitAfterCurrentRunLocked reports whether the game is left after this run.
+// A wrapping queue and an explicit stop-after-run both end the game; a pause
+// keeps the verified game open for [SessionSupervisor.Resume], so even the
+// last entry must finish in Town where the resumed run expects to start.
+func (s *SessionSupervisor) exitAfterCurrentRunLocked() bool {
+	if s.intent == SupervisorIntentPauseAfterRun {
+		return false
+	}
+	if s.intent == SupervisorIntentStopAfterRun {
+		return true
+	}
+	return s.queueIndex == len(s.plan.RunIDs)-1
 }
 
 func (s *SessionSupervisor) runWorker(ctx context.Context, generation uint64, request SupervisorRunRequest) {
@@ -545,7 +564,11 @@ func (s *SessionSupervisor) completeLifecycleRun(ctx context.Context, lifecycle 
 	}
 	switch result.Disposition {
 	case QueueRunAdvance:
-		if result.ExitAuthorization != ExitAuthorizationVerifiedRogueTown {
+		// Validate hat die Kombination bereits geprüft. Ein Lauf mit fremder
+		// Heimatstadt übergibt dort und belegt Areal, Identität und Seed; nur
+		// ohne jede Freigabe bleibt der Handoff unbestätigt.
+		if result.ExitAuthorization != ExitAuthorizationVerifiedRogueTown &&
+			result.ExitAuthorization != ExitAuthorizationMemoryGatedCurrentArea {
 			s.finishQueueLocked(SupervisorStateStoppedError, SupervisorRunResult{Disposition: QueueRunStop, Reason: "run_town_handoff_unconfirmed", ExitAuthorization: ExitAuthorizationNone}, false)
 			s.mu.Unlock()
 			return

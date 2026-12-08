@@ -359,10 +359,6 @@ func TestRetryReturnPhaseUsesOnlyPortalAndTownNormalization(t *testing.T) {
 		pipelineStepCastTownPortal,
 		pipelineStepEnterTownPortal,
 		pipelineStepWaitOriginTown,
-		pipelineStepPlayTownEgress,
-		pipelineStepOpenOriginWaypoint,
-		pipelineStepSelectHubWaypoint,
-		pipelineStepWaitHubArea,
 		pipelineStepComplete,
 	}
 	var got []string

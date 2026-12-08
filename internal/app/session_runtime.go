@@ -69,7 +69,11 @@ func (rt *Runtime) prepareSessionRun(request SupervisorRunRequest) (string, erro
 	if rt.townPreparation != nil {
 		rt.townPreparation.setStartedRuns(request.StartedRuns)
 	}
-	rt.Tasks = tasks.NewRunner(rt.Log, rt.sessionSelection, rt.runConfig, rt.taskDeps)
+	// Nur der letzte Queue-Eintrag vor dem Save & Exit darf in seinem
+	// aktuellen Gebiet enden; ein Folgelauf im selben Spiel braucht die Stadt.
+	selection := rt.sessionSelection
+	selection.SkipTownReturn = request.ExitAfterRun
+	rt.Tasks = tasks.NewRunner(rt.Log, selection, rt.runConfig, rt.taskDeps)
 	return trace.RunID(), nil
 }
 
@@ -218,9 +222,16 @@ func (rt *Runtime) runRetryReturnToTown(parent context.Context) error {
 	if result.Outcome != tasks.RunOutcomeSuccess {
 		return &retryReturnFailure{Reason: result.Reason, Err: fmt.Errorf("retry return failed")}
 	}
+	// Der Retry-Rückweg endet in der Heimatstadt des Runs. Für Akt-1-Runs ist
+	// das Rogue Encampment, für fremde Heimaten deren Stadt; der Handoff wird
+	// gegen dieses Areal geprüft.
+	expectedArea := world.RogueEncampment
+	if origin := rt.queueOriginTownArea(); origin != world.None {
+		expectedArea = origin
+	}
 	state := rt.World.Current()
-	if !state.Valid || state.Phase != world.GamePhaseInGame || state.Area.ID != world.RogueEncampment {
-		return &retryReturnFailure{Reason: "retry_return_town_unconfirmed", Err: fmt.Errorf("retry return Act-1 handoff unconfirmed")}
+	if !state.Valid || state.Phase != world.GamePhaseInGame || state.Area.ID != expectedArea {
+		return &retryReturnFailure{Reason: "retry_return_town_unconfirmed", Err: fmt.Errorf("retry return %s handoff unconfirmed", world.LookupArea(expectedArea).Name)}
 	}
 	return nil
 }

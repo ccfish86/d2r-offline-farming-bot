@@ -15,13 +15,13 @@ import (
 type chestOperateAdapter struct {
 	log           *slog.Logger
 	clicker       *pathing.EntityClicker
-	telekinesis   *chestTelekinesis
+	telekinesis   *remoteTelekinesis
 	targetUnitID  uint32
 	probeActive   bool
 	blockerUnitID uint32
 }
 
-func newChestOperateAdapter(log *slog.Logger, driver pathing.InputDriver, pathCfg pathing.Config, telekinesis *chestTelekinesis) *chestOperateAdapter {
+func newChestOperateAdapter(log *slog.Logger, driver pathing.InputDriver, pathCfg pathing.Config, telekinesis *remoteTelekinesis) *chestOperateAdapter {
 	// Supertruhen sitzen über ihrer Bodenkachel. Der normale Objekt-Anker
 	// (Default 2 Kacheln) legt die Hover-Spirale auf den Sprite, nicht auf den
 	// Boden; Offset 0 traf den Deckel erst bei Versuch 11–12 von 15.
@@ -64,6 +64,7 @@ func (a *chestOperateAdapter) Tick(state world.State, target world.Object, maxDi
 		return tasks.ChestOperateResult{Status: tasks.ChestOperateFailed, Done: true, Reason: "chest_operate_failed"}
 	}
 	status := tasks.ChestOperatePending
+	reason := ""
 	switch result.Status {
 	case pathing.ClickHit:
 		status = tasks.ChestOperateClicked
@@ -72,11 +73,15 @@ func (a *chestOperateAdapter) Tick(state world.State, target world.Object, maxDi
 	case pathing.ClickHoverNotFound:
 		status = tasks.ChestOperateHoverNotFound
 	case pathing.ClickProjectionFailed:
-		status = tasks.ChestOperateFailed
+		// Ein Ziel außerhalb des anklickbaren Client-Bereichs ist von hier aus
+		// nicht erreichbar. Als Hover-Fehlschlag würde die Task-Ebene die Truhe
+		// endgültig überspringen; als "zu weit" nähert sie sich stattdessen an.
+		status = tasks.ChestOperateTooFar
+		reason = tasks.ChestProjectionFailedReason
 	}
 	a.probeActive = !result.Done
 	return tasks.ChestOperateResult{
-		Status: status, Done: result.Done, Attempt: result.Attempt, BlockerUnitID: a.blockerUnitID,
+		Status: status, Done: result.Done, Reason: reason, Attempt: result.Attempt, BlockerUnitID: a.blockerUnitID,
 	}
 }
 

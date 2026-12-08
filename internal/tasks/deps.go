@@ -34,6 +34,7 @@ type Deps struct {
 	Cow        CowSetupActions
 	CowRecipe  CowPortalRecipeActions
 	Chest      ChestOperateActions
+	Corpse     CorpseRecoverActions
 	Telemetry  RunTelemetry
 }
 
@@ -46,6 +47,49 @@ type ChestOperateActions interface {
 	OperateRangeTiles() float64
 	Reset()
 }
+
+// CorpseRecoverActions is the hover-confirmed click used to reclaim a dropped
+// main-player body in town after a death rebuild.
+type CorpseRecoverActions interface {
+	// Tick advances one hover-confirmed body click toward target. maxDistance
+	// bounds the clickable tile range; a too-far result asks the task to approach.
+	Tick(state world.State, target world.PlayerCorpse, maxDistance float64) CorpseRecoverResult
+	// RecoverRangeTiles reports the tile distance within which Tick can click a
+	// body without an approach. Values <= 0 keep the task default.
+	RecoverRangeTiles() float64
+	Reset()
+}
+
+// CorpseRecoverStatus is the per-tick outcome of one body click.
+type CorpseRecoverStatus string
+
+const (
+	// CorpseRecoverPending means the mouse moved and the next tick checks hover.
+	CorpseRecoverPending CorpseRecoverStatus = "pending"
+	// CorpseRecoverClicked means hover confirmed and the recovery click was sent.
+	CorpseRecoverClicked CorpseRecoverStatus = "clicked"
+	// CorpseRecoverTooFar means the target is beyond the click distance or the
+	// client projection failed; the task approaches before retrying.
+	CorpseRecoverTooFar CorpseRecoverStatus = "too_far"
+	// CorpseRecoverHoverNotFound means the hover search exhausted without a match.
+	CorpseRecoverHoverNotFound CorpseRecoverStatus = "hover_not_found"
+	// CorpseRecoverFailed means input or the clicker failed closed.
+	CorpseRecoverFailed CorpseRecoverStatus = "failed"
+)
+
+// CorpseRecoverResult reports one bounded body click.
+type CorpseRecoverResult struct {
+	Status CorpseRecoverStatus
+	Done   bool
+	Reason string
+	// Attempt is the number of hover probe positions tried for this target.
+	Attempt int
+}
+
+// CorpseProjectionFailedReason marks a recovery click that failed because the
+// body sat outside the clickable client area; the task approaches instead of
+// abandoning the corpse.
+const CorpseProjectionFailedReason = "projection_failed"
 
 // ChestOperateStatus is the per-tick outcome of one chest or rack click.
 type ChestOperateStatus string
@@ -155,6 +199,10 @@ type RoutePlayback interface {
 // TownEgressPlayback replays the configured local route from a foreign portal arrival to its waypoint.
 type TownEgressPlayback interface {
 	Start(town.OriginAct, world.State) error
+	// StartFrom beginnt denselben Egress an einem expliziten Anker. Der
+	// Spawn-Anker wird beim frischen Spielstart genutzt, wenn der Run direkt in
+	// seiner Heimatstadt beginnt und die Akt-1-Normalisierung entfällt.
+	StartFrom(town.OriginAct, town.Anchor, world.State) error
 	Tick(context.Context, world.State) (bool, error)
 	Reset()
 }

@@ -41,15 +41,16 @@ func (m *Model) Current() State {
 // Area and Player are zero values; Reason is stored unchanged.
 func (m *Model) Reset(at time.Time, reason string) State {
 	m.current = State{
-		At:         at,
-		Valid:      false,
-		Reason:     reason,
-		Phase:      GamePhaseUnknown,
-		Objects:    make([]Object, 0),
-		Entrances:  make([]Entrance, 0),
-		Monsters:   make([]Monster, 0),
-		CowCorpses: make([]CowCorpse, 0),
-		Items:      make([]Item, 0),
+		At:            at,
+		Valid:         false,
+		Reason:        reason,
+		Phase:         GamePhaseUnknown,
+		Objects:       make([]Object, 0),
+		Entrances:     make([]Entrance, 0),
+		Monsters:      make([]Monster, 0),
+		CowCorpses:    make([]CowCorpse, 0),
+		PlayerCorpses: make([]PlayerCorpse, 0),
+		Items:         make([]Item, 0),
 	}
 	return cloneState(m.current)
 }
@@ -59,6 +60,7 @@ func cloneState(s State) State {
 	s.Entrances = slices.Clone(s.Entrances)
 	s.Monsters = slices.Clone(s.Monsters)
 	s.CowCorpses = slices.Clone(s.CowCorpses)
+	s.PlayerCorpses = slices.Clone(s.PlayerCorpses)
 	s.Items = slices.Clone(s.Items)
 	s.Collection.Counts = slices.Clone(s.Collection.Counts)
 	s.Player.SkillsKnown = cloneSkillKnown(s.Player.SkillsKnown)

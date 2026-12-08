@@ -128,7 +128,8 @@ func TestCowPipelineReturnsThroughSharedTownHandoffAfterSweep(t *testing.T) {
 		cowStepSetupComplete,
 		cowStepPortalRecipe, cowStepRecipeComplete, cowStepSweep, cowStepSweepComplete,
 		pipelineStepCastTownPortal, pipelineStepEnterTownPortal, pipelineStepWaitOriginTown,
-		pipelineStepOpenStash, pipelineStepStashItems, pipelineStepCloseStash,
+		// Der Loot bleibt im Inventar und wird erst beim nächsten Stadtstart
+		// übertragen; der Rundenabschluss läuft direkt in den Handoff.
 		pipelineStepPrepareTown, pipelineStepComplete,
 	}
 	step := pipeline.firstStep()

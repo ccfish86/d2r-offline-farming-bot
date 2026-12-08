@@ -251,11 +251,30 @@ describe("App", () => {
     await waitFor(() => expect(mocks.applySelection).toHaveBeenCalledWith("MrBones", "nightmare", 3, 0, "safe-preview"));
   });
 
+  it("startet die konfigurierte Queue direkt nach dem Apply aus der Stadt", async () => {
+    mocks.getCatalog.mockResolvedValue({ schema_version: 1, revision: 3, default_difficulty: "nightmare", profiles: [{ id: "necro_bone_spear", character_class: "necromancer" }], runs: [], difficulties: [{ id: "nightmare", display_name: "Alptraum" }], characters: [{ name: "MrBones", slug: "mrbones", selectable: true, farm_ready: true }] });
+    mocks.getRunAvailabilities.mockResolvedValue({ schema_version: 1, character: "MrBones", difficulty: "nightmare", runs: [{ run_id: "countess", display_name: "Countess", status: "ready" }] });
+    mocks.previewSelection.mockResolvedValue({ schema_version: 1, character: "MrBones", new_difficulty: "nightmare", affected_routes: [], requires_confirmation: false, confirmation_token: "auto-preview", catalog_revision: 3, lifecycle_revision: 1 });
+    mocks.applySelection.mockResolvedValue(undefined);
+    mocks.validateQueue.mockResolvedValue({ schema_version: 1, warnings: [] });
+    mocks.startQueue.mockResolvedValue(undefined);
+    // Der Charakter steht nach dem Apply bereits in seiner Stadt; der Start
+    // darf deshalb ohne weiteren Klick auf den übernehmbaren Snapshot warten.
+    mocks.getStatus.mockReset().mockResolvedValue({ ...attached, state: "idle_in_game", generation: 7 });
+    render(<App />);
+    const apply = await screen.findByRole("button", { name: "In D2R verwenden" });
+    await waitFor(() => expect(apply).toBeEnabled());
+    fireEvent.click(apply);
+    await waitFor(() => expect(mocks.startQueue).toHaveBeenCalledWith(["countess", "mephisto"], "MrBones", "nightmare", 3, 7));
+  });
+
   it("öffnet die separate Freischaltung ohne die aktive Auswahl zu wechseln", async () => {
-    mocks.getCatalog.mockResolvedValue({ schema_version: 1, revision: 3, default_difficulty: "hell", profiles: [], runs: [], difficulties: [{ id: "hell" }], characters: [
-      { name: "Hammer", slug: "hammer", selectable: true, farm_ready: false },
-      { name: "Frost", slug: "frost", selectable: false, farm_ready: false, reasons: ["character_profile_missing", "character_anchor_missing"] },
-    ] });
+    mocks.getCatalog.mockResolvedValue({
+      schema_version: 1, revision: 3, default_difficulty: "hell", profiles: [], runs: [], difficulties: [{ id: "hell" }], characters: [
+        { name: "Hammer", slug: "hammer", selectable: true, farm_ready: false },
+        { name: "Frost", slug: "frost", selectable: false, farm_ready: false, reasons: ["character_profile_missing", "character_anchor_missing"] },
+      ]
+    });
     mocks.getStatus.mockResolvedValue(detached);
     render(<App />);
     const start = await screen.findByRole("button", { name: "Einrichtung starten" });

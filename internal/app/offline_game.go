@@ -308,6 +308,7 @@ func (rt *Runtime) runOfflineDifficultyForCharacter(parent context.Context, diff
 	// ensureVisibleInputWindow im Loop das Fenster neu bindet.
 	var characterAnchor, playAnchor, difficultyAnchor screenAnchor
 	var playPoint image.Point
+	var anchorFallbackLogged string
 
 	rt.Log.Info("offline game start waiting for verified character screen", "difficulty", difficulty, "character", character)
 	for {
@@ -332,8 +333,15 @@ func (rt *Runtime) runOfflineDifficultyForCharacter(parent context.Context, diff
 				return profileErr
 			}
 			characterSlug := strings.ToLower(character)
+			primaryAnchor := rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "characters", characterSlug+"-selected.png"))
+			anchorPath := readableCharacterAnchorPath(rt.Config, profile, primaryAnchor)
+			if anchorPath != primaryAnchor && anchorFallbackLogged != anchorPath {
+				anchorFallbackLogged = anchorPath
+				rt.Log.Warn("character anchor missing in the current resolution profile, using another profile",
+					"profile", profile.TemplatesSubdir, "anchor", anchorPath)
+			}
 			characterAnchor = screenAnchor{
-				name: "selected_character", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "characters", characterSlug+"-selected.png")),
+				name: "selected_character", path: anchorPath,
 				characterName: true,
 			}
 			playAnchor = screenAnchor{name: "active_play", path: rt.Config.ResolvePath(filepath.Join(profile.TemplatesSubdir, "character-play.png")), rect: profile.Menu.PlayAnchorRect}

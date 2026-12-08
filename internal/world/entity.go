@@ -102,6 +102,28 @@ func (s State) FindMonsterByUnitID(unitID uint32) (Monster, bool) {
 	return Monster{}, false
 }
 
+// NearestPlayerCorpse returns the nearest dropped main-player body from a
+// complete corpse projection, or false when none is present. An incomplete
+// projection never authorizes a recovery target.
+func (s State) NearestPlayerCorpse() (PlayerCorpse, bool) {
+	if !s.Valid || s.Phase != GamePhaseInGame || !s.PlayerCorpsesComplete {
+		return PlayerCorpse{}, false
+	}
+	var best PlayerCorpse
+	var bestDist float64
+	found := false
+	for _, corpse := range s.PlayerCorpses {
+		if corpse.UnitID == 0 {
+			continue
+		}
+		d := distanceSquared(s.Player.Position, corpse.Position)
+		if !found || d < bestDist {
+			best, bestDist, found = corpse, d, true
+		}
+	}
+	return best, found
+}
+
 // FindCurrentCowCorpse returns the one corpse whose UnitID belongs to this
 // state's complete corpse projection. Duplicate IDs fail closed.
 func (s State) FindCurrentCowCorpse(unitID uint32) (CowCorpse, bool) {

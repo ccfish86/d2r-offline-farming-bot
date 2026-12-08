@@ -16,6 +16,10 @@ const (
 	safetyPotionThrottle = 1500 * time.Millisecond
 	safetyHealingHP      = 65
 	safetyFullRejuvHP    = 35
+	// playerDeathConfirmTicks requires consecutive zero-life proofs before the
+	// run fails into a rebuild, so one transient zero read cannot start a death
+	// recovery.
+	playerDeathConfirmTicks = 3
 )
 
 // RunConfig holds task-runner settings mapped from application config.
@@ -77,6 +81,7 @@ type Runner struct {
 
 	lastSafetyPotionAt time.Time
 	progress           RunProgress
+	deathTicks         int
 }
 
 // NewRunner builds a task runner for sel (empty Run = passive mode).
@@ -170,6 +175,7 @@ func (r *Runner) Reset(reason string) {
 	}
 	r.reset = true
 	r.outcome = RunOutcomeIdle
+	r.deathTicks = 0
 	r.resetGeneration()
 	r.log.Info("task run reset", "run", r.selection.Run, "phase", r.selection.Phase, "reason", reason)
 }
@@ -223,6 +229,9 @@ func (r *Runner) resetGeneration() {
 	if r.deps.Chest != nil {
 		r.deps.Chest.Reset()
 	}
+	if r.deps.Corpse != nil {
+		r.deps.Corpse.Reset()
+	}
 	if r.deps.Profile != nil {
 		r.deps.Profile.Reset()
 	}
@@ -262,6 +271,21 @@ func (r *Runner) Tick(ctx context.Context, w world.State, now time.Time) TickRes
 	}
 
 	r.tracker.incrementTick()
+	// Death detection runs before resource and potion ticks. A zero life pool
+	// must fail the run into a rebuild instead of spamming healing potions, and
+	// the bounded confirmation also suppresses input during the death screen.
+	if w.Valid && w.Phase == world.GamePhaseInGame && w.Player.Dead {
+		r.deathTicks++
+	} else {
+		r.deathTicks = 0
+	}
+	if r.deathTicks >= playerDeathConfirmTicks {
+		r.deathTicks = 0
+		return r.finishStepFailed(now, "player_died")
+	}
+	if r.deathTicks > 0 {
+		return TickResult{Active: true, Outcome: RunOutcomeRunning, Step: r.tracker.name}
+	}
 	// The recipe owns all UI input while the embedded stash Cube is in use.
 	blocksAutomaticInput := r.tracker.name == pipelineStepCompactStorage
 	if blocker, ok := r.run.(interface{ blocksAutomaticInput(string) bool }); ok {
@@ -413,6 +437,9 @@ func (r *Runner) beginStep(name string, now time.Time) error {
 	}
 	if r.deps.Chest != nil {
 		r.deps.Chest.Reset()
+	}
+	if r.deps.Corpse != nil {
+		r.deps.Corpse.Reset()
 	}
 	if r.deps.Combat != nil {
 		r.deps.Combat.Reset()

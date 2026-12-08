@@ -34,16 +34,37 @@ type WaypointActionResult struct {
 	Done   bool
 }
 
+// WaypointCaster opens the town waypoint from outside the hover-click gate,
+// e.g. the sorceress Telekinesis on the right mouse slot. It reports
+// sent=false while the skill selection still runs; the clicker then keeps the
+// confirmed hover alive instead of moving on.
+type WaypointCaster interface {
+	CastWaypoint(state world.State) (sent bool, err error)
+	CastRangeTiles() float64
+}
+
 // WaypointActions performs waypoint-object and waypoint-menu input for runs.
 type WaypointActions struct {
 	log             *slog.Logger
 	input           InputDriver
+	projector       Projector
 	clicker         *EntityClicker
 	cfg             Config
 	registry        *WaypointTargetRegistry
 	selectionTarget WaypointTargetID
 	tabClickedAt    time.Time
 	rowClicked      bool
+	// caster opens the waypoint from range. casterMissed disables it after a
+	// failed hover or projection for the current waypoint attempt, so the run
+	// falls back to walking instead of repeating a broken cast.
+	caster       WaypointCaster
+	casterMissed bool
+	// approach state for a waypoint outside the hover-click gate. After the
+	// personal stash detour the character stands at the far end of a foreign
+	// town; the waypoint click would be rejected as too_far.
+	approachMoveAt     time.Time
+	approachProgressAt time.Time
+	approachPos        world.Position
 	// menuRequestedAt is set by our hover-confirmed waypoint object click.
 	// SelectWaypointTarget must not trust sticky WaypointOpen alone: on this
 	// build the bit can stay true while the panel is still closed, and UI
@@ -59,12 +80,22 @@ const waypointMenuOpenSettle = 500 * time.Millisecond
 func NewWaypointActions(log *slog.Logger, in InputDriver, cfg Config) *WaypointActions {
 	projector := cfg.Projector()
 	return &WaypointActions{
-		log:      log.With("component", "pathing.waypoint"),
-		input:    in,
-		clicker:  NewEntityClicker(log, in, projector, cfg.Click),
-		cfg:      cfg,
-		registry: DefaultWaypointTargetRegistry(),
+		log:       log.With("component", "pathing.waypoint"),
+		input:     in,
+		projector: projector,
+		clicker:   NewEntityClicker(log, in, projector, cfg.Click),
+		cfg:       cfg,
+		registry:  DefaultWaypointTargetRegistry(),
 	}
+}
+
+// SetCaster wires the ranged waypoint opener. A nil caster keeps the walking
+// hover click for every distance.
+func (w *WaypointActions) SetCaster(caster WaypointCaster) {
+	if w == nil {
+		return
+	}
+	w.caster = caster
 }
 
 // Reset clears in-flight hover-click and menu-selection state.
@@ -81,6 +112,31 @@ func (w *WaypointActions) Reset() {
 	w.menuRequestedAt = time.Time{}
 	w.menuSettlePos = world.Position{}
 	w.menuSettleSince = time.Time{}
+	w.casterMissed = false
+	w.resetApproach()
+}
+
+func (w *WaypointActions) resetApproach() {
+	w.approachMoveAt = time.Time{}
+	w.approachProgressAt = time.Time{}
+	w.approachPos = world.Position{}
+}
+
+// approachSettled bestätigt über aufeinanderfolgende Memory-Positionen, dass die
+// Force-Move-Bewegung steht. Solange sie nachträgt, verschluckt D2R Klicks auf
+// das Wegpunkt-Objekt trotz passendem Hover.
+func (w *WaypointActions) approachSettled(now time.Time, position world.Position) bool {
+	if w.approachProgressAt.IsZero() {
+		w.approachProgressAt = now
+		w.approachPos = position
+		return false
+	}
+	if world.Distance(w.approachPos, position) >= 1 {
+		w.approachProgressAt = now
+		w.approachPos = position
+		return false
+	}
+	return now.Sub(w.approachProgressAt) >= w.cfg.TownWalk.SettleTimeout
 }
 
 // TickTownWaypoint advances the hover-confirmed click on the nearest town waypoint.
@@ -96,6 +152,27 @@ func (w *WaypointActions) TickTownWaypoint(ctx context.Context, state world.Stat
 		w.Reset()
 		return WaypointActionResult{Status: WaypointActionNotFound, Reason: string(WaypointActionNotFound), Done: true}
 	}
+	// Außerhalb des Klick-Gates zuerst hinlaufen: ein Klick von dort wäre
+	// too_far und würde den Lauf beenden. Nach dem Truhen-Besuch steht der
+	// Charakter in Akt 2–5 am anderen Ende des Stadtteils. Innerhalb der
+	// Zauberreichweite öffnet stattdessen der Fernöffner den Wegpunkt, ohne
+	// dass der Charakter weiterlaufen muss.
+	distance := world.Distance(state.Player.Position, obj.Position)
+	if distance > w.cfg.Waypoint.MaxClickDistance {
+		if w.castable(distance) {
+			return w.tickCast(state, obj, distance)
+		}
+		return w.tickApproach(state, obj)
+	}
+	// Force Move trägt nach; ein Klick während der Bewegung kann verschluckt
+	// werden, obwohl der Hover stimmt. Gilt nur nach einem eigenen Anlauf.
+	now := state.At
+	if now.IsZero() {
+		now = time.Now()
+	}
+	if !w.approachMoveAt.IsZero() && !w.approachSettled(now, state.Player.Position) {
+		return WaypointActionResult{Status: WaypointActionPending}
+	}
 	target := ClickTarget{
 		UnitID:   obj.UnitID,
 		UnitType: world.HoverUnitTypeObject,
@@ -110,11 +187,8 @@ func (w *WaypointActions) TickTownWaypoint(ctx context.Context, state world.Stat
 	case ClickPending:
 		return WaypointActionResult{Status: WaypointActionPending}
 	case ClickHit:
-		now := state.At
-		if now.IsZero() {
-			now = time.Now()
-		}
 		w.noteMenuRequested(now, state.Player.Position)
+		w.resetApproach()
 		return WaypointActionResult{Status: WaypointActionClicked, Done: true}
 	case ClickTooFar:
 		return WaypointActionResult{Status: WaypointActionTooFar, Reason: string(WaypointActionTooFar), Done: true}
@@ -125,6 +199,127 @@ func (w *WaypointActions) TickTownWaypoint(ctx context.Context, state world.Stat
 	default:
 		return WaypointActionResult{Status: WaypointActionInputError, Reason: string(res.Status), Done: true}
 	}
+}
+
+// castable reports whether the ranged opener replaces the approach for this
+// distance. After a failed cast the same approach runs, so the waypoint still
+// opens by walking instead of ending in too_far.
+func (w *WaypointActions) castable(distance float64) bool {
+	return w.caster != nil && !w.casterMissed && distance <= w.caster.CastRangeTiles()
+}
+
+// tickCast öffnet den Wegpunkt aus der Distanz, während der Charakter stehen
+// bleibt. Der Zauber braucht denselben Select/Confirm-Umlauf wie die Truhe,
+// kostet also einen zusätzlichen Tick. Bestätigt der Hover nie oder scheitert
+// die Projektion, läuft der nächste Tick den Weg stattdessen zu Fuß.
+func (w *WaypointActions) tickCast(state world.State, obj world.Object, distance float64) WaypointActionResult {
+	now := state.At
+	if now.IsZero() {
+		now = time.Now()
+	}
+	// Ein nachlaufender Force-Move kann den Hover verschlucken; der Zauber
+	// wartet deshalb zuerst auf denselben Stillstand wie der Klick.
+	if !w.approachMoveAt.IsZero() && !w.approachSettled(now, state.Player.Position) {
+		return WaypointActionResult{Status: WaypointActionPending}
+	}
+	castRange := w.caster.CastRangeTiles()
+	target := ClickTarget{
+		UnitID:   obj.UnitID,
+		UnitType: world.HoverUnitTypeObject,
+		Position: obj.Position,
+		Name:     obj.Name,
+		Confirm:  func() (bool, error) { return w.caster.CastWaypoint(state) },
+	}
+	res, err := w.clicker.Tick(state, target, castRange)
+	if err != nil {
+		return WaypointActionResult{Status: WaypointActionInputError, Reason: err.Error(), Done: true}
+	}
+	switch res.Status {
+	case ClickPending:
+		return WaypointActionResult{Status: WaypointActionPending}
+	case ClickHit:
+		w.log.Info("town waypoint cast",
+			"unit_id", obj.UnitID,
+			"distance", distance,
+			"cast_range", castRange,
+		)
+		w.noteMenuRequested(now, state.Player.Position)
+		w.resetApproach()
+		return WaypointActionResult{Status: WaypointActionClicked, Done: true}
+	default:
+		// Hover oder Projektion gescheitert: ab jetzt zu Fuß, damit ein
+		// falsch belegter Zauber den Lauf nicht beendet.
+		w.casterMissed = true
+		w.clicker.Reset()
+		w.log.Warn("town waypoint cast failed, walking instead",
+			"unit_id", obj.UnitID,
+			"distance", distance,
+			"cast_range", castRange,
+			"status", string(res.Status),
+		)
+		return WaypointActionResult{Status: WaypointActionPending}
+	}
+}
+
+// tickApproach läuft mit Force Move auf den Stadt-Wegpunkt zu, bis der
+// Hover-Click wieder im erlaubten Radius liegt. Nach dem Truhen-Besuch steht
+// der Charakter in Akt 2–5 am anderen Ende des Stadtteils. Bleibt der
+// Fortschritt aus, scheitert der Schritt wie bei einem Klick außer Reichweite.
+func (w *WaypointActions) tickApproach(state world.State, obj world.Object) WaypointActionResult {
+	w.clicker.Reset()
+	now := state.At
+	if now.IsZero() {
+		now = time.Now()
+	}
+	w.approachSettled(now, state.Player.Position)
+	if now.Sub(w.approachProgressAt) >= w.cfg.TownWalk.StuckTimeout {
+		w.log.Warn("town waypoint approach stuck",
+			"unit_id", obj.UnitID,
+			"player_x", state.Player.Position.X,
+			"player_y", state.Player.Position.Y,
+			"waypoint_x", obj.Position.X,
+			"waypoint_y", obj.Position.Y,
+			"distance", world.Distance(state.Player.Position, obj.Position),
+			"max_distance", w.cfg.Waypoint.MaxClickDistance,
+		)
+		w.Reset()
+		return WaypointActionResult{Status: WaypointActionTooFar, Reason: string(WaypointActionTooFar), Done: true}
+	}
+	if !w.approachMoveAt.IsZero() && now.Sub(w.approachMoveAt) < w.cfg.TownWalk.MoveInterval {
+		return WaypointActionResult{Status: WaypointActionPending}
+	}
+	win, ok := w.input.Window()
+	if !ok || !screen.IsSupported(win.ClientWidth, win.ClientHeight) {
+		w.Reset()
+		return WaypointActionResult{Status: WaypointActionUnsupportedResolution, Reason: string(WaypointActionUnsupportedResolution), Done: true}
+	}
+	clientX, clientY, ok := w.projector.Project(state.Player.Position, obj.Position, win)
+	if !ok {
+		w.Reset()
+		return WaypointActionResult{Status: WaypointActionProjectionFailed, Reason: string(WaypointActionProjectionFailed), Done: true}
+	}
+	clientX = clampInt(clientX, 0, win.ClientWidth-1)
+	clientY = clampInt(clientY, 0, int(float64(win.ClientHeight)*maxTeleportClientYFraction))
+	if err := w.input.MoveTo(clientX, clientY); err != nil {
+		w.Reset()
+		return WaypointActionResult{Status: WaypointActionInputError, Reason: err.Error(), Done: true}
+	}
+	if err := w.input.PressKey(w.cfg.TownWalk.ForceMoveKey); err != nil {
+		w.Reset()
+		return WaypointActionResult{Status: WaypointActionInputError, Reason: err.Error(), Done: true}
+	}
+	w.approachMoveAt = now
+	w.log.Debug("town waypoint approach force move",
+		"unit_id", obj.UnitID,
+		"player_x", state.Player.Position.X,
+		"player_y", state.Player.Position.Y,
+		"waypoint_x", obj.Position.X,
+		"waypoint_y", obj.Position.Y,
+		"distance", world.Distance(state.Player.Position, obj.Position),
+		"client_x", clientX,
+		"client_y", clientY,
+	)
+	return WaypointActionResult{Status: WaypointActionPending}
 }
 
 // SelectWaypointTarget advances a registered waypoint selection. It sends at

@@ -243,8 +243,8 @@ func TestMephistoLootBranchesToPortalAndAct3Normalization(t *testing.T) {
 	if next := pipeline.nextStep(pipelineStepScanLoot); next != pipelineStepCastTownPortal {
 		t.Fatalf("no-drop successor=%q, want %q", next, pipelineStepCastTownPortal)
 	}
-	if next := pipeline.nextStep(pipelineStepWaitOriginTown); next != pipelineStepPlayTownEgress {
-		t.Fatalf("Act-3 successor=%q, want %q", next, pipelineStepPlayTownEgress)
+	if next := pipeline.nextStep(pipelineStepWaitOriginTown); next != pipelineStepComplete {
+		t.Fatalf("Act-3 successor=%q, want %q", next, pipelineStepComplete)
 	}
 
 	pipeline.loot.lootScanHasTarget = true

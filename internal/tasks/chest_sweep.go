@@ -2,6 +2,7 @@ package tasks
 
 import (
 	"context"
+	"math"
 	"time"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/telemetry"
@@ -11,6 +12,11 @@ import (
 const (
 	chestBlockerRadiusTiles = localThreatClearRadiusTiles
 	chestBlockerMaxActions  = localThreatClearMaxActions
+	// Ein Ausweichsprung soll den Charakter aus der Reichweite der
+	// Camp-Gruppe bringen; die Klickprojektion kürzt die Strecke auf den
+	// sichtbaren Clientbereich.
+	chestEvadeDistanceTiles float64 = 12
+	chestEvadeMaxAttempts           = 2
 )
 
 func (c *runPipeline) resetChestWork() {
@@ -158,6 +164,7 @@ func (c *runPipeline) clearChestPin() {
 	c.chest.approachAttempts = 0
 	c.chest.approachAt = time.Time{}
 	c.chest.approachSnapshot = time.Time{}
+	c.chest.closeIn = false
 	c.resetChestBlockerState()
 }
 
@@ -165,6 +172,10 @@ func (c *runPipeline) resetChestBlockerState() {
 	c.chest.blockerUnitID = 0
 	c.chest.clearResume = ""
 	c.chest.clear = localThreatClear{}
+	c.chest.evadeSent = false
+	c.chest.evadeAttempts = 0
+	c.chest.evadeAt = time.Time{}
+	c.chest.evadeSnapshot = time.Time{}
 }
 
 func (c *runPipeline) beginChestObjectLoot() {
@@ -239,6 +250,11 @@ func (c *runPipeline) tickChestWork(ctx context.Context, deps pipelineChestDeps,
 			return true, stepResult{failed: true, reason: err.Error()}
 		}
 		return true, c.tickChestBlockerClear(ctx, deps, w, now)
+	case chestPhaseEvadeBlocker:
+		if err := c.holdChestRoute(deps, w); err != nil {
+			return true, stepResult{failed: true, reason: err.Error()}
+		}
+		return true, c.tickChestEvadeBlocker(deps, w, now)
 	case chestPhasePickup:
 		if err := c.holdChestRoute(deps, w); err != nil {
 			return true, stepResult{failed: true, reason: err.Error()}
@@ -329,17 +345,23 @@ func (c *runPipeline) tickChestApproach(deps pipelineChestDeps, w world.State, n
 	}
 	operateDistance := c.chestOperateDistance(deps)
 	distance := world.Distance(w.Player.Position, target.Position)
-	if distance <= operateDistance {
+	if distance <= operateDistance && !c.chest.closeIn {
 		c.chest.approachAttempts = 0
 		return c.tickChestClick(deps, w, now)
 	}
-	if c.chest.approachAttempts >= chestApproachMaxAttempts && distance > operateDistance {
+	if c.chest.approachAttempts >= chestApproachMaxAttempts {
 		return c.abandonChest(deps, target, "chest_approach_exhausted")
 	}
 	if !lootRepositionReady(now, w.At, c.chest.approachAt, c.chest.approachSnapshot) {
 		return stepResult{}
 	}
-	sent, err := deps.Combat.TeleportToward(now, w.Player, target.Position, 0)
+	// Der Landepunkt bleibt vor der Truhe: deren eigene Kachel ist blockiert,
+	// ein Teleport dorthin bewegt den Charakter nicht. Nach dem Sprung wird der
+	// Operate erneut versucht, damit eine Darstellungsgrenze (Screen-Rand, HUD
+	// oder ein aus der Ferne zu kleines Sprite) nicht als endgültiger
+	// Fehlschlag endet.
+	c.chest.closeIn = false
+	sent, err := deps.Combat.TeleportToward(now, w.Player, target.Position, chestApproachStopTiles)
 	if err != nil {
 		return stepResult{failed: true, reason: "chest_approach_failed"}
 	}
@@ -380,10 +402,22 @@ func (c *runPipeline) tickChestClick(deps pipelineChestDeps, w world.State, now 
 		deps.Chest.Reset()
 		return stepResult{}
 	case ChestOperateTooFar:
+		if result.Reason == ChestProjectionFailedReason {
+			c.chest.closeIn = true
+		}
 		return c.tickChestApproach(deps, w, now, fresh)
 	case ChestOperateHoverNotFound:
-		if c.startChestBlockerClear(deps, w, now, fresh) {
+		if c.startChestBlockerRecovery(deps, w, now, fresh) {
 			return stepResult{}
+		}
+		// Aus der Telekinese-Reichweite ist das Truhen-Sprite klein; ein
+		// Hover-Miss dort beweist kein unklickbares Objekt. Einmal näher
+		// heranfliegen und erneut tippen, statt die Truhe endgültig zu
+		// überspringen. Erst die walking click range beendet den Versuch.
+		if c.chest.approachAttempts < chestApproachMaxAttempts &&
+			world.Distance(w.Player.Position, fresh.Position) > chestHoverCloseTiles {
+			c.chest.closeIn = true
+			return c.tickChestApproach(deps, w, now, fresh)
 		}
 		return c.abandonChest(deps, fresh, "chest_hover_not_found")
 	case ChestOperateFailed:
@@ -397,12 +431,13 @@ func (c *runPipeline) tickChestClick(deps pipelineChestDeps, w world.State, now 
 	}
 }
 
-func (c *runPipeline) startChestBlockerClear(deps pipelineChestDeps, w world.State, now time.Time, object world.Object) bool {
-	if c.chest.blockerUnitID == 0 || deps.RouteClear == nil || object.UnitID == 0 || c.chest.clearAttempted[object.UnitID] {
+func (c *runPipeline) startChestBlockerRecovery(deps pipelineChestDeps, w world.State, now time.Time, object world.Object) bool {
+	if c.chest.blockerUnitID == 0 || object.UnitID == 0 || c.chest.clearAttempted[object.UnitID] {
 		return false
 	}
 	c.chest.pin = object
-	if _, found := c.findChestBlockerTarget(w); !found {
+	blocker, found := c.findChestBlockerTarget(w)
+	if !found {
 		return false
 	}
 	if c.chest.clearAttempted == nil {
@@ -412,12 +447,34 @@ func (c *runPipeline) startChestBlockerClear(deps pipelineChestDeps, w world.Sta
 	if c.chest.clearResume == "" {
 		c.chest.clearResume = chestPhaseClick
 	}
+	if c.effectiveDefinition().EvadeChestBlockers {
+		c.startChestEvade(deps, blocker)
+		return true
+	}
+	if deps.RouteClear == nil {
+		return false
+	}
 	c.chest.phase = chestPhaseClearBlocker
 	c.chest.clear.start(object.Position, c.chest.blockerUnitID, now)
 	if deps.Chest != nil {
 		deps.Chest.Reset()
 	}
 	return true
+}
+
+// startChestEvade beginnt die Ausweichphase für Läufe, die nicht kämpfen
+// dürfen. Der Teleport-Auftrag bleibt auch ohne echten Teleport-Skill ein
+// begrenzter Bewegungsschritt; Kampfinput entsteht nie.
+func (c *runPipeline) startChestEvade(deps pipelineChestDeps, blocker world.Monster) {
+	c.chest.blockerUnitID = blocker.UnitID
+	c.chest.evadeSent = false
+	c.chest.evadeAttempts = 0
+	c.chest.evadeAt = time.Time{}
+	c.chest.evadeSnapshot = time.Time{}
+	c.chest.phase = chestPhaseEvadeBlocker
+	if deps.Chest != nil {
+		deps.Chest.Reset()
+	}
 }
 
 func (c *runPipeline) startChestLootBlockerClear(deps pipelineChestDeps, w world.State, now time.Time, target LootTarget) bool {
@@ -429,7 +486,7 @@ func (c *runPipeline) startChestLootBlockerClear(deps pipelineChestDeps, w world
 	c.chest.blockerUnitID = w.Hover.UnitID
 	c.chest.clearResume = chestPhasePickup
 	object := world.Object{UnitID: target.UnitID, Position: target.Position, Name: target.Name}
-	if c.startChestBlockerClear(deps, w, now, object) {
+	if c.startChestBlockerRecovery(deps, w, now, object) {
 		return true
 	}
 	c.chest.clearResume = ""
@@ -466,6 +523,83 @@ func (c *runPipeline) tickChestBlockerClear(ctx context.Context, deps pipelineCh
 		c.finishChestBlockerClear(deps)
 	}
 	return stepResult{}
+}
+
+// tickChestEvadeBlocker flieht aus dem Blocker-Radius, statt ihn zu
+// bekämpfen. Ein gesendeter Sprung beendet die Phase sofort; ein gedrosselter
+// oder fehlender Teleport verbraucht den Versuch nicht. Nach dem Budget wird
+// ohne Ausweichsprung weitergezogen, damit der Sweep nie in einer
+// Monstergruppe stehen bleibt.
+func (c *runPipeline) tickChestEvadeBlocker(deps pipelineChestDeps, w world.State, now time.Time) stepResult {
+	if !w.Valid || w.Phase != world.GamePhaseInGame {
+		return stepResult{}
+	}
+	if w.Area.ID != c.effectiveDefinition().RouteTerminalArea {
+		return c.finishChestEvade(deps, string(RunReasonUnexpectedArea))
+	}
+	if c.chest.evadeSent || c.chest.evadeAttempts >= chestEvadeMaxAttempts || deps.Combat == nil {
+		return c.finishChestEvade(deps, "")
+	}
+	blocker, found := c.findChestBlockerTarget(w)
+	if !found {
+		return c.finishChestEvade(deps, "")
+	}
+	if !lootRepositionReady(now, w.At, c.chest.evadeAt, c.chest.evadeSnapshot) {
+		return stepResult{}
+	}
+	sent, err := deps.Combat.TeleportToward(now, w.Player, chestRetreatPosition(w.Player.Position, blocker.Position), 0)
+	if err != nil {
+		return c.finishChestEvade(deps, "chest_evade_failed")
+	}
+	if sent {
+		c.chest.evadeSent = true
+		c.chest.evadeAttempts++
+		c.chest.evadeAt = now
+		c.chest.evadeSnapshot = w.At
+	}
+	return stepResult{}
+}
+
+// finishChestEvade beendet die Ausweichphase. Ein blockierter Klick lässt den
+// Gegenstand endgültig aus; ein blockierter Pickup setzt den Sweep fort, ohne
+// denselben Gegenstand erneut zu erzwingen.
+func (c *runPipeline) finishChestEvade(deps pipelineChestDeps, failReason string) stepResult {
+	resume := c.chest.clearResume
+	pin := c.chest.pin
+	c.chest.evadeSent = false
+	c.chest.evadeAttempts = 0
+	c.chest.evadeAt = time.Time{}
+	c.chest.evadeSnapshot = time.Time{}
+	c.chest.blockerUnitID = 0
+	c.chest.clearResume = ""
+	if failReason != "" {
+		return stepResult{failed: true, reason: failReason}
+	}
+	if resume == chestPhasePickup {
+		c.chest.phase = chestPhasePickup
+		c.loot.lootPickupActive = false
+		c.resetLootApproach()
+		if deps.Chest != nil {
+			deps.Chest.Reset()
+		}
+		return stepResult{}
+	}
+	return c.abandonChest(deps, pin, "chest_blocker_evaded")
+}
+
+// chestRetreatPosition liefert einen Landepunkt weg vom Blocker. Ohne
+// Richtung (gleiche Kachel) geht es nach Osten.
+func chestRetreatPosition(player, blocker world.Position) world.Position {
+	dx := float64(player.X) - float64(blocker.X)
+	dy := float64(player.Y) - float64(blocker.Y)
+	length := math.Hypot(dx, dy)
+	if length == 0 {
+		dx, dy, length = 1, 0, 1
+	}
+	return world.Position{
+		X: uint32(math.Max(0, math.Round(float64(player.X)+dx/length*chestEvadeDistanceTiles))),
+		Y: uint32(math.Max(0, math.Round(float64(player.Y)+dy/length*chestEvadeDistanceTiles))),
+	}
 }
 
 func (c *runPipeline) findChestBlockerTarget(w world.State) (world.Monster, bool) {

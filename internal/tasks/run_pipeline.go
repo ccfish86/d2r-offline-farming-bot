@@ -36,6 +36,12 @@ func (c *runPipeline) onTick(ctx context.Context, deps Deps, step string, w worl
 	return stepResult{failed: true, reason: "unknown_step"}
 }
 
+// stashBacklogReporter erweitert [LootActions] optional. Läufe ohne diese
+// Erweiterung öffnen vor dem Wegpunkt keine Truhe.
+type stashBacklogReporter interface {
+	StashBacklog(state world.State) bool
+}
+
 func (c *runPipeline) onChestSweepPhaseTick(ctx context.Context, deps Deps, step string, w world.State, now time.Time) stepResult {
 	switch step {
 	case pipelineStepPrecheck:
@@ -154,7 +160,20 @@ func (c *runPipeline) onRunTick(ctx context.Context, deps Deps, step string, w w
 		if w.Phase != world.GamePhaseInGame {
 			return stepResult{failed: true, reason: "not_in_game"}
 		}
-		if w.Area.ID == world.RogueEncampment {
+		// A death rebuild starts in town with the body waiting there. Recover it
+		// before the run moves on so the gear is not left behind.
+		if res, handled := c.tickCorpseRecovery(deps, w, now); handled {
+			return res
+		}
+		if c.allowsStartArea(w.Area.ID) {
+			// Der vorherige Lauf hat Loot absichtlich im Inventar gelassen. Nur
+			// wenn wirklich Keep-Ziele warten, wird vor dem Wegpunkt gestasht.
+			if reporter, ok := deps.Loot.(stashBacklogReporter); ok {
+				c.travel.stashBeforeTravel = reporter.StashBacklog(w)
+			}
+			// Akt 1 stellt den Charakter direkt an die Truhe; in Akt 2–5 muss
+			// der Stadtteil mit der Truhe erst geladen werden.
+			c.travel.stashAfterAcquire = c.travel.stashBeforeTravel && w.Area.ID != world.RogueEncampment
 			return stepResult{complete: true}
 		}
 		return stepResult{failed: true, reason: "not_act1_town"}

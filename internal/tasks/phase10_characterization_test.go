@@ -30,9 +30,6 @@ func TestPhase10CharacterizationCountessFullRunTransitionsWithoutLoot(t *testing
 		pipelineStepCastTownPortal,
 		pipelineStepEnterTownPortal,
 		pipelineStepWaitOriginTown,
-		pipelineStepOpenStash,
-		pipelineStepStashItems,
-		pipelineStepCloseStash,
 		pipelineStepPrepareTown,
 		pipelineStepComplete,
 	}

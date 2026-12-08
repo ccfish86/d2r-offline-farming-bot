@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/config"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/tasks"
@@ -118,6 +119,35 @@ func TestConsumeRunReadinessLeavesStandardRunWithLivingMercInputFree(t *testing.
 	}
 }
 
+func TestKeepsFreshOriginTownSkipsAct1OnlyForHealthyRunHomeTown(t *testing.T) {
+	rt := &Runtime{Config: &config.Config{
+		Session:  config.SessionConfig{Run: "lower-kurast"},
+		Runs:     config.RunsConfig{Definitions: map[string]config.RunConfig{"lower-kurast": {}}},
+		Profiles: config.ProfilesConfig{"necro_bone_spear": {Resources: config.ProfileResourcesConfig{}}},
+	}}
+	state := world.State{
+		Valid: true, Phase: world.GamePhaseInGame, Area: world.LookupArea(world.KurastDocks),
+		Identity:  world.GameIdentity{Valid: true, CharacterName: "MrBones"},
+		Mercenary: world.Mercenary{HiredKnown: true, Hired: true, Alive: true, VitalsKnown: true, HP: 100, MaxHP: 100},
+	}
+	if !rt.keepsFreshOriginTown(state, world.KurastDocks) {
+		t.Fatal("Lower Kurast must keep a fresh Kurast Docks start")
+	}
+	if rt.keepsFreshOriginTown(state, world.RogueEncampment) {
+		t.Fatal("an Act-1 start must not skip the origin-town check")
+	}
+	deadMerc := state
+	deadMerc.Mercenary = world.Mercenary{HiredKnown: true, Hired: true, Dead: true}
+	if rt.keepsFreshOriginTown(deadMerc, world.KurastDocks) {
+		t.Fatal("dead Merc needs the Act-1 town graph and must not keep the origin town")
+	}
+	rt.Config.Session.Run = "countess"
+	rt.Config.Runs.Definitions = map[string]config.RunConfig{"countess": {}}
+	if rt.keepsFreshOriginTown(state, world.KurastDocks) {
+		t.Fatal("an Act-1 run must never keep a foreign origin town")
+	}
+}
+
 func TestConsumeRunReadinessRequiresHammerdinMercenaryWhenPotionPolicyDisabled(t *testing.T) {
 	disabled := false
 	rt := &Runtime{
@@ -141,5 +171,75 @@ func TestConsumeRunReadinessRequiresHammerdinMercenaryWhenPotionPolicyDisabled(t
 	ready, err := rt.consumeRunReadiness(context.Background(), state)
 	if err == nil || err.Error() != "mercenary_not_hired" || ready || rt.runReadinessPending {
 		t.Fatalf("Hammerdin merc gate ready=%t err=%v pending=%t", ready, err, rt.runReadinessPending)
+	}
+}
+
+func newColdStartMercReadinessRuntime() *Runtime {
+	return &Runtime{
+		Config: &config.Config{
+			Session:  config.SessionConfig{Run: "lower-kurast"},
+			Runs:     config.RunsConfig{Definitions: map[string]config.RunConfig{"lower-kurast": {}}},
+			Profiles: config.ProfilesConfig{"necro_bone_spear": {Resources: config.ProfileResourcesConfig{}}},
+		},
+		runReadinessPending: true,
+		productiveRunActive: true,
+	}
+}
+
+func coldStartMercState(at time.Time) world.State {
+	return world.State{
+		Valid: true, Phase: world.GamePhaseInGame, Area: world.LookupArea(world.KurastDocks), At: at,
+		Identity: world.GameIdentity{Valid: true, CharacterName: "MrBones"},
+	}
+}
+
+func TestConsumeMercenaryPreflightRetriesUnreadableHirelingWithinGrace(t *testing.T) {
+	rt := newColdStartMercReadinessRuntime()
+	at := time.Date(2026, 12, 8, 8, 39, 16, 0, time.UTC)
+	state := coldStartMercState(at)
+
+	ready, err := rt.consumeRunReadiness(context.Background(), state)
+	if err != nil || ready || !rt.runReadinessPending {
+		t.Fatalf("first unreadable snapshot ready=%t err=%v pending=%t", ready, err, rt.runReadinessPending)
+	}
+
+	state.At = at.Add(mercenaryStateColdStartGrace - time.Millisecond)
+	ready, err = rt.consumeRunReadiness(context.Background(), state)
+	if err != nil || ready || !rt.runReadinessPending {
+		t.Fatalf("inside grace ready=%t err=%v pending=%t", ready, err, rt.runReadinessPending)
+	}
+}
+
+func TestConsumeMercenaryPreflightFailsAfterHirelingGraceExpires(t *testing.T) {
+	rt := newColdStartMercReadinessRuntime()
+	at := time.Date(2026, 12, 8, 8, 39, 16, 0, time.UTC)
+	state := coldStartMercState(at)
+	if _, err := rt.consumeRunReadiness(context.Background(), state); err != nil {
+		t.Fatalf("grace start: %v", err)
+	}
+
+	state.At = at.Add(mercenaryStateColdStartGrace + time.Second)
+	ready, err := rt.consumeRunReadiness(context.Background(), state)
+	if err == nil || err.Error() != "mercenary_state_invalid" || ready || rt.runReadinessPending {
+		t.Fatalf("expired grace ready=%t err=%v pending=%t", ready, err, rt.runReadinessPending)
+	}
+}
+
+func TestConsumeMercenaryPreflightProceedsWhenHirelingBecomesReadable(t *testing.T) {
+	rt := newColdStartMercReadinessRuntime()
+	at := time.Date(2026, 12, 8, 8, 39, 16, 0, time.UTC)
+	state := coldStartMercState(at)
+	if _, err := rt.consumeRunReadiness(context.Background(), state); err != nil {
+		t.Fatalf("grace start: %v", err)
+	}
+
+	state.At = at.Add(time.Second)
+	state.Mercenary = world.Mercenary{HiredKnown: true, Hired: true, Alive: true, VitalsKnown: true, HP: 100, MaxHP: 100}
+	ready, err := rt.consumeRunReadiness(context.Background(), state)
+	if err != nil || !ready || rt.runReadinessPending {
+		t.Fatalf("readable Merc ready=%t err=%v pending=%t", ready, err, rt.runReadinessPending)
+	}
+	if !rt.runReadinessMercSince.IsZero() {
+		t.Fatal("grace start must reset after a conclusive Merc read")
 	}
 }

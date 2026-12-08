@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/input"
@@ -12,13 +13,27 @@ import (
 )
 
 const (
-	offlineExitStableTicks       = 3
-	offlineExitTownSettle        = 500 * time.Millisecond
-	offlineExitOverallTimeout    = 30 * time.Second
-	offlineExitQuitMenuTimeout   = 5 * time.Second
-	offlineExitQuitMenuRetry     = 1500 * time.Millisecond
-	offlineExitQuitMenuAttempts  = 2
+	offlineExitStableTicks = 3
+	// `offlineExitTownSettle` deckt die Portalblende ab: Memory meldet die
+	// Zielstadt schon nach wenigen Millisekunden, D2R nimmt Tastendrücke aber
+	// erst nach dem Einblenden an. Ein Escape im Fenster davor verpufft
+	// (belegt: Exit 0.55 s nach Stadtportal in Kurast Docks).
+	offlineExitTownSettle      = 1200 * time.Millisecond
+	offlineExitOverallTimeout  = 45 * time.Second
+	offlineExitQuitMenuTimeout = 15 * time.Second
+	// Der Escape für das Quit-Menü geht spürbar vor dem letzten Versuch raus
+	// und bleibt so lange wiederholbar, bis das Menü nachweislich offen ist.
+	offlineExitQuitMenuRetry     = 3 * time.Second
+	offlineExitQuitMenuAttempts  = 4
 	offlineExitCompletionTimeout = 15 * time.Second
+	// `offlineExitSafeSpotRadiusTiles` ist der Kreis, in dem ein Gegner den
+	// Save-&-Exit-Handoff noch stören kann. Innerhalb dieses Kreises springt
+	// der Charakter vor dem Quit-Menü einmal in `offlineExitSafeSpotRetreatTiles`
+	// Abstand vom nächsten Gegner weg, statt neben ihm stehen zu bleiben.
+	offlineExitSafeSpotRadiusTiles  float64 = 14
+	offlineExitSafeSpotRetreatTiles float64 = 12
+	offlineExitSafeSpotAttempts             = 2
+	offlineExitSafeSpotRetry                = 800 * time.Millisecond
 )
 
 type offlineExitController interface {
@@ -51,6 +66,7 @@ type offlineExitAction uint8
 const (
 	offlineExitNoAction offlineExitAction = iota
 	offlineExitPressEscape
+	offlineExitTeleportAway
 	offlineExitClickSave
 )
 
@@ -68,6 +84,11 @@ type offlineExitMachine struct {
 	contextClass        world.CharacterClass
 	contextMapSeed      uint32
 	contextLastAt       time.Time
+	// canEvade ist gesetzt, sobald ein Kampfadapter den Ausweichsprung
+	// ausführen kann. Ohne ihn bleibt der Handoff wie bisher.
+	canEvade         bool
+	safeSpotAttempts int
+	safeSpotAt       time.Time
 }
 
 func offlineExitModeForAuthorization(authorization ExitAuthorization) (offlineExitMode, error) {
@@ -105,7 +126,16 @@ func (m *offlineExitMachine) tick(now time.Time, state world.State) (offlineExit
 			return offlineExitNoAction, false, nil
 		}
 		if state.Area.ID != world.RogueEncampment {
-			return offlineExitNoAction, false, fmt.Errorf("offline exit requires Rogue Encampment, got %s", state.Area.Name)
+			// Ein Lauf kann im Feld enden (letzter Eintrag ohne Stadtportal,
+			// Stop nach dem Lauf, unvollständiger Erfolgs-Snapshot). Der belegte
+			// In-Game-Zustand erlaubt dann den memory-gated Handoff am Ort: erst
+			// zum sicheren Punkt springen, dann Save & Exit, statt die Sitzung zu
+			// stoppen.
+			if !offlineExitContextProven(state) {
+				return offlineExitNoAction, false, fmt.Errorf("offline exit requires Rogue Encampment, got %s", state.Area.Name)
+			}
+			m.mode = offlineExitCurrentArea
+			return m.tickCurrentAreaPrecondition(now, state)
 		}
 		if !state.Identity.Valid {
 			return offlineExitNoAction, false, nil
@@ -200,6 +230,17 @@ func (m *offlineExitMachine) tickCurrentAreaPrecondition(now time.Time, state wo
 	if state.Phase != world.GamePhaseInGame {
 		return offlineExitNoAction, false, fmt.Errorf("offline exit requires in_game, got %s", state.Phase)
 	}
+	if state.Player.Dead {
+		// D2R lässt den Charakter nach dem Tod in der Stadt wiederauferstehen.
+		// Der Sterbeort taugt deshalb nicht als Sperr-Kontext: Wird er hier
+		// festgehalten, scheitert der Handoff nach dem Respawn am Kontext-Check,
+		// und ein Ausweichsprung ginge in Richtung der Leiche. Bis die Stadt
+		// belegt ist, bleibt der Handoff schreibfrei und ohne gesperrten Kontext.
+		m.contextArea = world.None
+		m.stableTicks = 0
+		m.safeTownSince = time.Time{}
+		return offlineExitNoAction, false, nil
+	}
 	if state.Area.ID == world.None || !state.Identity.Valid || state.Identity.MapSeed == 0 {
 		return offlineExitNoAction, false, fmt.Errorf("offline exit current-area context is incomplete")
 	}
@@ -219,6 +260,20 @@ func (m *offlineExitMachine) tickCurrentAreaPrecondition(now time.Time, state wo
 	if m.stableTicks < offlineExitStableTicks {
 		return offlineExitNoAction, false, nil
 	}
+	if action, pending := m.tickSafeSpot(now, state); pending {
+		return action, false, nil
+	}
+	// Nach dem Weg durch das Stadtportal blendet D2R noch kurz ab und
+	// schluckt Tastendrücke. Ein sofortiger Escape verpufft, der Lauf endet
+	// dann trotz erreichbarem Quit-Menü im Timeout. Deshalb gilt die
+	// Eingabeberuhigung aus dem Rogue-Pfad auch für die Heimatstadt des Laufs.
+	if m.safeTownSince.IsZero() {
+		m.safeTownSince = now
+		return offlineExitNoAction, false, nil
+	}
+	if now.Sub(m.safeTownSince) < offlineExitTownSettle {
+		return offlineExitNoAction, false, nil
+	}
 	m.advance(offlineExitAwaitQuitMenu, now)
 	if state.UI.QuitMenuOpen {
 		return offlineExitNoAction, false, nil
@@ -235,6 +290,68 @@ func (m *offlineExitMachine) matchesAuthorizedContext(state world.State) bool {
 	return state.Area.ID == m.contextArea && state.Identity.Valid &&
 		state.Identity.CharacterName == m.contextCharacter && state.Identity.Class == m.contextClass &&
 		state.Identity.MapSeed == m.contextMapSeed
+}
+
+// offlineExitContextProven meldet, ob der Snapshot den Handoff am aktuellen
+// Ort trägt: In-Game-Areal plus bestätigte Identität und Map-Seed. Nur dann
+// darf die strenge Rogue-Prüfung auf die memory-gated Freigabe zurückfallen.
+func offlineExitContextProven(state world.State) bool {
+	return state.Valid && state.Phase == world.GamePhaseInGame && state.Area.ID != world.None &&
+		state.Identity.Valid && state.Identity.MapSeed != 0
+}
+
+// tickSafeSpot prüft, ob ein Gegner den Charakter beim Handoff noch bedrängt.
+// Ein fälliger Ausweichsprung ersetzt für diesen Tick die Eingabeberuhigung;
+// erst nach dem Sprung (oder ausgeschöpftem Budget) geht der Escape raus. Ohne
+// Kampfadapter bleibt der Ablauf unverändert.
+func (m *offlineExitMachine) tickSafeSpot(now time.Time, state world.State) (offlineExitAction, bool) {
+	if !m.canEvade || m.safeSpotAttempts >= offlineExitSafeSpotAttempts {
+		return offlineExitNoAction, false
+	}
+	if _, found := offlineExitNearestHostile(state, state.Player.Position, offlineExitSafeSpotRadiusTiles); !found {
+		return offlineExitNoAction, false
+	}
+	if !m.safeSpotAt.IsZero() && now.Sub(m.safeSpotAt) < offlineExitSafeSpotRetry {
+		// Der letzte Sprung ist noch nicht verdaut; ein zweites Ziel würde nur
+		// die alte Gegnerposition erneut anspringen.
+		return offlineExitNoAction, true
+	}
+	m.safeSpotAttempts++
+	m.safeSpotAt = now
+	return offlineExitTeleportAway, true
+}
+
+// offlineExitNearestHostile liefert den nächsten Gegner innerhalb des Kreises.
+func offlineExitNearestHostile(state world.State, origin world.Position, radius float64) (world.Monster, bool) {
+	var nearest world.Monster
+	best := radius
+	found := false
+	for _, monster := range state.Monsters {
+		distance := world.Distance(monster.Position, origin)
+		if distance > best {
+			continue
+		}
+		nearest = monster
+		best = distance
+		found = true
+	}
+	return nearest, found
+}
+
+// offlineExitRetreatPosition projiziert den Fluchtpunkt auf der Linie vom
+// Gegner durch den Charakter. Der Clientbereich kürzt den Sprung später auf
+// die sichtbare Fläche.
+func offlineExitRetreatPosition(player, threat world.Position) world.Position {
+	dx := float64(player.X) - float64(threat.X)
+	dy := float64(player.Y) - float64(threat.Y)
+	length := math.Hypot(dx, dy)
+	if length == 0 {
+		dx, dy, length = 1, 0, 1
+	}
+	return world.Position{
+		X: uint32(math.Max(0, math.Round(float64(player.X)+dx/length*offlineExitSafeSpotRetreatTiles))),
+		Y: uint32(math.Max(0, math.Round(float64(player.Y)+dy/length*offlineExitSafeSpotRetreatTiles))),
+	}
 }
 
 func (m *offlineExitMachine) advance(stage offlineExitStage, now time.Time) {
@@ -306,7 +423,7 @@ func (rt *Runtime) runOfflineExit(parent context.Context, mode offlineExitMode) 
 	ticker := time.NewTicker(time.Duration(rt.Config.Runtime.PollIntervalMs) * time.Millisecond)
 	defer ticker.Stop()
 	state := &runState{}
-	machine := &offlineExitMachine{mode: mode}
+	machine := &offlineExitMachine{mode: mode, canEvade: rt.taskDeps.Combat != nil}
 	escapePresses := 0
 	saveClicked := false
 	lastDiagnosticAt := time.Time{}
@@ -383,6 +500,31 @@ func (rt *Runtime) runOfflineExit(parent context.Context, mode offlineExitMode) 
 					"client_x", exitPoint.X,
 					"client_y", exitPoint.Y,
 				)
+			case offlineExitTeleportAway:
+				mover := rt.taskDeps.Combat
+				threat, found := offlineExitNearestHostile(current, current.Player.Position, offlineExitSafeSpotRadiusTiles)
+				if mover == nil || !found {
+					// Der Handoff darf an einem fehlenden Ausweich-Schritt nicht
+					// scheitern: das Quit-Menü ist auch neben einem Gegner
+					// erreichbar, nur weniger ruhig.
+					rt.Log.Warn("offline exit safe spot skipped", "combat_wired", mover != nil, "threat_found", found)
+					break
+				}
+				target := offlineExitRetreatPosition(current.Player.Position, threat.Position)
+				sent, err := mover.TeleportToward(now, current.Player, target, 0)
+				if err != nil {
+					rt.Log.Warn("offline exit retreat failed", "error", err)
+					break
+				}
+				rt.Log.Info("offline exit retreating to a safe spot",
+					"attempt", machine.safeSpotAttempts,
+					"threat_unit_id", threat.UnitID,
+					"player_x", current.Player.Position.X,
+					"player_y", current.Player.Position.Y,
+					"target_x", target.X,
+					"target_y", target.Y,
+					"sent", sent,
+				)
 			}
 			if done {
 				rt.Log.Info("offline exit test completed",
@@ -438,6 +580,7 @@ func offlineExitLogArgs(machine *offlineExitMachine, state world.State, now time
 		"waypoint_open", state.UI.WaypointOpen,
 		"stash_open", state.UI.StashOpen,
 		"quit_menu_open", state.UI.QuitMenuOpen,
+		"safe_spot_attempts", machine.safeSpotAttempts,
 		"escape_presses", escapePresses,
 		"save_exit_clicked", saveClicked,
 	}

@@ -164,6 +164,44 @@ func TestPersonalStashActionsWaitsForApproachToStopBeforeClicking(t *testing.T) 
 	}
 }
 
+func TestPersonalStashActionsWaitsForLateTownObjects(t *testing.T) {
+	in := newMockInput()
+	a := NewPersonalStashActions(config.NewLogger("error"), in, DefaultConfig())
+	st := personalStashState(2)
+	st.Objects = nil
+
+	if res := a.Tick(context.Background(), st); res.Done || res.Status != PersonalStashPending {
+		t.Fatalf("first missing tick res=%+v, want pending within grace", res)
+	}
+	st.At = st.At.Add(personalStashDiscoveryGrace - time.Millisecond)
+	if res := a.Tick(context.Background(), st); res.Done || res.Status != PersonalStashPending {
+		t.Fatalf("grace tick res=%+v, want still pending", res)
+	}
+	st.At = st.At.Add(2 * time.Millisecond)
+	res := a.Tick(context.Background(), st)
+	if res.Status != PersonalStashNotFound || !res.Done {
+		t.Fatalf("expired grace res=%+v, want stash_not_found", res)
+	}
+}
+
+func TestPersonalStashActionsStashAppearingClearsMissingGrace(t *testing.T) {
+	in := newMockInput()
+	cfg := DefaultConfig()
+	a := NewPersonalStashActions(config.NewLogger("error"), in, cfg)
+	st := personalStashState(2)
+	st.Objects = nil
+	_ = a.Tick(context.Background(), st)
+
+	st = personalStashState(2)
+	st.At = st.At.Add(personalStashDiscoveryGrace - time.Millisecond)
+	if res := a.Tick(context.Background(), st); res.Done {
+		t.Fatalf("stash reappeared res=%+v, want approach to continue", res)
+	}
+	if !a.notFoundSince.IsZero() {
+		t.Fatal("notFoundSince not cleared after stash reappeared")
+	}
+}
+
 func stashApproachConfig() Config {
 	cfg := DefaultConfig()
 	cfg.TownWalk.StuckTimeout = 100 * time.Millisecond

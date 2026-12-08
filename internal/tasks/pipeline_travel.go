@@ -9,6 +9,7 @@ import (
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/pathing"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/profile"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/town"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
@@ -39,7 +40,7 @@ func (c *runPipeline) tickTravel(ctx context.Context, deps pipelineTravelDeps, s
 				return stepResult{complete: true}
 			}
 		}
-		if w.Area.ID != world.RogueEncampment {
+		if !c.allowsStartArea(w.Area.ID) {
 			return stepResult{failed: true, reason: "not_act1_town"}
 		}
 		c.travel.resumeAfterPrecheckSet = false
@@ -55,8 +56,11 @@ func (c *runPipeline) tickTravel(ctx context.Context, deps pipelineTravelDeps, s
 				return stepResult{}
 			}
 		}
-		if deps.TownWalk == nil {
+		if deps.TownWalk == nil && w.Area.ID == world.RogueEncampment {
 			return stepResult{failed: true, reason: "town_walk_not_wired"}
+		}
+		if w.Area.ID != world.RogueEncampment {
+			return c.tickStartTownEgress(ctx, deps, w)
 		}
 		res := deps.TownWalk.TickAct1Waypoint(ctx, w)
 		switch res.Status {
@@ -782,7 +786,7 @@ func (c *runPipeline) tickWaitEntryArea(w world.State, now time.Time) stepResult
 		return stepResult{}
 	}
 	c.resetEntryArrival()
-	if w.Area.ID != world.RogueEncampment {
+	if !c.allowsStartArea(w.Area.ID) {
 		return stepResult{failed: true, reason: string(RunReasonUnexpectedArea)}
 	}
 	return stepResult{}
@@ -820,6 +824,49 @@ func (c *runPipeline) resetEntryArrival() {
 	c.travel.entryArriveAt = time.Time{}
 	c.travel.entryArriveSnapshots = 0
 	c.travel.entryArriveSnapshotAt = time.Time{}
+}
+
+func (c *runPipeline) tickStartTownEgress(ctx context.Context, deps pipelineTravelDeps, w world.State) stepResult {
+	if deps.TownEgress == nil {
+		return stepResult{failed: true, reason: string(RunReasonTownEgressMissing)}
+	}
+	if !c.travel.startTownEgressStarted {
+		deps.TownEgress.Reset()
+		if err := deps.TownEgress.StartFrom(c.effectiveDefinition().ReturnOrigin, town.AnchorSpawn, w); err != nil {
+			if errors.Is(err, pathing.ErrGameIdentityUnavailable) {
+				return stepResult{}
+			}
+			// Ein übernommenes Spiel beginnt dort, wo der Operator stand;
+			// der Spawn-Egress passt dann nicht. Der Wegpunkt derselben
+			// Stadt ist trotzdem erreichbar: der folgende
+			// Wegpunkt-Schritt läuft ihn an und öffnet das Menü.
+			if errors.Is(err, pathing.ErrRouteStartMismatch) {
+				return stepResult{complete: true}
+			}
+			return stepResult{failed: true, reason: townEgressFailureReason(err)}
+		}
+		c.travel.startTownEgressStarted = true
+	}
+	done, err := deps.TownEgress.Tick(ctx, w)
+	if err != nil {
+		return stepResult{failed: true, reason: townEgressFailureReason(err)}
+	}
+	return stepResult{complete: done}
+}
+
+// startTownArea liefert die Heimatstadt des Runs. Ein Run mit fremdem
+// Rückkehr-Akt darf direkt dort starten; Akt-1-Runs und Cows liefern Rogue
+// Encampment.
+func (c *runPipeline) startTownArea() world.AreaID {
+	return c.originTownArea()
+}
+
+// allowsStartArea meldet, ob die Reise in dieser Stadt beginnen darf. Akt 1
+// bleibt gültig, weil eine Folgerunde nach dem Town-Handoff wieder in Rogue
+// Encampment startet; die Heimatstadt des Runs ist der Start eines frischen
+// Spiels ohne Akt-1-Normalisierung.
+func (c *runPipeline) allowsStartArea(area world.AreaID) bool {
+	return area == world.RogueEncampment || area == c.startTownArea()
 }
 
 func (c *runPipeline) selectRunWaypoint(ctx context.Context, deps pipelineTravelDeps, state world.State, now time.Time) stepResult {

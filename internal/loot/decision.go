@@ -44,6 +44,9 @@ type DecisionReason string
 const (
 	DecisionReasonPickitNoMatch      DecisionReason = "pickit_no_match"
 	DecisionReasonPickitMatch        DecisionReason = "pickit_match"
+	// DecisionReasonPickupLimitReached marks a matching ground item whose
+	// configured `max_owned` is already covered by the inventory.
+	DecisionReasonPickupLimitReached DecisionReason = "pickup_limit_reached"
 	DecisionReasonInventoryFull      DecisionReason = "inventory_full"
 	DecisionReasonCapacityUnsafe     DecisionReason = "capacity_unsafe"
 	DecisionReasonPickupNotAttempted DecisionReason = "pickup_not_attempted"
@@ -98,6 +101,9 @@ func (f *Filter) Decide(state world.State) DecisionReport {
 
 	groundItems := state.GroundItems()
 	inventoryItems := state.InventoryItems()
+	// Der Bestand wird einmal je Scan gezählt; `max_owned` begrenzt nur
+	// Bodenfunde, nie vorhandene Keep-Items.
+	owned := inventoryOwnedByCode(inventoryItems)
 	grid := NewInventoryGrid(f.inventoryLock, inventoryItems)
 	capacity := grid.Capacity()
 	report := DecisionReport{
@@ -115,6 +121,10 @@ func (f *Filter) Decide(state world.State) DecisionReport {
 		}
 
 		report.Decisions = append(report.Decisions, newItemDecision(item, DecisionStageClassify, DecisionKindClassifyMatch, DecisionReasonPickitMatch, result))
+		if result.MaxOwned > 0 && owned[item.Code] >= result.MaxOwned {
+			report.Decisions = append(report.Decisions, newItemDecision(item, DecisionStageClassify, DecisionKindIgnore, DecisionReasonPickupLimitReached, result))
+			continue
+		}
 		if capacity.Unsafe {
 			decision := newItemDecision(item, DecisionStageFail, DecisionKindFail, DecisionReasonCapacityUnsafe, result)
 			decision.CapacityReason = mapCapacityReason(capacity.Reason)
@@ -203,6 +213,23 @@ func newItemDecision(item world.Item, stage DecisionStage, kind DecisionKind, re
 		Width:         item.Width,
 		Height:        item.Height,
 	}
+}
+
+// inventoryOwnedByCode zählt Inventarstücke je Code. Nicht stapelbare Items
+// liefern keine bekannte Menge und zählen als genau ein Stück.
+func inventoryOwnedByCode(items []world.Item) map[string]int {
+	owned := make(map[string]int, len(items))
+	for _, item := range items {
+		if item.Code == "" {
+			continue
+		}
+		count := item.Quantity
+		if !item.QuantityKnown || count <= 0 {
+			count = 1
+		}
+		owned[item.Code] += count
+	}
+	return owned
 }
 
 func mapCapacityReason(reason string) DecisionReason {

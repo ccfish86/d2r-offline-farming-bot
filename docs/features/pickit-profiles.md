@@ -17,7 +17,7 @@ Abschnitt 13.4 ersetzt die drei routenspezifischen NIP-Dateien durch globale, re
 
 ### Profilservice
 
-`PickitProfileService` lädt YAML mit strikter Feldprüfung und validiert Schema, positive Revision, unveränderliche Slug-ID, eindeutige Regel-IDs, Aktionen, Parserausdruck und Katalogreferenzen vor jedem Schreiben. Create, Update, Duplicate und Delete verwenden dieselbe Validierung. Neue und duplizierte Profile beginnen bei Revision `1`; eine echte Änderung erhöht genau um eins. Eine idempotent wiederholte, bereits bestätigte Änderung erzeugt keine weitere Revision.
+`PickitProfileService` lädt YAML mit strikter Feldprüfung und validiert Schema, positive Revision, unveränderliche Slug-ID, eindeutige Regel-IDs, Aktionen, ein nicht negatives `max_owned`, Parserausdruck und Katalogreferenzen vor jedem Schreiben. Create, Update, Duplicate und Delete verwenden dieselbe Validierung. Neue und duplizierte Profile beginnen bei Revision `1`; eine echte Änderung erhöht genau um eins. Eine idempotent wiederholte, bereits bestätigte Änderung erzeugt keine weitere Revision.
 
 Schreiben erfolgt im Zielverzeichnis über temporäre Datei, Flush, Close, atomischen Replace und anschließendes Re-Read. Ein Fehler vor dem Replace lässt die vorige Datei unverändert. Eine Profil-ID kann nicht umbenannt werden. Ohne bestätigte Kaskade ist Delete nur möglich, wenn keine Assignment-Liste die ID referenziert. Die bestätigte Kaskade entfernt alle Referenzen in einer Revision und stellt das vorherige Manifest wieder her, falls das anschließende Profil-Löschen fehlschlägt.
 
@@ -29,6 +29,8 @@ Abschnitt 16.2 ergänzt `EnsureMissingDefaults`. Die Operation lädt und validie
 
 `Resolve` kompiliert die Profil- und YAML-Regelreihenfolge zu genau einer gemeinsamen Action Policy. Pickup, Stash und Cain/Akara werten denselben First-Match-Gewinner und dessen `keep`- oder `sell`-Aktion aus; eine zweite Sell-Teilpolicy existiert nicht.
 
+Eine Regel kann optional `max_owned` tragen: Erreicht der Inventarbestand des passenden Codes diese Menge, verwirft `Filter.Decide` den Bodenfund mit dem Decision-Grund `pickup_limit_reached`, statt einen Pickup-Kandidaten zu bilden; `0` bleibt unbegrenzt. Das Profil `lk-superchests` deckelt damit Stadt-Schlüssel (`city-keys`) auf 12, deckungsgleich mit `town.KeyRestockTarget`.
+
 ### Einmalige Migration
 
 Die versionierten Startprofile sind:
@@ -37,7 +39,7 @@ Die versionierten Startprofile sind:
 - `keys`: Key of Terror (`pk1`), Key of Hate (`pk2`) und Key of Destruction (`pk3`), jeweils `keep`
 - `countess-standard`: Runen und Rejuvenation Potions, `keep`
 - `mephisto-standard`: Exceptional-/Elite-Set/Unique, `sell`
-- `lk-superchests`: Pul bis Ber (`r21`–`r30`), Juwelen (`jewl`), kleine und große Zauber (`scha`, `lcha`) sowie Elite-Unique und Elite-Set, `keep`
+- `lk-superchests`: Io bis Zod (`r16`–`r33`), Juwelen (`jewl`), kleine und große Zauber (`scha`, `lcha`) sowie Elite-Unique und Elite-Set, `keep`
 - Das optionale Abnahmeprofil `tal-rasha` ist nach Phase 13 nicht Teil der versionierten Produktprofile. Es kann bei Bedarf über den Editor neu angelegt werden.
 
 Die Entwickler-Defaults für `MrBones` lauten Countess `[gems, keys, countess-standard]`, Mephisto `[gems, mephisto-standard]`, Lower Kurast `[gems, lk-superchests]` sowie Summoner und Nihlathak jeweils `[gems, keys]`. Damit bleibt die charakterisierte Pickup-/Keep-/Sell-Matrix der bestehenden Runs erhalten und beide Key-Runs verwenden dasselbe Profil für `pk1`/`pk2`/`pk3`. `Uber` bleibt als etablierter D2R-Eigenname für Uber Tristram und dessen Schlüssel unübersetzt; Lower Kurast hält keine Uber-Schlüssel. Das versionierte Beispiel referenziert ausschließlich vorhandene Produktprofile.
@@ -49,7 +51,7 @@ Die Entwickler-Defaults für `MrBones` lauten Countess `[gems, keys, countess-st
 | Typ | Rolle |
 |---|---|
 | `PickitProfileDocument` | Persistentes Profil mit Schema, Revision, ID, Name und Regeln |
-| `PickitProfileRuleDocument` | Stabile Regel-ID, Aktion und kanonischer Ausdruck |
+| `PickitProfileRuleDocument` | Stabile Regel-ID, Aktion, kanonischer Ausdruck und optionales `max_owned`-Limit |
 | `PickitAssignmentManifest` | Globale Revision und geordnete Zuordnungen |
 | `EffectivePickitPolicy` | Eine kompilierte Action Policy plus Assignment-Revision, Profilrevisionen und Profilreihenfolge |
 

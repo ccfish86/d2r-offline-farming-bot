@@ -36,18 +36,39 @@ type queueRunUnitFactory func(string) (queueRunUnit, error)
 // CanAdoptQueueGame reports whether a queue may verify and reuse the passive
 // monitor's current game instead of entering the character-screen start flow.
 // `idle_in_game` after Apply is not enough: Memory must currently show an
-// attached, bound Rogue Encampment. Otherwise StartGame uses the offline
-// selector. [RuntimeQueueRunner.StartGame] still proves character and town
-// through Memory before any run input.
-func CanAdoptQueueGame(state SupervisorState, runtime UIStatusSnapshot) bool {
+// attached, bound game in one of `adoptAreas`. Otherwise StartGame uses the
+// offline selector. [RuntimeQueueRunner.StartGame] still proves character and
+// town through Memory before any run input.
+func CanAdoptQueueGame(state SupervisorState, runtime UIStatusSnapshot, adoptAreas []world.AreaID) bool {
 	if state != SupervisorStateIdle && state != SupervisorStateIdleInGame {
 		return false
 	}
-	return runtime.ProcessState == "attached" &&
-		runtime.WindowBound &&
-		runtime.WorldValid &&
-		runtime.WorldPhase == world.GamePhaseInGame.String() &&
-		runtime.AreaID == uint32(world.RogueEncampment)
+	if runtime.ProcessState != "attached" ||
+		!runtime.WindowBound ||
+		!runtime.WorldValid ||
+		runtime.WorldPhase != world.GamePhaseInGame.String() {
+		return false
+	}
+	for _, area := range adoptAreas {
+		if area != world.None && runtime.AreaID == uint32(area) {
+			return true
+		}
+	}
+	return false
+}
+
+// QueueAdoptAreas lists the towns in which a queue may reuse the already open
+// game: Rogue Encampment and the home town of the first queue entry. Only the
+// first entry counts, because every later entry starts from a fresh game.
+func QueueAdoptAreas(runIDs []string) []world.AreaID {
+	areas := []world.AreaID{world.RogueEncampment}
+	if len(runIDs) == 0 {
+		return areas
+	}
+	if origin := queueOriginTownAreaForRun(runIDs[0]); origin != world.None && origin != world.RogueEncampment {
+		areas = append(areas, origin)
+	}
+	return areas
 }
 
 // FarmQueueLifecycleRunner extends one-run execution with supervisor-owned
@@ -541,7 +562,10 @@ const queueReasonRetryReturnFailed = "retry_return_failed"
 func (u *runtimeQueueUnit) StartOrVerifyGame(ctx context.Context, alreadyActive bool, emit queueLifecycleTelemetry) error {
 	u.runtime.Log.Info("queue game lifecycle start", "adopt_existing_game", alreadyActive)
 	if alreadyActive {
-		if err := u.runtime.verifyActiveQueueGame(ctx); err == nil {
+		// Ein übernommenes Spiel bleibt in seiner Stadt: der Adopt-Pfad erlaubt
+		// Rogue Encampment und die Heimatstadt des Runs. Dienste am Akt-1-Town-
+		// Graphen (Merc-Rettung, Cow-Restock) lehnt die Readiness danach selbst ab.
+		if err := u.runtime.verifyActiveQueueGame(ctx, true); err == nil {
 			return u.finishVerifiedQueueGame(ctx, true)
 		} else if !isMissingActiveQueueGame(err) {
 			u.runtime.Log.Error("queue game lifecycle start failed", "stage", "active_game_verification", "error", err)
@@ -574,7 +598,7 @@ func (u *runtimeQueueUnit) StartOrVerifyGame(ctx context.Context, alreadyActive 
 		u.runtime.Log.Error("queue game lifecycle start failed", "stage", "start_town_normalization", "start_area_id", fresh.AreaID, "error", err)
 		return &startTownNormalizationError{err: err}
 	}
-	if err := u.runtime.verifyActiveQueueGame(ctx); err != nil {
+	if err := u.runtime.verifyActiveQueueGame(ctx, true); err != nil {
 		u.runtime.Log.Error("queue game lifecycle start failed", "stage", "active_game_verification", "error", err)
 		return err
 	}
@@ -587,6 +611,14 @@ func (u *runtimeQueueUnit) normalizeFreshQueueGame(ctx context.Context, fresh se
 		return err
 	}
 	state := u.runtime.World.Current()
+	if u.runtime.keepsFreshOriginTown(state, fresh.AreaID) {
+		// Der Run startet direkt in seiner Heimatstadt: der Spawn-Egress des
+		// Reise-Schritts übernimmt den Weg zum Wegpunkt, und der doppelte
+		// Umweg über Rogue Encampment entfällt.
+		u.runtime.Log.Info("fresh game keeps run origin town",
+			"run", u.runtime.Config.Session.Run, "act", act, "area_id", fresh.AreaID)
+		return nil
+	}
 	startedAt := time.Now()
 	started := telemetry.Event{
 		Event: telemetry.StartTownNormalizationStarted, Act: string(act), AreaID: uint32(fresh.AreaID),
@@ -696,6 +728,9 @@ func (u *runtimeQueueUnit) rearmRunReadinessForNewGame(alreadyActive bool) {
 	// at the verified new-game boundary so dead-Merc recovery and Cow start
 	// reserve run again without repeating preparation between same-game runs.
 	u.runtime.runReadinessPending = true
+	// The new game restarts the hireling cold-start grace; inheriting the failed
+	// attempt would make an unreadable Merc fail instantly instead of retrying.
+	u.runtime.runReadinessMercSince = time.Time{}
 }
 
 func configuredQueueCharacterSelection(cfg *config.Config, catalog CharacterCatalog) (CharacterSelectionRequest, error) {
@@ -721,7 +756,12 @@ func configuredQueueCharacterSelection(cfg *config.Config, catalog CharacterCata
 }
 
 func (u *runtimeQueueUnit) VerifySameGame(ctx context.Context) error {
-	return u.runtime.verifyActiveQueueGame(ctx)
+	// Ein frisch erzeugtes Spiel darf in Akt 1 oder in der Heimatstadt des Runs
+	// stehen. Beide Startstädte sind gültig: Akt 1 nach dem Town-Handoff einer
+	// Folgerunde, die Heimatstadt bei ausgelassener Akt-1-Normalisierung. Das
+	// übernommene Spiel akzeptiert dieselben Startstädte, damit ein Start aus der
+	// laufenden Stadt nicht erst in die Akt-1-Stadt zurückmuss.
+	return u.runtime.verifyActiveQueueGame(ctx, true)
 }
 
 func (u *runtimeQueueUnit) VerifyProfileSkills(ctx context.Context) SupervisorRunResult {
@@ -761,7 +801,7 @@ func (u *runtimeQueueUnit) RunToTown(ctx context.Context, request SupervisorRunR
 			result = queueRuntimeTerminal(fmt.Errorf("execute queue run: %w", runErr))
 		}
 	} else if taskResult.Outcome == tasks.RunOutcomeSuccess {
-		result = SupervisorRunResult{Disposition: QueueRunAdvance, ExitAuthorization: ExitAuthorizationVerifiedRogueTown}
+		result = SupervisorRunResult{Disposition: QueueRunAdvance, ExitAuthorization: u.successExitAuthorization()}
 	} else {
 		state := world.State{}
 		if u.runtime.World != nil {
@@ -780,12 +820,42 @@ func (u *runtimeQueueUnit) RunToTown(ctx context.Context, request SupervisorRunR
 	return result
 }
 
+// successExitAuthorization liefert die Exit-Freigabe für einen erfolgreichen
+// Lauf. Läufe mit fremder Heimatstadt übergeben und beenden dort; der
+// Speicherbeweis aus Areal, Identität und Seed ersetzt den Akt-1-Zwang, der
+// jede Runde unnötig nach Rogue Encampment führte. Ein unbestätigter Zustand
+// fällt auf die strenge Freigabe zurück, damit der Supervisor den Handoff
+// erneut prüft statt ihn stillschweigend zu überspringen.
+func (u *runtimeQueueUnit) successExitAuthorization() ExitAuthorization {
+	if u == nil || u.runtime == nil || u.runtime.World == nil {
+		return ExitAuthorizationVerifiedRogueTown
+	}
+	return successExitAuthorizationFor(u.runtime.World.Current())
+}
+
+// successExitAuthorizationFor bewertet den Endzustand eines erfolgreichen
+// Laufs. Nur ein bestätigtes In-Game-Areal mit Identität und Seed erlaubt die
+// memory-gated Freigabe; alles andere fällt auf die strenge Rogue-Prüfung
+// zurück.
+func successExitAuthorizationFor(state world.State) ExitAuthorization {
+	if !state.Valid || state.Phase != world.GamePhaseInGame || state.Area.ID == world.None ||
+		!state.Identity.Valid || state.Identity.MapSeed == 0 {
+		return ExitAuthorizationVerifiedRogueTown
+	}
+	if state.Area.ID == world.RogueEncampment {
+		return ExitAuthorizationVerifiedRogueTown
+	}
+	return ExitAuthorizationMemoryGatedCurrentArea
+}
+
 func isMandatoryControlledExit(reason string) bool {
 	return reason == reasonMercenaryDiedDuringRun || reason == "combat_resource_exhausted" || reason == string(tasks.RouteThreatReasonManaRecoveryFailed)
 }
 
 func isDirectCurrentAreaRetry(reason string) bool {
-	return reason == "town_portal_enter_failed" || reason == "cow_return_portal_failed"
+	// A death already rebuilt the world on the next run: the body waits in town
+	// and the same queue index must resume there instead of stopping the session.
+	return reason == "town_portal_enter_failed" || reason == "cow_return_portal_failed" || reason == "player_died"
 }
 
 // classifyFailedQueueRun maps a productive task failure onto a supervisor
@@ -868,6 +938,12 @@ func retryReturnFailureReason(err error) string {
 }
 
 func (u *runtimeQueueUnit) ExitGame(ctx context.Context, result SupervisorRunResult, emit queueLifecycleTelemetry) error {
+	// Ein Fehlschlag klassifiziert seine Freigabe vor der Rettung in die
+	// Heimatstadt. Endet der Lauf stattdessen in seiner fremden Heimatstadt oder
+	// im Feld (letzter Eintrag ohne Stadtportal, Stop nach dem Lauf), passt der
+	// Exit-Besitzer die Freigabe an den belegten Weltzustand an; sonst würde der
+	// Exit auf Akt 1 warten und ablaufen.
+	result.ExitAuthorization = u.resolveExitAuthorization(result.ExitAuthorization)
 	mode, err := offlineExitModeForAuthorization(result.ExitAuthorization)
 	if err != nil {
 		return err
@@ -907,6 +983,28 @@ func (u *runtimeQueueUnit) ExitGame(ctx context.Context, result SupervisorRunRes
 	return nil
 }
 
+// resolveExitAuthorization hebt eine Rogue-Freigabe auf die memory-gated
+// Freigabe an, wenn der Lauf in einem belegten In-Game-Areal endet (Heimatstadt
+// oder Feldareal). Areal, Identität und Seed müssen dabei bestätigt sein; jeder
+// andere Zustand behält die strenge Freigabe, damit der Exit nur bei echten
+// Zweifeln fehlschließt.
+func (u *runtimeQueueUnit) resolveExitAuthorization(authorization ExitAuthorization) ExitAuthorization {
+	if authorization != ExitAuthorizationVerifiedRogueTown || u == nil || u.runtime == nil || u.runtime.World == nil {
+		return authorization
+	}
+	return exitAuthorizationForState(authorization, u.runtime.World.Current())
+}
+
+// exitAuthorizationForState passt eine strenge Freigabe an den belegten
+// Weltzustand an. Nur ein bestätigtes In-Game-Areal außerhalb von Rogue
+// Encampment ersetzt den Akt-1-Zwang.
+func exitAuthorizationForState(authorization ExitAuthorization, state world.State) ExitAuthorization {
+	if authorization != ExitAuthorizationVerifiedRogueTown || !offlineExitContextProven(state) || state.Area.ID == world.RogueEncampment {
+		return authorization
+	}
+	return ExitAuthorizationMemoryGatedCurrentArea
+}
+
 func (u *runtimeQueueUnit) Close() {
 	if u == nil || u.runtime == nil {
 		return
@@ -917,11 +1015,59 @@ func (u *runtimeQueueUnit) Close() {
 	}
 }
 
-func (rt *Runtime) verifyActiveQueueGame(parent context.Context) (err error) {
-	_, err = rt.verifyQueueGame(parent, sessionGameExpectation{
+func (rt *Runtime) verifyActiveQueueGame(parent context.Context, allowOriginTown bool) (err error) {
+	expectation := sessionGameExpectation{
 		Character: rt.Config.Session.Character, GameVersion: rt.Config.Memory.GameVersion, StartArea: world.RogueEncampment,
-	})
+	}
+	if allowOriginTown {
+		if origin := rt.queueOriginTownArea(); origin != world.None && origin != world.RogueEncampment {
+			expectation.AllowedStartAreas = []world.AreaID{world.RogueEncampment, origin}
+		}
+	}
+	_, err = rt.verifyQueueGame(parent, expectation)
 	return err
+}
+
+// queueOriginTownArea löst die Heimatstadt des konfigurierten Runs auf. Akt-1-
+// Runs und unbekannte Runs liefern [world.None], weil ihre Starts weiterhin über
+// Rogue Encampment laufen.
+func (rt *Runtime) queueOriginTownArea() world.AreaID {
+	return queueOriginTownAreaForRun(rt.Config.Session.Run)
+}
+
+func queueOriginTownAreaForRun(runID string) world.AreaID {
+	definition, ok := tasks.DefaultRunRegistry().Definition(tasks.RunID(runID))
+	if !ok {
+		return world.None
+	}
+	area, ok := town.TownAreaForAct(definition.ReturnOrigin)
+	if !ok {
+		return world.None
+	}
+	return area
+}
+
+// keepsFreshOriginTown meldet, ob ein frisch gestartetes Spiel ohne
+// Akt-1-Normalisierung direkt in der Heimatstadt des Runs beginnen darf. Nur
+// diese eine Stadt qualifiziert, und nur solange kein Akt-1-Dienst fällig ist:
+// Merc-Rettung und Cow-Restock brauchen weiterhin den Akt-1-Town-Graphen. Jeder
+// unklare Fall fällt auf die bestehende Normalisierung zurück.
+func (rt *Runtime) keepsFreshOriginTown(state world.State, startArea world.AreaID) bool {
+	origin := rt.queueOriginTownArea()
+	if origin == world.None || startArea != origin {
+		return false
+	}
+	if rt.Config.Session.Run == string(tasks.RunIDCows) {
+		return false
+	}
+	if !state.Valid || state.Phase != world.GamePhaseInGame || !state.Identity.Valid || state.Area.ID != origin {
+		return false
+	}
+	reason, err := rt.runMercenaryPreflight(state.Mercenary)
+	if err != nil || reason != "" {
+		return false
+	}
+	return true
 }
 
 func (rt *Runtime) verifyFreshQueueGame(parent context.Context) (sessionGameVerification, error) {
@@ -1037,11 +1183,11 @@ func queueGameStartDetail(err error) string {
 	}
 	switch {
 	case strings.Contains(msg, "expected in_game"):
-		return "Kein laufendes Spiel im Rogue Encampment. D2R muss im Lager stehen oder auf dem Offline-Charakterbildschirm, damit der Bot das Spiel öffnet."
+		return "Kein laufendes Spiel erkannt. D2R muss im Spiel oder auf dem Offline-Charakterbildschirm stehen, damit der Bot das Spiel öffnet."
 	case strings.Contains(msg, "character mismatch"):
 		return "Im Spiel ist ein anderer Charakter aktiv als die bestätigte Auswahl."
 	case strings.Contains(msg, "start area mismatch"):
-		return "Das Spiel muss im Rogue Encampment stehen, bevor die Queue startet."
+		return "Das Spiel muss in Akt 1 oder in der Startstadt des Runs stehen, bevor die Queue startet."
 	case strings.Contains(msg, "blocked by open UI"):
 		return "Schließe Inventar, Händler und andere Fenster, bevor die Queue startet."
 	case strings.Contains(msg, "offline players"):
@@ -1053,7 +1199,7 @@ func queueGameStartDetail(err error) string {
 	case strings.Contains(msg, "hotkey"):
 		return "Die Tastatursteuerung konnte nicht sicher gestartet werden."
 	case errors.Is(err, context.DeadlineExceeded) || strings.Contains(msg, "context deadline exceeded"):
-		return "Das Spiel im Rogue Encampment wurde nicht rechtzeitig bestätigt."
+		return "Das Spiel wurde nicht rechtzeitig bestätigt."
 	default:
 		return "Das Spiel konnte nicht sicher gestartet werden."
 	}

@@ -11,6 +11,10 @@ import (
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
+// cityKeyCode ist der Schlüsseltyp aus `misc.txt` (Zeile `key`). Er bleibt
+// bewusst im Inventar und wird nie in die Truhe übertragen.
+const cityKeyCode = "key"
+
 // StashConfig controls personal-inventory coordinates and Memory verification timeouts.
 type StashConfig struct {
 	MaxRetries     int
@@ -202,6 +206,16 @@ func (e *StashExecutor) TickClose(state world.State, now time.Time) StashResult 
 	return StashResult{Status: StashPending}
 }
 
+// HasCandidates meldet, ob das Inventar übertragbare Keep-Ziele enthält.
+// Ein unsicherer Inventar-Grid gilt konservativ als "kein Backlog".
+func (e *StashExecutor) HasCandidates(state world.State) bool {
+	if e == nil {
+		return false
+	}
+	items, ok := e.candidates(state)
+	return ok && len(items) > 0
+}
+
 func (e *StashExecutor) candidates(state world.State) ([]world.Item, bool) {
 	items := state.InventoryItems()
 	if NewInventoryGrid(e.filter.inventoryLock, items).Capacity().Unsafe {
@@ -209,6 +223,9 @@ func (e *StashExecutor) candidates(state world.State) ([]world.Item, bool) {
 	}
 	out := make([]world.Item, 0)
 	for _, item := range items {
+		if item.Code == cityKeyCode {
+			continue
+		}
 		result := e.filter.evaluate(item)
 		if result.Matched && result.Action == ActionKeep && !RequiresIdentificationForKeep(item) && stashEligible(e.filter.inventoryLock, item) {
 			out = append(out, item)

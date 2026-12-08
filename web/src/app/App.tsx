@@ -25,6 +25,35 @@ import { LanguageSwitcher } from "./LanguageSwitcher";
 import { useTranslation } from "react-i18next";
 import { presentApiError, presentDifficultyName, presentProblem, presentRunName } from "../i18n/presenters";
 const editableStates = new Set(["idle", "idle_in_game", "stopped_error"]);
+// Nach dem Charakter-Apply löst der Supervisor die Fensterbindung und der
+// passive Monitor bestätigt das Spiel erst wieder im nächsten Poll. Der Start
+// wartet deshalb begrenzt auf einen übernehmbaren Snapshot statt mit einem
+// veralteten Status zu starten.
+const adoptableGameWaitMs = 12000;
+const adoptableGamePollMs = 400;
+
+function isAdoptableGame(snapshot: StatusDTO) {
+  return snapshot.state === "idle_in_game" && snapshot.d2r.state === "attached"
+    && snapshot.world.valid && snapshot.world.phase === "in_game";
+}
+
+// Das Warten endet mit dem Abbruchsignal: nach dem Unmount darf kein Poll
+// weiterlaufen und die Bewertung des Status nicht mehr passieren.
+async function waitForAdoptableGame(signal: AbortSignal): Promise<StatusDTO | null> {
+  const deadline = Date.now() + adoptableGameWaitMs;
+  while (!signal.aborted) {
+    const snapshot = await getStatus().catch(() => null);
+    if (signal.aborted) return null;
+    if (snapshot && isAdoptableGame(snapshot)) return snapshot;
+    if (Date.now() >= deadline) return null;
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, adoptableGamePollMs);
+      signal.addEventListener("abort", () => { clearTimeout(timer); resolve(); }, { once: true });
+    });
+  }
+  return null;
+}
+
 const navigation = [
   { target: "dashboard", icon: LayoutDashboard },
   { target: "routes", icon: Map },
@@ -69,6 +98,9 @@ function CoreApp() {
   const [applying, setApplying] = useState(false);
   const [commandPending, setCommandPending] = useState(false);
   const commandLock = useRef(false);
+  const autoStartAbort = useRef<AbortController | null>(null);
+
+  useEffect(() => () => autoStartAbort.current?.abort(), []);
   const [error, setError] = useState("");
   const [selectionError, setSelectionError] = useState("");
   const [queueError, setQueueError] = useState("");
@@ -172,7 +204,7 @@ function CoreApp() {
   useEffect(() => {
     consumeBootstrapToken();
     const controller = new AbortController();
-    let disconnect = () => {};
+    let disconnect = () => { };
     let refreshing = false;
     let refreshPending = false;
 
@@ -260,7 +292,7 @@ function CoreApp() {
     if (next) setSessionSummary(next);
   }, [status]);
 
-  const refreshAfterCommand = async () => {
+  const loadDashboardState = async () => {
     const [nextStatus, nextCatalog, nextWorkflow, nextSettings] = await Promise.all([
       getStatus(),
       getCatalog(),
@@ -271,6 +303,38 @@ function CoreApp() {
     setCatalog(nextCatalog);
     setRouteWorkflow(nextWorkflow);
     setOperatorSettings(nextSettings);
+    return { status: nextStatus, catalog: nextCatalog };
+  };
+
+  const refreshAfterCommand = async () => {
+    await loadDashboardState();
+  };
+
+  // Startet eine Queue mit derselben Vorabprüfung wie der manuelle Start; die
+  // Warnung zum Inventarlayout bleibt damit auch beim automatischen Start sichtbar.
+  const startEntries = async (entries: string[], name: string, difficultyValue: string, revision: number, generation: number) => {
+    setQueueWarning("");
+    const validation = await validateQueue(entries, name, difficultyValue, revision);
+    if ((validation.warnings ?? []).includes("inventory_layout_unsuitable_for_cows")) {
+      setQueueWarning(t("app.inventoryWarning"));
+    }
+    await startQueue(entries, name, difficultyValue, revision, generation);
+  };
+
+  // Ein konfigurierter Queue startet direkt nach dem Apply: der Charakter steht
+  // bereits in seiner Stadt, ein zweiter Klick auf Start wäre nur Wartezeit.
+  // Ohne Queue-Einträge bleibt es beim reinen Anwenden der Auswahl.
+  const autoStartQueue = async (name: string, difficultyValue: string, revision: number) => {
+    autoStartAbort.current?.abort();
+    const controller = new AbortController();
+    autoStartAbort.current = controller;
+    const ready = await waitForAdoptableGame(controller.signal);
+    if (!ready || controller.signal.aborted) return;
+    const entries = ready.queue.default_entries;
+    if (entries.length === 0) return;
+    await runCommand(async () => {
+      await startEntries(entries, name, difficultyValue, revision, ready.generation);
+    });
   };
 
   const applyPreview = async (selectionPreview: SelectionPreviewDTO) => {
@@ -279,9 +343,13 @@ function CoreApp() {
     setSelectionError("");
     try {
       await applySelection(selectionPreview.character, selectionPreview.new_difficulty, catalog.revision, status.generation, selectionPreview.confirmation_token);
-      await refreshAfterCommand();
+      const refreshed = await loadDashboardState();
       appSelection.confirm({ character: selectionPreview.character, difficulty: selectionPreview.new_difficulty });
       setPreview(null);
+      // Die Auswahl ist angewendet; der Start darf die Bedienung nicht für die
+      // Dauer des Adopt-Wartens sperren.
+      setApplying(false);
+      await autoStartQueue(selectionPreview.character, selectionPreview.new_difficulty, refreshed.catalog.revision);
     } catch (reason: unknown) {
       setSelectionError(selectionErrorText(reason, t));
     } finally {
@@ -329,12 +397,7 @@ function CoreApp() {
     const entries = configuredQueue;
     if (entries.length === 0) return;
     await runCommand(async () => {
-      setQueueWarning("");
-      const validation = await validateQueue(entries, status.selection.character!, status.selection.difficulty!, catalog.revision);
-      if ((validation.warnings ?? []).includes("inventory_layout_unsuitable_for_cows")) {
-        setQueueWarning(t("app.inventoryWarning"));
-      }
-      await startQueue(entries, status.selection.character!, status.selection.difficulty!, catalog.revision, status.generation);
+      await startEntries(entries, status.selection.character!, status.selection.difficulty!, catalog.revision, status.generation);
     });
   };
 
@@ -393,90 +456,90 @@ function CoreApp() {
 
   return (
     <AppSelectionProvider value={appSelection}>
-    <div className="app-shell">
-      <aside className="sidebar">
-        <a className="brand" href="#dashboard" aria-label={t("sidebar.brandDashboard")}>
-          <img src="./portal-mark.png" alt="" width="46" height="46" />
-          <span><strong>D2R Offline</strong><small>Farming Bot</small></span>
-        </a>
-        <nav className="main-navigation" aria-label={t("sidebar.mainNavigation")}>
-          {navigation.map(({ target: itemTarget, icon: Icon }) => <a key={itemTarget} href={`#${itemTarget}`} aria-current={target === itemTarget ? "page" : undefined}><Icon aria-hidden="true" size={19} /><span>{t(`navigation.${itemTarget}`)}</span></a>)}
-        </nav>
-        {/* Auf der Einstellungsseite übernimmt die Charakterleiste Auswahl und Schwierigkeit; der Shell-Kontext entfällt dort. */}
-        {target !== "settings" && <div className="sidebar-context">
-          <strong>{t("sidebar.selectedCharacter")}</strong>
-          <label>{t("sidebar.character")}<select value={character} onChange={(event) => {
-            const next = event.target.value;
-            selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty);
-          }} disabled={effectiveSelectionLocked}>{catalog?.characters.filter((entry) => entry.selectable).map((entry) => <option key={entry.slug} value={entry.name}>{entry.name}{entry.selectable ? "" : ` – ${t("sidebar.unavailable")}`}</option>)}</select></label>
-          <label>{t("sidebar.difficulty")}<select value={difficulty} onChange={(event) => selectDifficulty(event.target.value)} disabled={effectiveSelectionLocked}>{catalog?.difficulties.map((entry) => <option key={entry.id} value={entry.id}>{presentDifficultyName(entry.id, t)}</option>)}</select></label>
-          {sessionSelectionLocked && <small>{t("sidebar.lockedDuringSession")}</small>}
-          {!sessionSelectionLocked && confirmedSelection && !draftDiffers && <small className="sidebar-context-confirmed">{t("sidebar.activeInD2R")}</small>}
-          {draftDiffers && <small className="sidebar-context-pending">{t("sidebar.notActiveInD2R")}</small>}
-        </div>}
-        {!onboardingOpen && catalog && status && <CharacterUnlock catalog={catalog} status={status}
-          lockedReason={settingsDirty ? t("characters.unlockUnsaved") : selectionLocked || routeWorkflowBusy ? t("characters.unlockSession") : liveLocked || inputNotReady ? t("characters.unlockInput") : ""}
-          onChanged={async () => { await refreshAfterCommand(); setUnlockRevision((revision) => revision + 1); }}
-          onConfigure={(name) => { selectCharacter(name, storedCharacterSettings(operatorSettings, catalog, name)?.last_difficulty); window.location.hash = "settings"; }} />}
-        <div className="sidebar-meta">
-          <LanguageSwitcher />
-          <StatusBadge tone={connection === "connected" ? "success" : "danger"} icon={connection === "connected" ? Wifi : WifiOff}>{t(connection === "connected" ? "sidebar.connected" : connection === "connecting" ? "sidebar.connecting" : "sidebar.disconnected")}</StatusBadge>
-          {updateAvailable && <a href="#settings" aria-label={t("sidebar.updateAvailableAria")}><StatusBadge tone="warning" icon={CircleArrowUp}>{t("sidebar.updateAvailable")}</StatusBadge></a>}
-          <small>{t("sidebar.version", { version: status?.app_version ?? "–" })}</small>
-        </div>
-      </aside>
+      <div className="app-shell">
+        <aside className="sidebar">
+          <a className="brand" href="#dashboard" aria-label={t("sidebar.brandDashboard")}>
+            <img src="./portal-mark.png" alt="" width="46" height="46" />
+            <span><strong>D2R Offline</strong><small>Farming Bot</small></span>
+          </a>
+          <nav className="main-navigation" aria-label={t("sidebar.mainNavigation")}>
+            {navigation.map(({ target: itemTarget, icon: Icon }) => <a key={itemTarget} href={`#${itemTarget}`} aria-current={target === itemTarget ? "page" : undefined}><Icon aria-hidden="true" size={19} /><span>{t(`navigation.${itemTarget}`)}</span></a>)}
+          </nav>
+          {/* Auf der Einstellungsseite übernimmt die Charakterleiste Auswahl und Schwierigkeit; der Shell-Kontext entfällt dort. */}
+          {target !== "settings" && <div className="sidebar-context">
+            <strong>{t("sidebar.selectedCharacter")}</strong>
+            <label>{t("sidebar.character")}<select value={character} onChange={(event) => {
+              const next = event.target.value;
+              selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty);
+            }} disabled={effectiveSelectionLocked}>{catalog?.characters.filter((entry) => entry.selectable).map((entry) => <option key={entry.slug} value={entry.name}>{entry.name}{entry.selectable ? "" : ` – ${t("sidebar.unavailable")}`}</option>)}</select></label>
+            <label>{t("sidebar.difficulty")}<select value={difficulty} onChange={(event) => selectDifficulty(event.target.value)} disabled={effectiveSelectionLocked}>{catalog?.difficulties.map((entry) => <option key={entry.id} value={entry.id}>{presentDifficultyName(entry.id, t)}</option>)}</select></label>
+            {sessionSelectionLocked && <small>{t("sidebar.lockedDuringSession")}</small>}
+            {!sessionSelectionLocked && confirmedSelection && !draftDiffers && <small className="sidebar-context-confirmed">{t("sidebar.activeInD2R")}</small>}
+            {draftDiffers && <small className="sidebar-context-pending">{t("sidebar.notActiveInD2R")}</small>}
+          </div>}
+          {!onboardingOpen && catalog && status && <CharacterUnlock catalog={catalog} status={status}
+            lockedReason={settingsDirty ? t("characters.unlockUnsaved") : selectionLocked || routeWorkflowBusy ? t("characters.unlockSession") : liveLocked || inputNotReady ? t("characters.unlockInput") : ""}
+            onChanged={async () => { await refreshAfterCommand(); setUnlockRevision((revision) => revision + 1); }}
+            onConfigure={(name) => { selectCharacter(name, storedCharacterSettings(operatorSettings, catalog, name)?.last_difficulty); window.location.hash = "settings"; }} />}
+          <div className="sidebar-meta">
+            <LanguageSwitcher />
+            <StatusBadge tone={connection === "connected" ? "success" : "danger"} icon={connection === "connected" ? Wifi : WifiOff}>{t(connection === "connected" ? "sidebar.connected" : connection === "connecting" ? "sidebar.connecting" : "sidebar.disconnected")}</StatusBadge>
+            {updateAvailable && <a href="#settings" aria-label={t("sidebar.updateAvailableAria")}><StatusBadge tone="warning" icon={CircleArrowUp}>{t("sidebar.updateAvailable")}</StatusBadge></a>}
+            <small>{t("sidebar.version", { version: status?.app_version ?? "–" })}</small>
+          </div>
+        </aside>
 
-      <main ref={contentRef} id="app-content" className="app-content" tabIndex={-1}>
-        {onboardingOpen && status && catalog && <OnboardingFeature status={status} catalog={catalog} initialStep={onboardingStep} onRefresh={refreshAfterCommand} onClose={() => { setRouteOpenedFromOnboarding(false); setOnboardingOpen(false); }} onOpenRoutes={openRoutes} />}
-        {!onboardingOpen && <>{target === "dashboard" && <DashboardFeature
-          historyRefreshKey={historyRefreshKey}
-          status={status}
-          catalog={catalog}
-          connection={connection}
-          error={error}
-          selectionError={selectionError}
-          character={character}
-          difficulty={difficulty}
-          confirmedDifficultyLabel={confirmedDifficultyLabel}
-          appDifficultyLabel={appDifficultyLabel}
-          draftDiffers={draftDiffers}
-          selectionNeedsApply={selectionNeedsApply}
-          needsFirstRoute={needsFirstRoute}
-          liveLocked={liveLocked}
-          compatibilityState={compatibilityState}
-          selectionRuns={selectionRuns}
-          configuredQueue={configuredQueue}
-          queueStartLocked={queueStartLocked}
-          selectionApplyLocked={selectionApplyLocked}
-          applying={applying}
-          commandPending={commandPending}
-          hotkeys={{
-            pause: operatorSettings?.input.pause_hotkey ?? "Pause",
-            stopAfterRun: operatorSettings?.input.stop_after_run_hotkey ?? "F10",
-            emergencyStop: operatorSettings?.input.emergency_stop_hotkey ?? "F11",
-          }}
-          startFailureText={startFailureText}
-          queueWarning={queueWarning}
-          inputNotReady={inputNotReady}
-          routeWorkflowBusy={routeWorkflowBusy}
-          onOpenRoutes={openRoutes}
-          onRefresh={refreshAfterCommand}
-          onApplySelection={() => void submitSelection()}
-          onStartQueue={() => void submitQueue()}
-          onResumeQueue={() => void submitResume()}
-        />}
+        <main ref={contentRef} id="app-content" className="app-content" tabIndex={-1}>
+          {onboardingOpen && status && catalog && <OnboardingFeature status={status} catalog={catalog} initialStep={onboardingStep} onRefresh={refreshAfterCommand} onClose={() => { setRouteOpenedFromOnboarding(false); setOnboardingOpen(false); }} onOpenRoutes={openRoutes} />}
+          {!onboardingOpen && <>{target === "dashboard" && <DashboardFeature
+            historyRefreshKey={historyRefreshKey}
+            status={status}
+            catalog={catalog}
+            connection={connection}
+            error={error}
+            selectionError={selectionError}
+            character={character}
+            difficulty={difficulty}
+            confirmedDifficultyLabel={confirmedDifficultyLabel}
+            appDifficultyLabel={appDifficultyLabel}
+            draftDiffers={draftDiffers}
+            selectionNeedsApply={selectionNeedsApply}
+            needsFirstRoute={needsFirstRoute}
+            liveLocked={liveLocked}
+            compatibilityState={compatibilityState}
+            selectionRuns={selectionRuns}
+            configuredQueue={configuredQueue}
+            queueStartLocked={queueStartLocked}
+            selectionApplyLocked={selectionApplyLocked}
+            applying={applying}
+            commandPending={commandPending}
+            hotkeys={{
+              pause: operatorSettings?.input.pause_hotkey ?? "Pause",
+              stopAfterRun: operatorSettings?.input.stop_after_run_hotkey ?? "F10",
+              emergencyStop: operatorSettings?.input.emergency_stop_hotkey ?? "F11",
+            }}
+            startFailureText={startFailureText}
+            queueWarning={queueWarning}
+            inputNotReady={inputNotReady}
+            routeWorkflowBusy={routeWorkflowBusy}
+            onOpenRoutes={openRoutes}
+            onRefresh={refreshAfterCommand}
+            onApplySelection={() => void submitSelection()}
+            onStartQueue={() => void submitQueue()}
+            onResumeQueue={() => void submitResume()}
+          />}
 
-        {target === "routes" && <>{liveLocked && <StateMessage kind="error" title={t("app.routesLockedTitle")}>{t("app.routesLockedDetail")}</StateMessage>}<RouteFeature selectedDifficulty={difficulty} characters={catalog?.characters.map((entry) => entry.name) ?? []} selectedCharacter={character} onSelectedCharacterChange={(next) => selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty)} refreshKey={routeRefreshKey} liveLocked={liveLocked} preferredRecordingRun={routeOpenedFromOnboarding ? preferredRecordingRun : ""} onReturnToOnboarding={routeOpenedFromOnboarding ? returnToOnboarding : undefined} /></>}
-        {target === "pickit" && <PickitFeature characters={catalog?.characters.map((entry) => entry.name) ?? []} selectedCharacter={character} onSelectedCharacterChange={(next) => selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty)} runs={catalog?.runs.map((entry) => entry.run_id) ?? []} locked={!!status && !editableStates.has(status.state)} refreshKey={pickitRefreshKey} />}
-        {target === "history" && <><PageHeader eyebrow={t("app.historyEyebrow")} title={t("navigation.history")} description={t("app.historyDescription")} /><HistoryFeature characters={catalog?.characters.map((entry) => entry.name) ?? []} selectedCharacter={character} selectedDifficulty={difficulty} onSelectedCharacterChange={(next) => selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty)} onSelectedDifficultyChange={selectDifficulty} runs={catalog?.runs.map((entry) => entry.run_id) ?? []} refreshKey={historyRefreshKey} /></>}
-        {target === "settings" && <><PageHeader compact title={t("navigation.settings")} /><SettingsFeature key={unlockRevision} generation={status?.generation ?? 0} coreState={status?.state ?? ""} status={status} characters={catalog?.characters.map((entry) => entry.slug) ?? []} selectedCharacter={catalog?.characters.find((entry) => entry.name === character)?.slug ?? ""} onSelectedCharacterChange={(slug) => { const next = catalog?.characters.find((entry) => entry.slug === slug)?.name; if (next) selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty); }} catalog={catalog} runs={catalog?.runs.map((entry) => ({ id: entry.run_id, label: presentRunName(entry.run_id, t), status: entry.status, reasons: entry.reasons, routeCombat: entry.route_combat })) ?? []} events={events} onOpenOnboarding={() => { setOnboardingStep(0); setOnboardingOpen(true); }} onSettingsApplied={() => { void refreshAfterCommand(); }} onHistoryDeleted={() => setHistoryRefreshKey((value) => value + 1)} onDirtyChange={setSettingsDirty} /></>}
-        </>}
-      </main>
+            {target === "routes" && <>{liveLocked && <StateMessage kind="error" title={t("app.routesLockedTitle")}>{t("app.routesLockedDetail")}</StateMessage>}<RouteFeature selectedDifficulty={difficulty} characters={catalog?.characters.map((entry) => entry.name) ?? []} selectedCharacter={character} onSelectedCharacterChange={(next) => selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty)} refreshKey={routeRefreshKey} liveLocked={liveLocked} preferredRecordingRun={routeOpenedFromOnboarding ? preferredRecordingRun : ""} onReturnToOnboarding={routeOpenedFromOnboarding ? returnToOnboarding : undefined} /></>}
+            {target === "pickit" && <PickitFeature characters={catalog?.characters.map((entry) => entry.name) ?? []} selectedCharacter={character} onSelectedCharacterChange={(next) => selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty)} runs={catalog?.runs.map((entry) => entry.run_id) ?? []} locked={!!status && !editableStates.has(status.state)} refreshKey={pickitRefreshKey} />}
+            {target === "history" && <><PageHeader eyebrow={t("app.historyEyebrow")} title={t("navigation.history")} description={t("app.historyDescription")} /><HistoryFeature characters={catalog?.characters.map((entry) => entry.name) ?? []} selectedCharacter={character} selectedDifficulty={difficulty} onSelectedCharacterChange={(next) => selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty)} onSelectedDifficultyChange={selectDifficulty} runs={catalog?.runs.map((entry) => entry.run_id) ?? []} refreshKey={historyRefreshKey} /></>}
+            {target === "settings" && <><PageHeader compact title={t("navigation.settings")} /><SettingsFeature key={unlockRevision} generation={status?.generation ?? 0} coreState={status?.state ?? ""} status={status} characters={catalog?.characters.map((entry) => entry.slug) ?? []} selectedCharacter={catalog?.characters.find((entry) => entry.name === character)?.slug ?? ""} onSelectedCharacterChange={(slug) => { const next = catalog?.characters.find((entry) => entry.slug === slug)?.name; if (next) selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty); }} catalog={catalog} runs={catalog?.runs.map((entry) => ({ id: entry.run_id, label: presentRunName(entry.run_id, t), status: entry.status, reasons: entry.reasons, routeCombat: entry.route_combat })) ?? []} events={events} onOpenOnboarding={() => { setOnboardingStep(0); setOnboardingOpen(true); }} onSettingsApplied={() => { void refreshAfterCommand(); }} onHistoryDeleted={() => setHistoryRefreshKey((value) => value + 1)} onDirtyChange={setSettingsDirty} /></>}
+          </>}
+        </main>
 
-      {preview && <Dialog title={t("app.routeInvalidationTitle")} onClose={() => !applying && setPreview(null)}><p>{t("app.routeInvalidationIntro", { oldDifficulty: preview.old_difficulty || t("app.unconfirmed"), newDifficulty: preview.new_difficulty })}</p><ul>{preview.affected_routes.map((route) => <li key={route}>{route}</li>)}</ul><p>{t("app.routeInvalidationDetail")}</p><div className="modal-actions"><Button variant="secondary" onClick={() => setPreview(null)} disabled={applying}>{t("common.cancel")}</Button><Button onClick={() => void applyPreview(preview)} disabled={applying}>{t(applying ? "app.applying" : "app.confirmApply")}</Button></div></Dialog>}
-      {pendingNav && <Dialog title={t("app.unsavedTitle")} onClose={() => setPendingNav(null)}><p>{t("app.unsavedDetail")}</p><div className="modal-actions"><Button variant="secondary" onClick={() => setPendingNav(null)}>{t("app.returnToSettings")}</Button><Button variant="danger" onClick={discardSettingsAndNavigate}>{t("app.discardChanges")}</Button></div></Dialog>}
-      {sessionSummary && <SessionSummaryDialog sessionID={sessionSummary.sessionID} durationMs={sessionSummary.durationMs} refreshKey={historyRefreshKey} onClose={() => { setSessionSummary(null); setHistoryRefreshKey((value) => value + 1); }} />}
-    </div>
+        {preview && <Dialog title={t("app.routeInvalidationTitle")} onClose={() => !applying && setPreview(null)}><p>{t("app.routeInvalidationIntro", { oldDifficulty: preview.old_difficulty || t("app.unconfirmed"), newDifficulty: preview.new_difficulty })}</p><ul>{preview.affected_routes.map((route) => <li key={route}>{route}</li>)}</ul><p>{t("app.routeInvalidationDetail")}</p><div className="modal-actions"><Button variant="secondary" onClick={() => setPreview(null)} disabled={applying}>{t("common.cancel")}</Button><Button onClick={() => void applyPreview(preview)} disabled={applying}>{t(applying ? "app.applying" : "app.confirmApply")}</Button></div></Dialog>}
+        {pendingNav && <Dialog title={t("app.unsavedTitle")} onClose={() => setPendingNav(null)}><p>{t("app.unsavedDetail")}</p><div className="modal-actions"><Button variant="secondary" onClick={() => setPendingNav(null)}>{t("app.returnToSettings")}</Button><Button variant="danger" onClick={discardSettingsAndNavigate}>{t("app.discardChanges")}</Button></div></Dialog>}
+        {sessionSummary && <SessionSummaryDialog sessionID={sessionSummary.sessionID} durationMs={sessionSummary.durationMs} refreshKey={historyRefreshKey} onClose={() => { setSessionSummary(null); setHistoryRefreshKey((value) => value + 1); }} />}
+      </div>
     </AppSelectionProvider>
   );
 }

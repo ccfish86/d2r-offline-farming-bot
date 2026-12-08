@@ -839,3 +839,42 @@ func playerIsZero(p Player) bool {
 		p.LeftSkillID == 0 && p.RightSkillID == 0 &&
 		len(p.SkillsKnown) == 0 && !p.SkillsComplete && p.SkillsIncompleteReason == ""
 }
+
+// TestFromSnapshotMapsPlayerDeathAndCorpses deckt die Todes-/Leichen-Projektion
+// ab: eine leere Lebenskugel setzt Player.Dead, eine vollständige Leichenliste
+// wird gemappt und NearestPlayerCorpse bleibt bei unvollständiger Liste
+// fail-closed.
+func TestFromSnapshotMapsPlayerDeathAndCorpses(t *testing.T) {
+	snap := validSnapshot()
+	snap.HP = 0
+	snap.MaxHP = 125
+	snap.PlayerCorpsesComplete = true
+	snap.PlayerCorpses = []memory.PlayerCorpseUnit{{UnitID: 4242, PosX: 100, PosY: 200}}
+	state := FromSnapshot(snap)
+
+	if !state.Player.Dead {
+		t.Fatal("Player.Dead not mapped from zero life")
+	}
+	if !state.PlayerCorpsesComplete || len(state.PlayerCorpses) != 1 {
+		t.Fatalf("PlayerCorpses = %+v complete=%v, want one corpse", state.PlayerCorpses, state.PlayerCorpsesComplete)
+	}
+	corpse := state.PlayerCorpses[0]
+	if corpse.UnitID != 4242 || corpse.Position.X != 100 || corpse.Position.Y != 200 {
+		t.Fatalf("corpse = %+v, want unit 4242 at (100,200)", corpse)
+	}
+	if nearest, ok := state.NearestPlayerCorpse(); !ok || nearest.UnitID != 4242 {
+		t.Fatalf("NearestPlayerCorpse = %+v ok=%v, want unit 4242", nearest, ok)
+	}
+
+	// A complete projection without a body must not report one.
+	snap.PlayerCorpses = nil
+	if _, ok := FromSnapshot(snap).NearestPlayerCorpse(); ok {
+		t.Fatal("NearestPlayerCorpse reported a body for an empty complete projection")
+	}
+	// An incomplete walk must stay fail-closed even with a listed body.
+	snap.PlayerCorpsesComplete = false
+	snap.PlayerCorpses = []memory.PlayerCorpseUnit{{UnitID: 4242, PosX: 100, PosY: 200}}
+	if _, ok := FromSnapshot(snap).NearestPlayerCorpse(); ok {
+		t.Fatal("NearestPlayerCorpse reported a body from an incomplete projection")
+	}
+}

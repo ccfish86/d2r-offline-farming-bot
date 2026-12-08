@@ -3,6 +3,7 @@ package tasks
 import (
 	"context"
 	"fmt"
+	"math"
 	"testing"
 	"time"
 
@@ -74,9 +75,10 @@ func (f *hoverFailChestOperate) OperateRangeTiles() float64 { return 0 }
 func (f *hoverFailChestOperate) Reset()                     {}
 
 type sequencedChestOperate struct {
-	world   *world.State
-	results []ChestOperateResult
-	ticks   int
+	world      *world.State
+	results    []ChestOperateResult
+	ticks      int
+	rangeTiles float64
 }
 
 func (f *sequencedChestOperate) Tick(_ world.State, target world.Object, _ float64) ChestOperateResult {
@@ -96,7 +98,7 @@ func (f *sequencedChestOperate) Tick(_ world.State, target world.Object, _ float
 	return res
 }
 
-func (f *sequencedChestOperate) OperateRangeTiles() float64 { return 0 }
+func (f *sequencedChestOperate) OperateRangeTiles() float64 { return f.rangeTiles }
 func (f *sequencedChestOperate) Reset()                     {}
 
 // rangedChestOperate reports a raised operate range, e.g. sorceress Telekinesis.
@@ -216,6 +218,22 @@ func clickCounts(clicks []uint32) map[uint32]int {
 	return out
 }
 
+// recordingTeleportCombat merkt sich jedes Teleportziel, damit Tests die
+// Ausweichrichtung statt nur der Endposition prüfen können.
+type recordingTeleportCombat struct {
+	mockCombatActions
+	state   *world.State
+	targets []world.Position
+}
+
+func (c *recordingTeleportCombat) TeleportToward(_ time.Time, _ world.Player, target world.Position, _ float64) (bool, error) {
+	c.targets = append(c.targets, target)
+	if c.state != nil {
+		c.state.Player.Position = target
+	}
+	return true, nil
+}
+
 func lowerKurastSweepState(objects []world.Object, keys int) world.State {
 	state := world.State{
 		Valid:   true,
@@ -231,6 +249,19 @@ func lowerKurastSweepState(objects []world.Object, keys int) world.State {
 		}}
 	}
 	return state
+}
+
+// lowerKurastClearDefinition liefert die Lower-Kurast-Definition ohne
+// Ausweichpolitik, damit die gemeinsame, profilfundierte Blocker-Bereinigung
+// weiterhin getestet bleibt. Der ausgelieferte Lauf weicht stattdessen aus.
+func lowerKurastClearDefinition(t *testing.T) RunDefinition {
+	t.Helper()
+	definition, ok := DefaultRunRegistry().Definition(RunIDLowerKurast)
+	if !ok {
+		t.Fatal("lower-kurast definition missing")
+	}
+	definition.EvadeChestBlockers = false
+	return definition
 }
 
 func TestChestSweepFailsWhenNoSuperChestVisible(t *testing.T) {
@@ -412,7 +443,7 @@ func TestChestSweepWaitsAndScansAfterEveryOperatedObject(t *testing.T) {
 }
 
 func TestChestSweepClearsObservedMonsterBlockerThenRetriesObject(t *testing.T) {
-	definition, _ := DefaultRunRegistry().Definition(RunIDLowerKurast)
+	definition := lowerKurastClearDefinition(t)
 	pipeline := &runPipeline{definition: definition}
 	state := lowerKurastSweepState([]world.Object{
 		closedObject(world.JungleChest2ID, world.ObjectKindSuperChest, 126, 5027, 3012),
@@ -490,7 +521,7 @@ func TestChestSweepDoesNotClearWithoutLocalMonsterEvidence(t *testing.T) {
 }
 
 func TestChestSweepClearsNearestHostileWhenHoveredUnitIsMissing(t *testing.T) {
-	definition, _ := DefaultRunRegistry().Definition(RunIDLowerKurast)
+	definition := lowerKurastClearDefinition(t)
 	pipeline := &runPipeline{definition: definition}
 	rack := closedObject(world.ArmorStand1ID, world.ObjectKindRack, 127, 5012, 2983)
 	rack.Mode = world.ObjectModeOpened
@@ -577,7 +608,7 @@ func TestChestSweepSkipsWhenHoveredMonsterHasNoLivingHostileNearby(t *testing.T)
 }
 
 func TestChestSweepClearsLootHoverBlockerThenRetriesPickup(t *testing.T) {
-	definition, _ := DefaultRunRegistry().Definition(RunIDLowerKurast)
+	definition := lowerKurastClearDefinition(t)
 	pipeline := &runPipeline{definition: definition}
 	rack := closedObject(world.ArmorStand1ID, world.ObjectKindRack, 127, 5012, 2983)
 	rack.Mode = world.ObjectModeOpened
@@ -719,7 +750,7 @@ func TestChestSweepDoesNotLoopLeftoverHoverMissForever(t *testing.T) {
 }
 
 func TestChestSweepPersistentBlockerClearIsBoundedAndRetriesOnce(t *testing.T) {
-	definition, _ := DefaultRunRegistry().Definition(RunIDLowerKurast)
+	definition := lowerKurastClearDefinition(t)
 	pipeline := &runPipeline{definition: definition}
 	rack := closedObject(world.ArmorStand1ID, world.ObjectKindRack, 127, 5012, 2983)
 	rack.Mode = world.ObjectModeOpened
@@ -759,8 +790,8 @@ func TestChestSweepPersistentBlockerClearIsBoundedAndRetriesOnce(t *testing.T) {
 	}
 }
 
-func TestLowerKurastBlockerClearHoldsRoute(t *testing.T) {
-	definition, _ := DefaultRunRegistry().Definition(RunIDLowerKurast)
+func TestChestBlockerClearHoldsRoute(t *testing.T) {
+	definition := lowerKurastClearDefinition(t)
 	state := lowerKurastSweepState([]world.Object{
 		closedObject(world.JungleChest2ID, world.ObjectKindSuperChest, 126, 5027, 3012),
 		closedObject(world.ArmorStand1ID, world.ObjectKindRack, 127, 5012, 2983),
@@ -786,6 +817,127 @@ func TestLowerKurastBlockerClearHoldsRoute(t *testing.T) {
 	}
 	if clear.ticks != 1 || route.tickCalls != 0 || route.holdCalls != 3 {
 		t.Fatalf("clear=%d route ticks/holds=%d/%d", clear.ticks, route.tickCalls, route.holdCalls)
+	}
+}
+
+// TestLowerKurastEvadesBlockersWithoutStartingCombat deckt die ausgelieferte
+// LK-Politik ab: Ein blockierender Hover beendet den Gegenstand mit einem
+// Ausweich-Teleport; es fällt kein einziger Kampfinput.
+func TestLowerKurastEvadesBlockersWithoutStartingCombat(t *testing.T) {
+	definition, _ := DefaultRunRegistry().Definition(RunIDLowerKurast)
+	if !definition.EvadeChestBlockers {
+		t.Fatal("Lower Kurast must declare EvadeChestBlockers")
+	}
+	pipeline := &runPipeline{definition: definition}
+	state := lowerKurastSweepState([]world.Object{
+		closedObject(world.JungleChest2ID, world.ObjectKindSuperChest, 126, 5027, 3012),
+		closedObject(world.ArmorStand1ID, world.ObjectKindRack, 127, 5012, 2983),
+	}, 5)
+	state.Player.Position = world.Position{X: 5027, Y: 3012}
+	blocker := world.Position{X: 5028, Y: 3012}
+	state.Monsters = []world.Monster{{
+		UnitID: 77, NPCID: 1, Position: blocker, IsHovered: true,
+	}}
+	chest := &blockerChestOperate{world: &state}
+	clear := &chestLocalClear{state: &state}
+	combat := &recordingTeleportCombat{state: &state}
+	trace := &pipelineTelemetry{}
+	deps := pipelineChestDeps{
+		Chest: chest, Combat: combat, Loot: &mockLootActions{}, RouteClear: clear, Telemetry: trace,
+	}
+	now := time.Now()
+	var terminal stepResult
+	for i := 0; i < 100; i++ {
+		tickAt := now.Add(time.Duration(i) * 100 * time.Millisecond)
+		state.At = tickAt
+		terminal = pipeline.tickChestSweep(context.Background(), deps, state, tickAt)
+		if terminal.failed || terminal.complete {
+			break
+		}
+	}
+	if terminal.failed || !terminal.complete {
+		t.Fatalf("evade sweep = %+v phase=%q", terminal, pipeline.chest.phase)
+	}
+	if clear.ticks != 0 {
+		t.Fatalf("local clear ran %d times in Lower Kurast", clear.ticks)
+	}
+	if len(combat.targets) == 0 {
+		t.Fatal("no retreat teleport was sent")
+	}
+	if got := world.Distance(combat.targets[0], blocker); got <= world.Distance(world.Position{X: 5027, Y: 3012}, blocker) {
+		t.Fatalf("retreat target %+v does not leave the blocker", combat.targets[0])
+	}
+	if got := countChestEvents(trace, telemetry.ChestSkipped); got != 1 {
+		t.Fatalf("chest_skipped = %d, events=%+v", got, trace.events)
+	}
+	if got := countChestEvents(trace, telemetry.ChestOpened); got != 0 {
+		t.Fatalf("chest_opened = %d, events=%+v", got, trace.events)
+	}
+	evaded := false
+	for _, event := range trace.events {
+		if event.Reason == "chest_blocker_evaded" {
+			evaded = true
+		}
+	}
+	if !evaded {
+		t.Fatalf("no chest_blocker_evaded outcome: %+v", trace.events)
+	}
+}
+
+// TestLowerKurastEvadesLootHoverBlockerWithoutClearing stellt sicher, dass
+// auch ein Monster-Hover auf einem Drop nur ausweicht: kein Clear, kein
+// erneutes Erzwingen desselben Gegenstands.
+func TestLowerKurastEvadesLootHoverBlockerWithoutClearing(t *testing.T) {
+	definition, _ := DefaultRunRegistry().Definition(RunIDLowerKurast)
+	pipeline := &runPipeline{definition: definition}
+	rack := closedObject(world.ArmorStand1ID, world.ObjectKindRack, 127, 5012, 2983)
+	rack.Mode = world.ObjectModeOpened
+	state := lowerKurastSweepState([]world.Object{
+		closedObject(world.JungleChest2ID, world.ObjectKindSuperChest, 126, 5027, 3012),
+		rack,
+	}, 5)
+	state.Player.Position = world.Position{X: 5027, Y: 3012}
+	gem := LootTarget{
+		UnitID: 295, Code: "gzv", Name: "Flawless Amethyst",
+		Position: world.Position{X: 5027, Y: 3012}, AreaID: world.LowerKurast,
+	}
+	state.Hover = world.HoverInfo{IsHovered: true, UnitType: world.HoverUnitTypeMonster, UnitID: 43}
+	state.Monsters = []world.Monster{{
+		UnitID: 77, NPCID: 1, Position: world.Position{X: 5028, Y: 3012},
+	}}
+	chest := &fakeChestOperate{open: true, world: &state}
+	loot := &mockLootActions{
+		scans: []LootScanResult{
+			{HasTarget: true, NextTarget: gem},
+			{},
+		},
+		ticks: []LootPickupResult{
+			{Status: LootPickupHoverNotFound, Done: true, Target: gem},
+		},
+	}
+	clear := &chestLocalClear{state: &state}
+	deps := pipelineChestDeps{Chest: chest, Combat: &teleportingCombat{state: &state}, Loot: loot, RouteClear: clear}
+	now := time.Now()
+	var terminal stepResult
+	for i := 0; i < 80; i++ {
+		tickAt := now.Add(time.Duration(i) * 100 * time.Millisecond)
+		state.At = tickAt
+		terminal = pipeline.tickChestSweep(context.Background(), deps, state, tickAt)
+		if terminal.failed || terminal.complete {
+			break
+		}
+	}
+	if terminal.failed || !terminal.complete {
+		t.Fatalf("loot evade sweep = %+v phase=%q start=%d ticks=%d", terminal, pipeline.chest.phase, len(loot.startCalls), loot.tickCalls)
+	}
+	if clear.ticks != 0 {
+		t.Fatalf("local clear ran %d times for a loot hover blocker", clear.ticks)
+	}
+	if len(loot.clearSkipIDs) != 0 {
+		t.Fatalf("ClearSkippedPickup = %v, want none after an evade", loot.clearSkipIDs)
+	}
+	if len(loot.startCalls) != 1 || loot.tickCalls != 1 {
+		t.Fatalf("pickup start/tick = %d/%d, want one attempt only", len(loot.startCalls), loot.tickCalls)
 	}
 }
 
@@ -974,6 +1126,132 @@ func TestLowerKurastPlayRouteOperatesWithoutRouteClear(t *testing.T) {
 	}
 	if route.holdCalls != 1 || route.tickCalls != 0 || len(chest.clicks) == 0 {
 		t.Fatalf("operate-on-sight holds=%d ticks=%d clicks=%v", route.holdCalls, route.tickCalls, chest.clicks)
+	}
+}
+
+// stopAwareTeleportCombat moves the character to the requested landing point
+// in front of the target, like the wired combat adapter.
+type stopAwareTeleportCombat struct {
+	mockCombatActions
+	state *world.State
+	calls int
+	stop  float64
+}
+
+func (c *stopAwareTeleportCombat) TeleportToward(_ time.Time, _ world.Player, target world.Position, stopTiles float64) (bool, error) {
+	c.calls++
+	c.stop = stopTiles
+	if c.state == nil {
+		return true, nil
+	}
+	position := c.state.Player.Position
+	distance := world.Distance(position, target)
+	if distance <= stopTiles || distance == 0 {
+		return true, nil
+	}
+	scale := (distance - stopTiles) / distance
+	c.state.Player.Position = world.Position{
+		X: uint32(math.Round(float64(position.X) + (float64(target.X)-float64(position.X))*scale)),
+		Y: uint32(math.Round(float64(position.Y) + (float64(target.Y)-float64(position.Y))*scale)),
+	}
+	return true, nil
+}
+
+// TestChestSweepRetriesProjectionFailureByApproaching deckt den Live-Fall ab,
+// in dem ein Superchest-Klick nur an der Projektion scheitert: der Charakter
+// steht bereits in Reichweite, die Truhe darf aber nicht endgültig
+// übersprungen werden, sondern muss über eine Annäherung erneut versucht werden.
+func TestChestSweepRetriesProjectionFailureByApproaching(t *testing.T) {
+	definition, _ := DefaultRunRegistry().Definition(RunIDLowerKurast)
+	pipeline := &runPipeline{definition: definition}
+	state := lowerKurastSweepState([]world.Object{
+		closedObject(world.JungleChest2ID, world.ObjectKindSuperChest, 183, 5032, 3010),
+	}, 5)
+	state.Player.Position = world.Position{X: 5035, Y: 3004}
+	chest := &sequencedChestOperate{
+		world: &state,
+		results: []ChestOperateResult{
+			{Status: ChestOperateTooFar, Done: true, Reason: ChestProjectionFailedReason},
+			{Status: ChestOperateClicked, Done: true},
+		},
+	}
+	combat := &stopAwareTeleportCombat{state: &state}
+	trace := &pipelineTelemetry{}
+	deps := pipelineChestDeps{Chest: chest, Combat: combat, Loot: &mockLootActions{}, Telemetry: trace}
+	now := time.Now()
+	var terminal stepResult
+	for i := 0; i < 200; i++ {
+		tickAt := now.Add(time.Duration(i) * 100 * time.Millisecond)
+		state.At = tickAt
+		terminal = pipeline.tickChestSweep(context.Background(), deps, state, tickAt)
+		if terminal.failed || terminal.complete {
+			break
+		}
+	}
+	if terminal.failed || !terminal.complete {
+		t.Fatalf("projection sweep = %+v phase=%q clicks=%d", terminal, pipeline.chest.phase, chest.ticks)
+	}
+	if chest.ticks < 2 {
+		t.Fatalf("operate ticks = %d, want projection retry plus click", chest.ticks)
+	}
+	if combat.calls != 1 || combat.stop != chestApproachStopTiles {
+		t.Fatalf("teleport calls/stop = %d/%.1f, want 1/%.1f", combat.calls, combat.stop, chestApproachStopTiles)
+	}
+	if got := countChestEvents(trace, telemetry.ChestOpened); got != 1 {
+		t.Fatalf("chest_opened = %d, events=%+v", got, trace.events)
+	}
+	if got := countChestEvents(trace, telemetry.ChestSkipped); got != 0 {
+		t.Fatalf("chest_skipped after projection retry = %d, events=%+v", got, trace.events)
+	}
+}
+
+// TestChestSweepRetriesHoverMissByApproaching deckt den Live-Fall ab, in dem
+// der Hover aus der Telekinese-Reichweite scheitert: Das Sprite ist dort zu
+// klein für die Spirale, die Truhe ist aber klickbar. Der Sweep fliegt näher
+// heran und tippt erneut, statt sie endgültig zu überspringen.
+func TestChestSweepRetriesHoverMissByApproaching(t *testing.T) {
+	definition, _ := DefaultRunRegistry().Definition(RunIDLowerKurast)
+	pipeline := &runPipeline{definition: definition}
+	state := lowerKurastSweepState([]world.Object{
+		closedObject(world.JungleChest2ID, world.ObjectKindSuperChest, 183, 5032, 3010),
+	}, 5)
+	// 16 Kacheln: innerhalb der Telekinese-Reichweite (18), aber außerhalb der
+	// walking click range (8).
+	state.Player.Position = world.Position{X: 5032, Y: 2994}
+	chest := &sequencedChestOperate{
+		world: &state, rangeTiles: 18,
+		results: []ChestOperateResult{
+			{Status: ChestOperateHoverNotFound, Done: true},
+			{Status: ChestOperateClicked, Done: true},
+		},
+	}
+	combat := &stopAwareTeleportCombat{state: &state}
+	trace := &pipelineTelemetry{}
+	deps := pipelineChestDeps{Chest: chest, Combat: combat, Loot: &mockLootActions{}, Telemetry: trace}
+	now := time.Now()
+	var terminal stepResult
+	for i := 0; i < 200; i++ {
+		tickAt := now.Add(time.Duration(i) * 100 * time.Millisecond)
+		state.At = tickAt
+		terminal = pipeline.tickChestSweep(context.Background(), deps, state, tickAt)
+		if terminal.failed || terminal.complete {
+			break
+		}
+	}
+	if terminal.failed || !terminal.complete {
+		t.Fatalf("hover sweep = %+v phase=%q clicks=%d", terminal, pipeline.chest.phase, chest.ticks)
+	}
+	if chest.ticks < 2 {
+		t.Fatalf("operate ticks = %d, want hover retry plus click", chest.ticks)
+	}
+	if combat.calls != 1 || combat.stop != chestApproachStopTiles {
+		t.Fatalf("teleport calls/stop = %d/%.1f, want 1/%.1f", combat.calls, combat.stop, chestApproachStopTiles)
+	}
+	if got := countChestEvents(trace, telemetry.ChestOpened); got != 1 {
+		t.Fatalf("chest_opened = %d, events=%+v", got, trace.events)
+	}
+	if got := countChestEvents(trace, telemetry.ChestSkipped); got != 0 {
+		t.Fatalf("chest_skipped after hover retry = %d, events=%+v", got, trace.events)
 	}
 }
 

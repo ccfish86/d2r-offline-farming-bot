@@ -42,7 +42,9 @@ type PickitRuleDTO struct {
 	ID         string                `json:"id"`
 	Action     string                `json:"action"`
 	Expression string                `json:"expression"`
-	Summary    *PickitRuleSummaryDTO `json:"summary,omitempty"`
+	// MaxOwned begrenzt Bodenfunde des passenden Codes durch den Bestand.
+	MaxOwned int                   `json:"max_owned,omitempty"`
+	Summary  *PickitRuleSummaryDTO `json:"summary,omitempty"`
 }
 
 // PickitRuleSummaryDTO projiziert einen sprachneutralen Darstellungshinweis ohne Parser-Interna.
@@ -231,7 +233,7 @@ func profileDTO(document app.PickitProfileDocument) PickitProfileDTO {
 		if err != nil {
 			summary = loot.PickitRuleSummary{Kind: "custom"}
 		}
-		rules[i] = PickitRuleDTO{ID: rule.ID, Action: string(rule.Action), Expression: rule.Expression, Summary: pickitRuleSummaryDTO(summary)}
+		rules[i] = PickitRuleDTO{ID: rule.ID, Action: string(rule.Action), Expression: rule.Expression, MaxOwned: rule.MaxOwned, Summary: pickitRuleSummaryDTO(summary)}
 	}
 	return PickitProfileDTO{SchemaVersion: document.SchemaVersion, Revision: document.Revision, ID: document.ID, Name: document.Name, Rules: rules}
 }

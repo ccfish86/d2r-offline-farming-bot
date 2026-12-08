@@ -902,7 +902,8 @@ func (b *LiveBackend) sessionCommand(name string, request CommandRequest) (Comma
 			}
 		}
 		if beginQueue != nil {
-			if beginErr := beginQueue(app.CanAdoptQueueGame(app.SupervisorState(statusState), startRuntime)); beginErr != nil {
+			adopt := app.CanAdoptQueueGame(app.SupervisorState(statusState), startRuntime, app.QueueAdoptAreas(plan.RunIDs))
+			if beginErr := beginQueue(adopt); beginErr != nil {
 				// Loadout readiness already passed; freeze/resolve failures must not be
 				// papered over as profile_bindings_incomplete.
 				return CommandResponse{}, &commandError{

@@ -96,7 +96,10 @@ func (a ExitAuthorization) Allows(disposition QueueRunDisposition) bool {
 	case ExitAuthorizationVerifiedRogueTown:
 		return disposition == QueueRunAdvance || disposition == QueueRunRetryCurrent || disposition == QueueRunStop
 	case ExitAuthorizationMemoryGatedCurrentArea:
-		return disposition == QueueRunRetryCurrent || disposition == QueueRunStop
+		// Auch ein Erfolg darf memory-gated enden: Läufe mit fremder Heimatstadt
+		// übergeben dort und belegen Areal, Identität und Seed statt Rogue
+		// Encampment; der nötige Akt-1-Umweg entfällt.
+		return disposition == QueueRunAdvance || disposition == QueueRunRetryCurrent || disposition == QueueRunStop
 	default:
 		return false
 	}

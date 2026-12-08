@@ -21,6 +21,7 @@ type runPipeline struct {
 	chest  pipelineChestState
 	loot   pipelineLootState
 	ret    pipelineReturnState
+	corpse pipelineCorpseState
 }
 
 // pipelineCoreState freezes immutable configuration for one runner generation.
@@ -31,12 +32,29 @@ type pipelineCoreState struct {
 	lootPickupDistanceTiles float64
 	suppressRouteLoot       bool
 	requireTerminalSafe     bool
+	// skipTownReturn ends the last queue run in its current area. The
+	// supervisor exits the game afterwards and the next game starts in Town,
+	// so the Town portal would only cost time and potions.
+	skipTownReturn bool
 }
 
 // pipelineTravelState owns state that may survive multiple travel or route ticks.
 type pipelineTravelState struct {
-	routeThreat            RouteThreatController
-	navStarted             bool
+	routeThreat RouteThreatController
+	navStarted  bool
+	// startTownEgressStarted hält den Spawn-Weg zum Wegpunkt in der
+	// Heimatstadt des Runs. Das Flag überdauert die Ticks dieses Schritts und
+	// verhindert einen zweiten Walk-Start.
+	startTownEgressStarted bool
+	// stashBeforeTravel lässt den Lauf zuerst die persönliche Truhe leeren,
+	// bevor er zum Wegpunkt läuft. Der vorherige Lauf hat Loot absichtlich im
+	// Inventar gelassen; ohne dieses Flag würde der Bestand unbegrenzt wachsen.
+	stashBeforeTravel bool
+	// stashAfterAcquire dreht diese Reihenfolge für einen Start in Akt 2–5:
+	// Die Truhe steht in einem Stadtteil, den der Client erst streamt, wenn
+	// der Charakter die obere Stadt erreicht. Der Wegpunkt-Weg lädt ihn, das
+	// World Model kennt die Truhe also erst danach.
+	stashAfterAcquire      bool
 	resumeAfterPrecheckSet bool
 	resumeAfterPrecheck    string
 	routeStarted           bool
@@ -90,6 +108,7 @@ const (
 	chestPhaseIdle         chestOperatePhase = ""
 	chestPhaseClick        chestOperatePhase = "click"
 	chestPhaseClearBlocker chestOperatePhase = "clear_blocker"
+	chestPhaseEvadeBlocker chestOperatePhase = "evade_blocker"
 	chestPhaseSettle       chestOperatePhase = "settle"
 	chestPhaseWaitDrops    chestOperatePhase = "wait_drops"
 	chestPhasePickup       chestOperatePhase = "pickup"
@@ -100,15 +119,16 @@ const (
 // Transitions:
 //
 //   - idle -> click -> settle -> wait_drops -> pickup -> idle is the success path.
-//   - click or pickup -> clear_blocker -> saved phase is the one-shot local recovery.
+//   - click or pickup -> clear_blocker or evade_blocker -> saved phase is the
+//     one-shot blocker recovery; the run definition declares which one applies.
 //   - exhausted approach, hover or settle -> skipped UnitID -> idle is the abandon path.
 //
-// The pin, cluster anchor, click evidence and clear budgets persist across
+// The pin, cluster anchor, click evidence and recovery budgets persist across
 // ticks. opened and skipped are terminal UnitID sets; only hover misses receive
 // the explicit leftover-sweep retry. A known closed object gets at most two
 // clicks, an unknown Mode exactly one. Mode, drop or key-consumption evidence
-// starts the success path. Local clear, approach, settle and pickup have finite
-// budgets; a clear timeout resumes once, so another blocker miss is abandoned.
+// starts the success path. Recovery, approach, settle and pickup have finite
+// budgets; a recovery timeout resumes once, so another blocker miss is abandoned.
 type pipelineChestState struct {
 	skipped            map[uint32]bool
 	hoverMissed        map[uint32]bool
@@ -128,11 +148,34 @@ type pipelineChestState struct {
 	approachAttempts   int
 	approachAt         time.Time
 	approachSnapshot   time.Time
-	clusterActive      bool
-	blockerUnitID      uint32
-	clearAttempted     map[uint32]bool
-	clearResume        chestOperatePhase
-	clear              localThreatClear
+	// closeIn merkt sich, dass der letzte Operate-Versuch nur an der
+	// Darstellung scheiterte (Projektion am Client-Rand oder Hover-Miss aus der
+	// Telekinese-Reichweite). Die nächste Annäherung darf dann auch aus bereits
+	// kurzer Distanz erneut springen, statt den Klick sofort zu wiederholen.
+	closeIn        bool
+	clusterActive  bool
+	blockerUnitID  uint32
+	clearAttempted map[uint32]bool
+	clearResume    chestOperatePhase
+	clear          localThreatClear
+	// evadeState owns the definition-declared retreat teleport. It replaces
+	// the local clear for runs that must not fight (Lower Kurast) and ends
+	// after one sent input or the bounded attempt budget.
+	evadeSent     bool
+	evadeAttempts int
+	evadeAt       time.Time
+	evadeSnapshot time.Time
+}
+
+// pipelineCorpseState owns the town body recovery that runs before a rebuilt
+// run continues. Budgets are finite; exhausting them fails the run so an
+// operator recovers the gear instead of an endless queue.
+type pipelineCorpseState struct {
+	active        bool
+	targetUnitID  uint32
+	clicks        int
+	approachCount int
+	approachSnap  time.Time
 }
 
 // pipelineBossState owns boss identity, encounter, approach, and cleanup state.
@@ -274,6 +317,7 @@ func (c *runPipeline) resetGeneration() {
 	c.ret.compactedUnits = nil
 	c.ret.stashGeneration = 0
 	c.travel.navStarted = false
+	c.travel.startTownEgressStarted = false
 	c.travel.resumeAfterPrecheckSet = false
 	c.travel.resumeAfterPrecheck = ""
 	c.boss.chestFallbackStarted = false
@@ -310,6 +354,7 @@ func (c *runPipeline) resetGeneration() {
 	c.resetPortalDestinationRecovery()
 	c.resetTerminalSafe()
 	c.resetChestWork()
+	c.corpse = pipelineCorpseState{}
 }
 
 func (c *runPipeline) onStepEnter(step string) {
@@ -320,6 +365,7 @@ func (c *runPipeline) onStepEnter(step string) {
 		c.ret.stashGeneration = 0
 	}
 	c.travel.navStarted = false
+	c.travel.startTownEgressStarted = false
 	c.travel.routeStarted = false
 	c.resetRouteProgressUnavailable()
 	if step == pipelineStepWaitEntryArea {

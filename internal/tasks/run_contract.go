@@ -145,6 +145,10 @@ type RunDefinition struct {
 	// ClearNearbyAfterBoss enables bounded profile-aware cleanup between
 	// confirmed boss death and loot handling.
 	ClearNearbyAfterBoss bool
+	// EvadeChestBlockers replaces the local blocker clear with one bounded
+	// retreat teleport away from the attacker. Lower Kurast sets it: its
+	// chest sweep must never start a fight.
+	EvadeChestBlockers bool
 	// RouteHostileNPCIDs is the immutable living-hostile allowlist for route clear.
 	RouteHostileNPCIDs []uint32
 	ReturnOrigin       town.OriginAct

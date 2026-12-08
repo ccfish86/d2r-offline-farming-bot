@@ -9,7 +9,6 @@ import (
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/memory"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/profile"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/profile/sorceressblizzard"
-	"github.com/Tyniann/d2r-offline-farming-bot/internal/telemetry"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
@@ -187,7 +186,10 @@ func TestBlizzardPostBossCleanupRespectsRadiusBudgetAndUnprojectableTargets(t *t
 	}
 }
 
-func TestBlizzardLowerKurastBlockerClearRetriesChestOnce(t *testing.T) {
+// TestBlizzardLowerKurastEvadesBlockerWithoutCasting deckt die LK-Politik ab:
+// Ein Monster vor der Supertruhe wird nicht mit Blizzard bekämpft, sondern mit
+// einem Ausweich-Teleport hinter sich gelassen.
+func TestBlizzardLowerKurastEvadesBlockerWithoutCasting(t *testing.T) {
 	p, exec, _, combat, _ := blizzardTaskFixture(t, RunIDLowerKurast)
 	rack := closedObject(world.ArmorStand1ID, world.ObjectKindRack, 127, 5012, 2983)
 	rack.Mode = world.ObjectModeOpened
@@ -202,15 +204,21 @@ func TestBlizzardLowerKurastBlockerClearRetriesChestOnce(t *testing.T) {
 	for i := 0; i < 100; i++ {
 		w.At = base.Add(time.Duration(i) * 100 * time.Millisecond)
 		got = p.tickChestSweep(context.Background(), deps, w, w.At)
-		if combat.castCalls > 0 {
-			w.Monsters = nil
-		}
 		if got.failed || got.complete {
 			break
 		}
 	}
-	if got.failed || !got.complete || combat.castCalls != 1 || combat.lastSkillID != memory.MustSkillID("blizzard") || countChestEvents(trace, telemetry.ChestOpened) != 1 || countChestEvents(trace, telemetry.ChestSkipped) != 0 {
-		t.Fatalf("sweep=%+v combat=%+v events=%+v", got, combat, trace.events)
+	if got.failed || !got.complete || combat.castCalls != 0 || combat.teleportCalls == 0 {
+		t.Fatalf("sweep=%+v combat=%+v", got, combat)
+	}
+	evaded := false
+	for _, event := range trace.events {
+		if event.Reason == "chest_blocker_evaded" {
+			evaded = true
+		}
+	}
+	if !evaded {
+		t.Fatalf("no chest_blocker_evaded outcome: %+v", trace.events)
 	}
 }
 

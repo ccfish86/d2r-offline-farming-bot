@@ -117,22 +117,22 @@ func TestStandardPipelinePhasePathsGolden(t *testing.T) {
 		}, "precheck>acquire_boss>engage_boss"},
 		{"loot_return_act1", func() *runPipeline {
 			return &runPipeline{definition: countess, phase: RunPhaseLootAndReturn}
-		}, "precheck>wait_for_drops>scan_loot>cast_town_portal>enter_town_portal>wait_origin_town>open_personal_stash>stash_items>close_personal_stash>complete"},
+		}, "precheck>wait_for_drops>scan_loot>cast_town_portal>enter_town_portal>wait_origin_town>complete"},
 		{"loot_return_act1_target", func() *runPipeline {
 			return &runPipeline{definition: countess, phase: RunPhaseLootAndReturn, loot: pipelineLootState{lootScanHasTarget: true}}
-		}, "precheck>wait_for_drops>scan_loot>pick_loot>cast_town_portal>enter_town_portal>wait_origin_town>open_personal_stash>stash_items>close_personal_stash>complete"},
+		}, "precheck>wait_for_drops>scan_loot>pick_loot>cast_town_portal>enter_town_portal>wait_origin_town>complete"},
 		{"loot_return_foreign", func() *runPipeline {
 			return &runPipeline{definition: mephisto, phase: RunPhaseLootAndReturn}
-		}, "precheck>wait_for_drops>scan_loot>cast_town_portal>enter_town_portal>wait_origin_town>play_town_egress>open_origin_waypoint>select_hub_waypoint>wait_hub_area>open_personal_stash>stash_items>close_personal_stash>complete"},
+		}, "precheck>wait_for_drops>scan_loot>cast_town_portal>enter_town_portal>wait_origin_town>complete"},
 		{"loot_return_foreign_target", func() *runPipeline {
 			return &runPipeline{definition: mephisto, phase: RunPhaseLootAndReturn, loot: pipelineLootState{lootScanHasTarget: true}}
-		}, "precheck>wait_for_drops>scan_loot>pick_loot>cast_town_portal>enter_town_portal>wait_origin_town>play_town_egress>open_origin_waypoint>select_hub_waypoint>wait_hub_area>open_personal_stash>stash_items>close_personal_stash>complete"},
+		}, "precheck>wait_for_drops>scan_loot>pick_loot>cast_town_portal>enter_town_portal>wait_origin_town>complete"},
 		{"failure.hub_waypoint_timeout", func() *runPipeline {
 			return &runPipeline{definition: countess}
 		}, "waypoint_destination_timeout"},
 		{"lower_kurast_full", func() *runPipeline {
 			return &runPipeline{definition: mustDefinition(t, RunIDLowerKurast)}
-		}, "precheck>acquire_town_waypoint>open_waypoint>select_run_waypoint>wait_entry_area>play_bound_route>chest_sweep>wait_for_drops>scan_loot>cast_town_portal>enter_town_portal>wait_origin_town>play_town_egress>open_origin_waypoint>select_hub_waypoint>wait_hub_area>open_personal_stash>stash_items>close_personal_stash>prepare_town_handoff>complete"},
+		}, "precheck>acquire_town_waypoint>open_waypoint>select_run_waypoint>wait_entry_area>play_bound_route>chest_sweep>wait_for_drops>scan_loot>cast_town_portal>enter_town_portal>wait_origin_town>complete"},
 		{"lower_kurast_boss", func() *runPipeline {
 			return &runPipeline{definition: mustDefinition(t, RunIDLowerKurast), phase: RunPhaseBoss}
 		}, "precheck>chest_sweep"},
@@ -297,13 +297,11 @@ func mustDefinition(t *testing.T, id RunID) RunDefinition {
 func declaredTransitionFamilies() []string {
 	return []string{
 		"full/not-a-phase scan_loot→pick_loot",
-		"full/not-a-phase wait_origin_town→play_town_egress",
 		"full/not-a-phase acquire_boss→reposition_for_loot",
 		"full/not-a-phase acquire_boss→clear_nearby_hostiles",
 		"full/not-a-phase engage_boss→clear_nearby_hostiles",
+		"full/not-a-phase wait_origin_town→complete",
 		"loot-and-return scan_loot→pick_loot",
-		"loot-and-return wait_origin_town→play_town_egress",
-		"retry-return wait_origin_town→play_town_egress",
 		"travel precheck→play_bound_route",
 		"travel precheck→-",
 	}
@@ -315,20 +313,16 @@ func declaredTransitionFamily(phase, current string, flags transitionFlags, next
 	switch {
 	case fullLike && current == pipelineStepScanLoot && flags.loot == 1 && next == pipelineStepPickLoot:
 		return "full/not-a-phase scan_loot→pick_loot", true
-	case fullLike && current == pipelineStepWaitOriginTown && flags.foreign == 1 && next == pipelineStepPlayTownEgress:
-		return "full/not-a-phase wait_origin_town→play_town_egress", true
 	case fullLike && current == pipelineStepAcquireBoss && flags.kill == 1 && flags.clear == 0 && next == pipelineStepRepositionForLoot:
 		return "full/not-a-phase acquire_boss→reposition_for_loot", true
 	case fullLike && current == pipelineStepAcquireBoss && flags.kill == 1 && flags.clear == 1 && next == pipelineStepClearNearbyHostiles:
 		return "full/not-a-phase acquire_boss→clear_nearby_hostiles", true
 	case fullLike && current == pipelineStepEngageBoss && flags.clear == 1 && next == pipelineStepClearNearbyHostiles:
 		return "full/not-a-phase engage_boss→clear_nearby_hostiles", true
+	case fullLike && current == pipelineStepWaitOriginTown && flags.foreign == 1 && next == pipelineStepComplete:
+		return "full/not-a-phase wait_origin_town→complete", true
 	case phase == RunPhaseLootAndReturn && current == pipelineStepScanLoot && flags.loot == 1 && next == pipelineStepPickLoot:
 		return "loot-and-return scan_loot→pick_loot", true
-	case phase == RunPhaseLootAndReturn && current == pipelineStepWaitOriginTown && flags.foreign == 1 && next == pipelineStepPlayTownEgress:
-		return "loot-and-return wait_origin_town→play_town_egress", true
-	case phase == RunPhaseRetryReturn && current == pipelineStepWaitOriginTown && flags.foreign == 1 && next == pipelineStepPlayTownEgress:
-		return "retry-return wait_origin_town→play_town_egress", true
 	case travel && current == pipelineStepPrecheck && flags.resume == pipelineStepPlayRoute && next == pipelineStepPlayRoute:
 		return "travel precheck→play_bound_route", true
 	case travel && current == pipelineStepPrecheck && flags.resume == "empty" && next == "-":

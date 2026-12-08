@@ -4,6 +4,9 @@ import "encoding/binary"
 
 // Hover unit-type values as reported by the D2R hover buffer (d2go HoveredData).
 const (
+	// HoverUnitTypePlayer is the segment reported while the cursor is over a
+	// dropped player corpse (d2go compares `hover.UnitType == 0`).
+	HoverUnitTypePlayer   uint32 = 0
 	HoverUnitTypeMonster  uint32 = 1
 	HoverUnitTypeObject   uint32 = 2
 	HoverUnitTypeItem     uint32 = 4

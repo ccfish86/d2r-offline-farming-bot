@@ -32,6 +32,9 @@ type PickitProfileRuleDocument struct {
 	ID         string      `yaml:"id"`
 	Action     loot.Action `yaml:"action"`
 	Expression string      `yaml:"expression"`
+	// MaxOwned begrenzt Bodenfunde des passenden Codes durch den
+	// Inventarbestand; 0 lässt die Regel unbegrenzt.
+	MaxOwned int `yaml:"max_owned,omitempty"`
 }
 
 // Validate prüft das persistente Profilschema vor Parser- und Katalogauflösung.

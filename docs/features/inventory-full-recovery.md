@@ -38,11 +38,13 @@ Der Abschluss des Full Runs und von `--phase loot-and-return` lautet:
 
 ```text
 scan_loot -> pick_loot? -> cast_town_portal -> enter_town_portal
--> wait_origin_town -> open_personal_stash -> stash_items
--> close_personal_stash -> complete
+-> wait_origin_town -> [play_town_egress -> open_origin_waypoint
+-> select_hub_waypoint -> wait_hub_area] -> complete
 ```
 
-Phase 25 ergänzt im gemeinsamen Stash-Return bei bestätigtem Überlauf eines unterstützten Materialslots den begrenzten Umweg `stash_items → compact_storage → stash_items`. Erst die verifizierte Verdichtung und das normale Einlagern des Originalitems erlauben die weitere Schrittfolge. Compaction-Fehler bleiben terminal und autorisieren keinen Queue-Neustart. Siehe [Storage Compaction](storage-compaction.md); Rezeptaktionen und Tabnavigation sind live abgenommen, der gemeinsame Return-Vertrag ist automatisch geprüft.
+Der aufgenommene Bestand bleibt am Rundenende im Inventar. Der Start des Folgelaufs prüft ihn und überträgt ihn nur bei vorhandenen Keep-Kandidaten (`open_personal_stash -> stash_items -> close_personal_stash`); Stadt-Schlüssel bleiben ausgenommen.
+
+Phase 25 ergänzt im gemeinsamen Stash-Durchlauf bei bestätigtem Überlauf eines unterstützten Materialslots den begrenzten Umweg `stash_items → compact_storage → stash_items`. Erst die verifizierte Verdichtung und das normale Einlagern des Originalitems erlauben die weitere Schrittfolge. Compaction-Fehler bleiben terminal und autorisieren keinen Queue-Neustart. Siehe [Storage Compaction](storage-compaction.md); Rezeptaktionen und Tabnavigation sind live abgenommen, der gemeinsame Return-Vertrag ist automatisch geprüft.
 
 `enter_town_portal` verwendet `pathing.TownPortalActions`. Der Baustein wartet begrenzt auf ein `ObjectKindTownPortal`, verlangt vor dem Hover-Loop 500 ms lang dieselbe `UnitID` und Position und friert den bestätigten Kandidaten anschließend im eigenen Entity-Clicker ein. Ein Klick erfolgt nur, wenn der Memory-Hover `UnitType=object` und dieselbe `UnitID` bestätigt. Feste Portal-Bildschirmkoordinaten und blinde Klicks sind verboten.
 
@@ -115,7 +117,7 @@ Am 10.07.2026 wurde `loot-and-return` mit D2R `3.2.92777` vollständig live vali
 
 Der erste Live-Anlauf zeigte außerdem einen transienten Rescan-Fehler: Von zwei erkannten Runen wurde zunächst nur eine aufgenommen. Die Loot-Abschlussbedingung wurde daraufhin von einem einzelnen auf drei stabile No-Target-Scans verschärft und mit einem Reappear-Integrationstest abgesichert.
 
-Der eigentliche `inventory_full`-Branch ist zusätzlich durch Task-Integrationstests abgedeckt: Kein Pickup wird gestartet, Town-Recovery wird ausgeführt und der Run endet erst nach dem Town-Snapshot. Vorhandene Inventar-Items werden in keinem Pfad gedroppt.
+Der eigentliche `inventory_full`-Branch ist zusätzlich durch Task-Integrationstests abgedeckt: Kein Pickup wird gestartet, die Town-Recovery wird ausgeführt und der Run endet erst nach dem Town-Snapshot. Vorhandene Inventar-Items werden in keinem Pfad gedroppt; ein blockierter Bestand wird beim Start des Folgelaufs in die Truhe übertragen.
 
 ## Abhängigkeiten
 

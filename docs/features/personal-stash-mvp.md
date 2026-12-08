@@ -2,7 +2,7 @@
 
 ## Überblick
 
-Phase 5.8 leert nach der verifizierten Rückkehr ins Rogue Encampment ausgewählte Inventar-Items in die Truhe. Unterstützt werden die aktuellen Pickit-Keep-Matches für Runen, Countess-Key, Rejuvenation Potions sowie Gems und Skulls. D2R sortiert sie per `Ctrl+LMB` in die Sammelbereiche. Die Gem-/Skull- und Runenbestände sind gemeinsam genutzt und besitzen eine Kapazität von 99 pro Materialslot. Rejuvenation-Nachschub wird gesammelt, aber noch nicht automatisch aus dem Stash-Slot in den Belt zurückgeführt.
+Phase 5.8 leert nach der verifizierten Rückkehr in die Herkunftsstadt ausgewählte Inventar-Items in die Truhe. Unterstützt werden die aktuellen Pickit-Keep-Matches für Runen, Countess-Key, Rejuvenation Potions sowie Gems und Skulls. D2R sortiert sie per `Ctrl+LMB` in die Sammelbereiche. Die Gem-/Skull- und Runenbestände sind gemeinsam genutzt und besitzen eine Kapazität von 99 pro Materialslot. Rejuvenation-Nachschub wird gesammelt, aber noch nicht automatisch aus dem Stash-Slot in den Belt zurückgeführt. Stadt-Schlüssel (`key`) verlassen das Inventar nie.
 
 Phase 25 ergänzt bei bestätigtem Überlauf die gezielte Materialverdichtung mit Gem-/Runentabwahl und eingebettetem Truhen-Cube. Endliche Raster-Platzstrategien für andere Shared-Stash-Tabs und das Droppen vorhandener Items bleiben ausgeschlossen. Phase 10.6 schließt run-spezifische Sell-Kandidaten vor dem Stash-Input aus; Identify/Sell selbst bleiben ein separater Town-Service.
 
@@ -30,11 +30,11 @@ Die UI-Flags wurden am 10.07.2026 read-only gegen drei Zustände kalibriert:
 | nur Inventar | 1 | 0 |
 | Personal Stash | 1 | 1 |
 
-Ein normales Inventarfenster gibt Stash-Aktionen deshalb nicht frei. Fixed-coordinate Input ist zusätzlich hart auf exakt `1280×720` gegatet; andernfalls endet der Ablauf mit `unsupported_resolution`.
+Ein normales Inventarfenster gibt Stash-Aktionen deshalb nicht frei. Die Client-Größe muss einem unterstützten Profil entsprechen (`1280×720` oder `1920×1080`), sonst endet der Ablauf mit `unsupported_resolution`. Big-Stash-/Big-Inventory-Mods brauchen keine eigene UI-Erkennung: Die Truhe wird über ihr Memory-Objekt angesteuert, die Transferzellen kommen aus der kalibrierten Inventar-Geometrie.
 
 ### Town-Navigation
 
-`PersonalStashActions` sucht `ObjectKindPersonalStash` im World Model. Aus dem Town-Portal- oder Waypoint-Bereich läuft die Figur per Force Move zum Stash; Teleport wird in Town nicht verwendet. Zwei relativ zum Memory-Stash definierte Detour-Anker `(+10,+18)` und `(+4,+14)` umgehen die live beobachtete Town-Geometrie. Relative Punkte vermeiden eine Abhängigkeit vom absoluten Koordinatenursprung der Town-Instanz.
+`PersonalStashActions` sucht `ObjectKindPersonalStash` im World Model. Die Truhe wird ausschließlich über dieses Memory-Objekt angesprochen, daher funktioniert der Ablauf in jeder Stadt mit persönlicher Truhe (Rogue Encampment, Lut Gholein, Kurast Docks, Pandemonium Fortress, Harrogath). Aus dem Town-Portal- oder Waypoint-Bereich läuft die Figur per Force Move zum Stash; Teleport wird in Town nicht verwendet. Zwei relativ zum Memory-Stash definierte Detour-Anker `(+10,+18)` und `(+4,+14)` umgehen die live beobachtete Town-Geometrie. Relative Punkte vermeiden eine Abhängigkeit vom absoluten Koordinatenursprung der Town-Instanz.
 
 Beim ersten Tick des Anlaufs merkt sich der Bot den Graph-Anker, von dem die Figur gekommen ist: ein nahes Town Portal, sonst ein naher Waypoint, sonst die Startposition. Bleibt der Force-Move `pathing.town_walk.stuck_timeout_ms` ohne Tile-Fortschritt stehen, läuft die Figur einmal zu diesem Anker zurück und wiederholt die Detours. Ein zweiter Stuck oder ein Stuck auf dem Rückweg endet mit `stash_approach_failed`; die Session macht dann Save & Exit und startet denselben Queue-Eintrag neu, ohne in der Stadt ein Recovery-Portal zu casten.
 
@@ -50,7 +50,7 @@ Ein Transferkandidat muss gleichzeitig:
 - keinen gelockten/reservierten Inventory-Slot überdecken,
 - in einem insgesamt konsistenten Inventory-Grid liegen.
 
-Damit bleiben Cube, Tomes, Potions und Charms in geschützten Slots unangetastet. Es werden auch keine nicht von Pickit bewerteten Items gestasht.
+Damit bleiben Cube, Tomes, Potions und Charms in geschützten Slots unangetastet. Es werden auch keine nicht von Pickit bewerteten Items gestasht. Stadt-Schlüssel (`misc.txt`-Zeile `key`) sind zusätzlich hart ausgeschlossen, weil sie die Supertruhen-Versorgung tragen und jederzeit im Inventar bleiben müssen.
 
 Wenn die ausgewählte Run-Config eine Sell-Policy besitzt, werden deren Matches ebenfalls niemals gestasht. Dadurch bleiben Mephisto-Sell-Kandidaten für den UnitID-gepinnten Cain-/Akara-Service im Inventory, während Gems aus derselben Pickup-Policy weiterhin in den Personal Stash gelangen.
 
@@ -58,7 +58,7 @@ Der lokale Item-Katalog enthält alle 35 Gem-/Skull-Zeilen aus `misc.txt` mit `1
 
 ### Transfer und Verifikation
 
-Das Inventory-Raster für `1280×720` verwendet `left=847`, `top=369` und Zellen von `33×33` Pixeln. Pro Kandidat geschieht atomar:
+Das Inventory-Raster kommt aus `loot.stash.inventory_left/top/cell_width/cell_height`; die Defaults (`left=847`, `top=369`, Zellen `33×33`) gelten für `1280×720` und müssen für `1920×1080` am Client neu kalibriert werden. Pro Kandidat geschieht atomar:
 
 1. Maus auf das aus `GridX/GridY` berechnete Zellzentrum bewegen.
 2. `Ctrl down → LMB down/up → Ctrl up`; Cleanup lässt `Ctrl` auch bei Fehlern nicht gedrückt.
@@ -85,13 +85,17 @@ precheck -> open_personal_stash -> stash_items -> close_personal_stash -> comple
 
 Bei bestätigtem unterstütztem Materialüberlauf ergänzt der gemeinsame Return-State den begrenzten Umweg `stash_items → compact_storage → stash_items`. Cube und Cursor sind vor der Verdichtung leer; das Originalitem bleibt als Inventartrigger erhalten. Die Tabwahl funktioniert auch aus Persönlich/Gemeinsam; Zutaten werden erst nach bestätigtem Materialtabwechsel bewegt. Einzelheiten und abgeschlossene Aktionsnachweise beschreibt [Storage Compaction](storage-compaction.md).
 
-`loot-and-return` und der vollständige Countess-Run hängen denselben Workflow nach `wait_origin_town` an. Es gibt keine Rückkehr in den Dungeon.
+`loot-and-return` und der vollständige Boss-Run übertragen am Rundenende keinen Loot; Keep-Kandidaten bleiben im Inventar. Stattdessen prüft der Start des Folgelaufs das Inventar: Nur wenn Keep-Kandidaten (ohne Stadt-Schlüssel) warten, laufen `open_personal_stash -> stash_items -> close_personal_stash` vor dem Wegpunkt. Ohne Kandidaten oder bei unsicherem Inventar-Grid entfällt der Stash. Eine bestätigte Rückkehr in den Dungeon gibt es in keinem Fall.
+
+In Akt 2–5 dreht sich diese Reihenfolge: Die Truhe steht in einem Stadtteil, den der Client erst streamt, wenn der Charakter die obere Stadt erreicht. Der Lauf geht deshalb zuerst über den Wegpunkt-Egress (`acquire_town_waypoint`) und stasht danach; nur der Wegpunkt wird anschließend noch geöffnet. Liegt der Wegpunkt nach dem Truhen-Besuch außerhalb des Klick-Radius, läuft `open_waypoint` per Force Move dorthin und klickt erst, wenn der Charakter steht. In Akt 1 bleibt der Stash vor dem Wegpunkt, weil der Charakter dort direkt an der Truhe steht.
 
 ## Fehler und Abbruch
 
+Der erste Stadt-Snapshot nach einem frisch geladenen Spiel kann noch ohne Truhe sein, weil Level und Objekte erst gestreamt werden; ein modifizierter Client braucht dafür länger. `open_personal_stash` wartet deshalb bis zu 6 s (`personalStashDiscoveryGrace`) und protokolliert beim ersten leeren Snapshot Area, Spielerposition sowie Stash-, Waypoint- und Portalanzahl. Erst danach gilt die Truhe als nicht vorhanden und der Lauf endet mit `stash_not_found`. Ändert ein Mod die Spieldaten und damit die Objekt-IDs, wird die Truhe dauerhaft nicht erkannt; die UI nennt diesen Verdacht im Klartext.
+
 | Reason | Bedeutung |
 |---|---|
-| `stash_not_found` | Kein lokal klassifiziertes Personal-Stash-Objekt im World Model |
+| `stash_not_found` | Nach einer Fundfrist von 6 s kein klassifiziertes Personal-Stash-Objekt im World Model |
 | `stash_approach_failed` | Zweiter Town-Walking-Stuck oder Projektionsfehler nach einem lokalen Rückweg zum Portal-/Waypoint-Anker; Session-Retry |
 | `stash_open_failed` | Hover/Klick/UI-Bestätigung fehlgeschlagen oder falsches UI offen |
 | `stash_failed` | Kandidat/Inventory unsicher, Input fehlgeschlagen oder Transfer nicht bestätigt |

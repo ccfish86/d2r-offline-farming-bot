@@ -26,7 +26,10 @@ type PickitResult struct {
 	Action             Action
 	ProfileRevision    uint64
 	AssignmentRevision uint64
-	Trace              []PickitTraceEntry
+	// MaxOwned caps how many copies of the matched item code may sit in the
+	// inventory; zero means unlimited.
+	MaxOwned int
+	Trace    []PickitTraceEntry
 }
 
 // PickitRuleSpec beschreibt eine geordnete Runtime-Regel samt stabiler Herkunft.
@@ -37,6 +40,9 @@ type PickitRuleSpec struct {
 	Expression         string
 	ProfileRevision    uint64
 	AssignmentRevision uint64
+	// MaxOwned caps grounded pickups of the matched code by the inventory
+	// count; zero keeps the rule unlimited.
+	MaxOwned int
 }
 
 // PickitTraceEntry beschreibt genau eine tatsächlich ausgewertete Regel.
@@ -60,6 +66,7 @@ type pickitRule struct {
 	profileRevision    uint64
 	assignmentRevision uint64
 	expr               pickitExpr
+	maxOwned           int
 }
 
 // LoadPickit reads and parses a Pickit file for later read-only item evaluation.
@@ -104,6 +111,7 @@ func (p *Pickit) Evaluate(item world.Item) PickitResult {
 				Action:             rule.action,
 				ProfileRevision:    rule.profileRevision,
 				AssignmentRevision: rule.assignmentRevision,
+				MaxOwned:           rule.maxOwned,
 				Trace:              trace,
 			}
 		}
@@ -122,6 +130,9 @@ func CompilePickitRules(source string, specs []PickitRuleSpec) (*Pickit, error) 
 		if !spec.Action.Valid() {
 			return nil, fmt.Errorf("%s:%d: unsupported action %q", source, index+1, spec.Action)
 		}
+		if spec.MaxOwned < 0 {
+			return nil, fmt.Errorf("%s:%d: max_owned must not be negative", source, index+1)
+		}
 		key := spec.ProfileID + "\x00" + spec.RuleID
 		if _, duplicate := seen[key]; duplicate {
 			return nil, fmt.Errorf("%s:%d: duplicate rule %s/%s", source, index+1, spec.ProfileID, spec.RuleID)
@@ -135,6 +146,7 @@ func CompilePickitRules(source string, specs []PickitRuleSpec) (*Pickit, error) 
 			line: index + 1, text: canonical, profileID: spec.ProfileID,
 			ruleID: spec.RuleID, action: spec.Action, expr: expr,
 			profileRevision: spec.ProfileRevision, assignmentRevision: spec.AssignmentRevision,
+			maxOwned: spec.MaxOwned,
 		})
 	}
 	return &Pickit{rules: rules}, nil

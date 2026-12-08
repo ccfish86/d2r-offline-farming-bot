@@ -25,6 +25,15 @@ type EntranceUnit struct {
 	PosY      uint32
 }
 
+// PlayerCorpseUnit is one dropped main-player corpse from the player unit
+// segment. A corpse keeps the owner's inventory pointer and sits at the death
+// position; it disappears once the equipment has been recovered.
+type PlayerCorpseUnit struct {
+	UnitID uint32
+	PosX   uint32
+	PosY   uint32
+}
+
 // MonsterUnit is a minimal living monster entity from the unit table monster segment.
 type MonsterUnit struct {
 	NPCID           uint32

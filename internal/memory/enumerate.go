@@ -38,6 +38,12 @@ func (p *ProbeReader) enumerateEntities(moduleBase uintptr, off OffsetSet, snap 
 	snap.CowEvidence = make([]CowRawEvidence, 0)
 	snap.CowCorpses = make([]CowCorpseUnit, 0)
 
+	// Player corpses first: the player segment also holds the living character
+	// and shares the global visit budget, so it must be inspected before the
+	// much larger object and item segments spend it.
+	if err := p.enumeratePlayerCorpses(moduleBase, off, &visited, snap); err != nil {
+		return err
+	}
 	// Entrances and monsters before objects: the object segment is large and would
 	// exhaust maxTotalUnitVisits before smaller segments are walked (d2go walks each
 	// segment independently without a shared cap).
@@ -50,6 +56,73 @@ func (p *ProbeReader) enumerateEntities(moduleBase uintptr, off OffsetSet, snap 
 	finalizeMonsterCoverage(snap)
 	if err := p.enumerateObjects(moduleBase, off, &visited, snap); err != nil {
 		return err
+	}
+	return nil
+}
+
+// enumeratePlayerCorpses walks the player segment for dropped main-player
+// bodies. A corpse carries the owner's inventory pointer (d2go requires it),
+// a non-zero position and the corpse flag at unitOffsetCorpse. The living
+// character shares the segment with flag 0 and is skipped. PlayerCorpsesComplete
+// turns false on any unreadable field so consumers do not read an empty list as
+// "no body to recover".
+func (p *ProbeReader) enumeratePlayerCorpses(moduleBase uintptr, off OffsetSet, visited *int, snap *Snapshot) error {
+	snap.PlayerCorpses = make([]PlayerCorpseUnit, 0)
+	snap.PlayerCorpsesComplete = true
+	seen := make(map[uint32]struct{})
+	err := p.walkUnitSegment(moduleBase, off, unitSegmentPlayer, visited, 0, func(unitAddr uintptr) (unitWalkAction, error) {
+		corpseFlag, err := p.reader.ReadUint8(unitAddr + unitOffsetCorpse)
+		if err != nil {
+			snap.PlayerCorpsesComplete = false
+			return unitWalkContinue, nil
+		}
+		if corpseFlag != 1 {
+			return unitWalkContinue, nil
+		}
+
+		inventoryPtr, err := p.reader.ReadUint64(unitAddr + off.Unit.Inventory)
+		if err != nil || inventoryPtr == 0 {
+			snap.PlayerCorpsesComplete = false
+			return unitWalkContinue, nil
+		}
+		unitID, err := p.reader.ReadUint32(unitAddr + off.Unit.UnitID)
+		if err != nil || unitID == 0 {
+			snap.PlayerCorpsesComplete = false
+			return unitWalkContinue, nil
+		}
+		pathPtr, err := p.reader.ReadUint64(unitAddr + off.Unit.Path)
+		if err != nil || pathPtr == 0 {
+			snap.PlayerCorpsesComplete = false
+			return unitWalkContinue, nil
+		}
+		posX, err := p.reader.ReadUint16(uintptr(pathPtr) + off.Unit.PositionX)
+		if err != nil {
+			snap.PlayerCorpsesComplete = false
+			return unitWalkContinue, nil
+		}
+		posY, err := p.reader.ReadUint16(uintptr(pathPtr) + off.Unit.PositionY)
+		if err != nil {
+			snap.PlayerCorpsesComplete = false
+			return unitWalkContinue, nil
+		}
+		// d2go treats a body at the origin as not yet placed; skip it without
+		// marking the walk incomplete because it cannot be a recoverable corpse.
+		if posX == 0 || posY == 0 {
+			return unitWalkContinue, nil
+		}
+		if _, duplicate := seen[unitID]; duplicate {
+			return unitWalkContinue, nil
+		}
+		seen[unitID] = struct{}{}
+		snap.PlayerCorpses = append(snap.PlayerCorpses, PlayerCorpseUnit{UnitID: unitID, PosX: uint32(posX), PosY: uint32(posY)})
+		return unitWalkContinue, nil
+	})
+	if err != nil {
+		// Eine unlesbare Verkettung im Spielersegment (z. B. ein nicht
+		// lesbarer NextUnit-Zeiger) darf nicht die Teilenummerierung der
+		// übrigen Segmente verwerfen. Der unvollständige Status hält die
+		// Leichen-Projektion bereits fail-closed.
+		snap.PlayerCorpsesComplete = false
 	}
 	return nil
 }
@@ -429,6 +502,8 @@ func emptyEntitySlices(snap Snapshot) Snapshot {
 	snap.CowEvidenceComplete = false
 	snap.CowCorpses = make([]CowCorpseUnit, 0)
 	snap.CowCorpsesComplete = false
+	snap.PlayerCorpses = make([]PlayerCorpseUnit, 0)
+	snap.PlayerCorpsesComplete = false
 	snap.Mercenary = MercenarySnapshot{}
 	snap.Items = make([]ItemUnit, 0)
 	return snap

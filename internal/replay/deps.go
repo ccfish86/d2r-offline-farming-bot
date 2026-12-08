@@ -80,6 +80,9 @@ func InstrumentDeps(deps tasks.Deps, recorder *Recorder) tasks.Deps {
 	if deps.Chest != nil {
 		deps.Chest = &traceChest{next: deps.Chest, recorder: recorder}
 	}
+	if deps.Corpse != nil {
+		deps.Corpse = &traceCorpse{next: deps.Corpse, recorder: recorder}
+	}
 	if deps.Telemetry != nil {
 		deps.Telemetry = &traceTelemetry{next: deps.Telemetry, recorder: recorder}
 	}
@@ -438,6 +441,11 @@ func (t *traceTownEgress) Start(origin town.OriginAct, state world.State) error 
 	recordResult(t.recorder, "town_egress.start", map[string]any{"origin": string(origin)}, nil, err)
 	return err
 }
+func (t *traceTownEgress) StartFrom(origin town.OriginAct, anchor town.Anchor, state world.State) error {
+	err := t.next.StartFrom(origin, anchor, state)
+	recordResult(t.recorder, "town_egress.start_from", map[string]any{"origin": string(origin), "anchor": string(anchor)}, nil, err)
+	return err
+}
 func (t *traceTownEgress) Tick(ctx context.Context, state world.State) (bool, error) {
 	done, err := t.next.Tick(ctx, state)
 	recordResult(t.recorder, "town_egress.tick", nil, map[string]any{"done": done}, err)
@@ -549,6 +557,30 @@ func (t *traceChest) OperateRangeTiles() float64 {
 	return tiles
 }
 func (t *traceChest) Reset() { t.next.Reset() }
+
+type traceCorpse struct {
+	next     tasks.CorpseRecoverActions
+	recorder *Recorder
+}
+
+func (t *traceCorpse) Tick(state world.State, target world.PlayerCorpse, maxDistance float64) tasks.CorpseRecoverResult {
+	result := t.next.Tick(state, target, maxDistance)
+	args := map[string]any{"unit_id": target.UnitID, "max_distance": maxDistance}
+	recordResult(t.recorder, "corpse.tick", args, map[string]any{
+		"status": string(result.Status), "done": result.Done, "reason": result.Reason, "attempt": result.Attempt,
+	}, nil)
+	recordIntent(t.recorder, "corpse_recover", map[string]any{"unit_id": target.UnitID}, result.Status == tasks.CorpseRecoverClicked, nil)
+	return result
+}
+
+// RecoverRangeTiles is a task-visible query. Replay records its answer because
+// the range decides between approach and click before Tick runs.
+func (t *traceCorpse) RecoverRangeTiles() float64 {
+	tiles := t.next.RecoverRangeTiles()
+	recordResult(t.recorder, "corpse.recover_range", nil, map[string]any{"tiles": tiles}, nil)
+	return tiles
+}
+func (t *traceCorpse) Reset() { t.next.Reset() }
 
 func cowResult(result tasks.CowSetupActionResult) map[string]any {
 	return map[string]any{"done": result.Done, "reason": result.Reason, "unit_id": result.UnitID, "progress_kind": result.ProgressKind}

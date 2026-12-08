@@ -77,6 +77,7 @@ type Runtime struct {
 	pauseHotkeyHandler        func() error
 	stopAfterRunHotkeyHandler func() error
 	runReadinessPending       bool
+	runReadinessMercSince     time.Time // first unreadable-Merc snapshot, anchors the cold-start grace
 	productiveRunActive       bool
 	recoveryStep              atomic.Pointer[string]
 	mercenaryDeath            mercenaryDeathGuard
@@ -330,13 +331,17 @@ func New(cfg *config.Config, opts Options) (rt *Runtime, err error) {
 		}
 		runCfg.Cow.HasTownServices = true
 	}
-	// Sorceress profiles open hut chests and racks with Telekinesis from range;
-	// every other class keeps the walking hover click.
-	chestTelekinesis := newChestTelekinesis(log, cfg.Profiles[combatProfileID].CharacterClass, cfg.Pathing.Chest, combat.selector, inputCtrl)
-	chestOperate := newChestOperateAdapter(log, inputCtrl, pathingCfg, chestTelekinesis)
+	// Sorceress profiles open hut chests, racks and the town waypoint with
+	// Telekinesis from range; every other class keeps the walking hover click.
+	telekinesis := newRemoteTelekinesis(log, cfg.Profiles[combatProfileID].CharacterClass, cfg.Pathing.Chest, combat.selector, inputCtrl)
+	if telekinesis != nil {
+		waypoints.SetCaster(telekinesis)
+	}
+	chestOperate := newChestOperateAdapter(log, inputCtrl, pathingCfg, telekinesis)
+	corpseRecover := newCorpseRecoverAdapter(log, inputCtrl, pathingCfg)
 	taskDeps := tasks.Deps{
 		Input: inputCtrl, Pathing: nav, Waypoint: runWaypoints, Portal: townPortals, TownWalk: layoutTownWalker,
-		Stash: personalStash, Combat: combat, Actions: runActions, Loot: lootActions, Compaction: storageCompaction, Route: routePlayback, RouteClear: profileExecutor, TownEgress: townEgress, Profile: profileActions, Town: townPreparation, Cow: cowSetup, CowRecipe: cowRecipe, Chest: chestOperate,
+		Stash: personalStash, Combat: combat, Actions: runActions, Loot: lootActions, Compaction: storageCompaction, Route: routePlayback, RouteClear: profileExecutor, TownEgress: townEgress, Profile: profileActions, Town: townPreparation, Cow: cowSetup, CowRecipe: cowRecipe, Chest: chestOperate, Corpse: corpseRecover,
 	}
 	// Do not assign a nil *telemetry.Recorder to the interface: that would make
 	// the interface non-nil and turn the first fail-closed pipeline event into a

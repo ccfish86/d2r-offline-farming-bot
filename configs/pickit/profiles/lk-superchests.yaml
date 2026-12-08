@@ -1,11 +1,19 @@
 schema_version: 1
-revision: 3
+revision: 6
 id: lk-superchests
 name: Supertruhen Unteres Kurast
 rules:
-  - id: pul-through-ber
+  # Alle hohen Runen ab Io (`r16`) bis Zod (`r33`). Frühere Revisionen begannen
+  # erst bei Pul (`r21`); dadurch blieben Io, Lum, Ko, Fal und Lem auf dem Boden.
+  - id: io-through-zod
     action: keep
-    expression: '[name] == r21 || [name] == r22 || [name] == r23 || [name] == r24 || [name] == r25 || [name] == r26 || [name] == r27 || [name] == r28 || [name] == r29 || [name] == r30'
+    expression: '[name] == r16 || [name] == r17 || [name] == r18 || [name] == r19 || [name] == r20 || [name] == r21 || [name] == r22 || [name] == r23 || [name] == r24 || [name] == r25 || [name] == r26 || [name] == r27 || [name] == r28 || [name] == r29 || [name] == r30 || [name] == r31 || [name] == r32 || [name] == r33'
+  # Ral (`r08`) und Ort (`r09`) liegen unterhalb der Io-Zod-Regel, sind aber
+  # häufige Zutaten (z. B. Insight, Smoke). Eigene Regel, damit sich der
+  # niedrige Bereich unabhängig von den hohen Runen abschalten lässt.
+  - id: ral-ort
+    action: keep
+    expression: '[name] == r08 || [name] == r09'
   # Juwelen sind ein eigenes Ziel der Supertruhen; auf Hell mit erhöhter
   # Spielerzahl lohnt eine Inventarzelle pro Juwel.
   - id: jewels
@@ -21,9 +29,12 @@ rules:
     action: keep
     expression: '([quality] == unique || [quality] == set) && [tier] == elite'
   # Stadt-Schlüssel für verschlossene Supertruhen. Der Akara-Nachkauf bleibt die
-  # Hauptversorgung; liegengelassene Schlüssel werden mitgenommen, weil ein Lauf
-  # ohne Schlüssel seine Truhen mit `chest_locked_no_key` überspringt. Uber-
-  # Schlüssel `pk1`–`pk3` gehören weiterhin nur ins Profil `keys`.
+  # Hauptversorgung; liegengelassene Schlüssel werden bis zu einer vollen
+  # Schlüsselstapelung mitgenommen (`max_owned`, deckungsgleich mit
+  # `town.KeyRestockTarget`), damit ein Lauf ohne Schlüssel seine Truhen mit
+  # `chest_locked_no_key` überspringt, ohne dass jede Bodenkopie Platz kostet.
+  # Uber-Schlüssel `pk1`–`pk3` gehören weiterhin nur ins Profil `keys`.
   - id: city-keys
     action: keep
     expression: '[name] == key'
+    max_owned: 12

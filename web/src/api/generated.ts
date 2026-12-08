@@ -561,6 +561,7 @@ export interface PickitRuleDTO {
   id: string;
   action: string;
   expression: string;
+  max_owned?: number;
   summary?: PickitRuleSummaryDTO;
 }
 

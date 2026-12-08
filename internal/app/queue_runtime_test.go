@@ -14,6 +14,7 @@ import (
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/config"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/memory"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/tasks"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/telemetry"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
@@ -87,23 +88,28 @@ func TestCanAdoptQueueGameUsesConfirmedPassiveRuntime(t *testing.T) {
 		WorldPhase:   world.GamePhaseInGame.String(),
 		AreaID:       uint32(world.RogueEncampment),
 	}
+	adoptRogue := QueueAdoptAreas(nil)
+	adoptKurast := QueueAdoptAreas([]string{string(tasks.RunIDLowerKurast)})
 	tests := []struct {
 		name    string
 		state   SupervisorState
 		runtime UIStatusSnapshot
+		areas   []world.AreaID
 		want    bool
 	}{
-		{name: "explicit idle in game with town", state: SupervisorStateIdleInGame, runtime: inGame, want: true},
-		{name: "idle in game on character screen", state: SupervisorStateIdleInGame, runtime: UIStatusSnapshot{ProcessState: "attached", WindowBound: true, WorldValid: true, WorldPhase: world.GamePhaseMenu.String()}, want: false},
-		{name: "idle in game without world", state: SupervisorStateIdleInGame, want: false},
-		{name: "passive monitor confirmed open game", state: SupervisorStateIdle, runtime: inGame, want: true},
-		{name: "character screen", state: SupervisorStateIdle, runtime: UIStatusSnapshot{ProcessState: "attached", WindowBound: true, WorldValid: true, WorldPhase: world.GamePhaseMenu.String()}, want: false},
-		{name: "wrong start area", state: SupervisorStateIdle, runtime: UIStatusSnapshot{ProcessState: "attached", WindowBound: true, WorldValid: true, WorldPhase: world.GamePhaseInGame.String(), AreaID: uint32(world.BlackMarsh)}, want: false},
-		{name: "detached", state: SupervisorStateIdle, runtime: UIStatusSnapshot{}, want: false},
+		{name: "explicit idle in game with town", state: SupervisorStateIdleInGame, runtime: inGame, areas: adoptRogue, want: true},
+		{name: "idle in game on character screen", state: SupervisorStateIdleInGame, runtime: UIStatusSnapshot{ProcessState: "attached", WindowBound: true, WorldValid: true, WorldPhase: world.GamePhaseMenu.String()}, areas: adoptRogue, want: false},
+		{name: "idle in game without world", state: SupervisorStateIdleInGame, areas: adoptRogue, want: false},
+		{name: "passive monitor confirmed open game", state: SupervisorStateIdle, runtime: inGame, areas: adoptRogue, want: true},
+		{name: "character screen", state: SupervisorStateIdle, runtime: UIStatusSnapshot{ProcessState: "attached", WindowBound: true, WorldValid: true, WorldPhase: world.GamePhaseMenu.String()}, areas: adoptRogue, want: false},
+		{name: "wrong start area", state: SupervisorStateIdle, runtime: UIStatusSnapshot{ProcessState: "attached", WindowBound: true, WorldValid: true, WorldPhase: world.GamePhaseInGame.String(), AreaID: uint32(world.BlackMarsh)}, areas: adoptRogue, want: false},
+		{name: "detached", state: SupervisorStateIdle, runtime: UIStatusSnapshot{}, areas: adoptRogue, want: false},
+		{name: "home town of the first queue entry", state: SupervisorStateIdleInGame, runtime: UIStatusSnapshot{ProcessState: "attached", WindowBound: true, WorldValid: true, WorldPhase: world.GamePhaseInGame.String(), AreaID: uint32(world.KurastDocks)}, areas: adoptKurast, want: true},
+		{name: "home town without a matching run", state: SupervisorStateIdleInGame, runtime: UIStatusSnapshot{ProcessState: "attached", WindowBound: true, WorldValid: true, WorldPhase: world.GamePhaseInGame.String(), AreaID: uint32(world.KurastDocks)}, areas: adoptRogue, want: false},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if got := CanAdoptQueueGame(test.state, test.runtime); got != test.want {
+			if got := CanAdoptQueueGame(test.state, test.runtime, test.areas); got != test.want {
 				t.Fatalf("CanAdoptQueueGame() = %t, want %t", got, test.want)
 			}
 		})
@@ -889,5 +895,73 @@ func TestRuntimeQueueRunnerCorrelatesRecoveryLifecycleTelemetry(t *testing.T) {
 	}
 	if _, err := reader.Read(filepath.Base(files[0])); err != nil {
 		t.Fatalf("persisted recovery session violates history reader contract: %v", err)
+	}
+}
+
+// TestSuccessExitAuthorizationFollowsFinalArea belegt, dass ein erfolgreicher
+// Lauf mit fremder Heimatstadt die memory-gated Freigabe erhält, statt für die
+// Akt-1-Prüfung nach Rogue Encampment zurückzukehren.
+func TestSuccessExitAuthorizationFollowsFinalArea(t *testing.T) {
+	ingame := func(area world.AreaID) world.State {
+		return world.State{
+			Valid: true, Phase: world.GamePhaseInGame, Area: world.LookupArea(area),
+			Identity: world.GameIdentity{Valid: true, MapSeed: 424242},
+		}
+	}
+	tests := []struct {
+		name  string
+		state world.State
+		want  ExitAuthorization
+	}{
+		{name: "foreign town", state: ingame(world.KurastDocks), want: ExitAuthorizationMemoryGatedCurrentArea},
+		{name: "rogue encampment", state: ingame(world.RogueEncampment), want: ExitAuthorizationVerifiedRogueTown},
+		{name: "invalid snapshot", state: world.State{}, want: ExitAuthorizationVerifiedRogueTown},
+		{name: "missing seed", state: world.State{
+			Valid: true, Phase: world.GamePhaseInGame, Area: world.LookupArea(world.KurastDocks),
+			Identity: world.GameIdentity{Valid: true},
+		}, want: ExitAuthorizationVerifiedRogueTown},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := successExitAuthorizationFor(test.state); got != test.want {
+				t.Fatalf("successExitAuthorizationFor(%s) = %q, want %q", test.name, got, test.want)
+			}
+		})
+	}
+}
+
+// TestExitAuthorizationForStateUpgradesProvenFieldState belegt, dass ein Lauf,
+// der im Feld endet, am Ort beendet wird, statt an der Akt-1-Prüfung zu
+// scheitern und die Sitzung zu stoppen.
+func TestExitAuthorizationForStateUpgradesProvenFieldState(t *testing.T) {
+	field := world.State{
+		Valid: true, Phase: world.GamePhaseInGame, Area: world.LookupArea(world.BlackMarsh),
+		Identity: world.GameIdentity{Valid: true, MapSeed: 424242},
+	}
+	tests := []struct {
+		name          string
+		authorization ExitAuthorization
+		state         world.State
+		want          ExitAuthorization
+	}{
+		{name: "proven field", authorization: ExitAuthorizationVerifiedRogueTown, state: field, want: ExitAuthorizationMemoryGatedCurrentArea},
+		{name: "fresh game without seed", authorization: ExitAuthorizationVerifiedRogueTown, state: world.State{
+			Valid: true, Phase: world.GamePhaseInGame, Area: world.LookupArea(world.BlackMarsh),
+			Identity: world.GameIdentity{Valid: true},
+		}, want: ExitAuthorizationVerifiedRogueTown},
+		{name: "menu", authorization: ExitAuthorizationVerifiedRogueTown, state: world.State{Phase: world.GamePhaseMenu}, want: ExitAuthorizationVerifiedRogueTown},
+		{name: "rogue encampment keeps strict gate", authorization: ExitAuthorizationVerifiedRogueTown, state: func() world.State {
+			state := field
+			state.Area = world.LookupArea(world.RogueEncampment)
+			return state
+		}(), want: ExitAuthorizationVerifiedRogueTown},
+		{name: "existing grant untouched", authorization: ExitAuthorizationMemoryGatedCurrentArea, state: field, want: ExitAuthorizationMemoryGatedCurrentArea},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := exitAuthorizationForState(test.authorization, test.state); got != test.want {
+				t.Fatalf("exitAuthorizationForState(%s) = %q, want %q", test.name, got, test.want)
+			}
+		})
 	}
 }

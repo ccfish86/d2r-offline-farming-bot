@@ -6,6 +6,7 @@ const equipmentTypeTranslationKeys = {
   bows: "pickit.equipmentTypes.bows",
   amazonBows: "pickit.equipmentTypes.amazonBows",
   daggers: "pickit.equipmentTypes.daggers",
+  largeCharms: "pickit.equipmentTypes.largeCharms",
   hammers: "pickit.equipmentTypes.hammers",
   helms: "pickit.equipmentTypes.helms",
   barbarianHelms: "pickit.equipmentTypes.barbarianHelms",
@@ -13,8 +14,10 @@ const equipmentTypeTranslationKeys = {
   circlets: "pickit.equipmentTypes.circlets",
   clubs: "pickit.equipmentTypes.clubs",
   assassinClaws: "pickit.equipmentTypes.assassinClaws",
+  smallCharms: "pickit.equipmentTypes.smallCharms",
   bodyArmor: "pickit.equipmentTypes.bodyArmor",
   sorceressOrbs: "pickit.equipmentTypes.sorceressOrbs",
+  grandCharms: "pickit.equipmentTypes.grandCharms",
   shields: "pickit.equipmentTypes.shields",
   warlockGrimoires: "pickit.equipmentTypes.warlockGrimoires",
   necromancerHeads: "pickit.equipmentTypes.necromancerHeads",
@@ -34,6 +37,10 @@ export type EquipmentTypeID = keyof typeof equipmentTypeTranslationKeys;
 export interface EquipmentTypeOption {
   id: EquipmentTypeID;
   codes: readonly string[];
+  // Charms belegen Inventarflächen, haben aber weder Sockel noch eine
+  // Gegenstandsstufe; die Sockel-/Stufenfilter des Kombinationsbauers sagen
+  // für sie nichts aus.
+  socketless?: boolean;
 }
 
 export const equipmentTypeOptions: readonly EquipmentTypeOption[] = [
@@ -42,6 +49,7 @@ export const equipmentTypeOptions: readonly EquipmentTypeOption[] = [
   { id: "bows", codes: ["bow"] },
   { id: "amazonBows", codes: ["abow"] },
   { id: "daggers", codes: ["knif"] },
+  { id: "largeCharms", codes: ["mcha"], socketless: true },
   { id: "hammers", codes: ["hamm"] },
   { id: "helms", codes: ["helm"] },
   { id: "barbarianHelms", codes: ["phlm"] },
@@ -49,8 +57,10 @@ export const equipmentTypeOptions: readonly EquipmentTypeOption[] = [
   { id: "circlets", codes: ["circ"] },
   { id: "clubs", codes: ["club"] },
   { id: "assassinClaws", codes: ["h2h", "h2h2"] },
+  { id: "smallCharms", codes: ["scha"], socketless: true },
   { id: "bodyArmor", codes: ["tors"] },
   { id: "sorceressOrbs", codes: ["orb"] },
+  { id: "grandCharms", codes: ["lcha"], socketless: true },
   { id: "shields", codes: ["shie"] },
   { id: "warlockGrimoires", codes: ["grim"] },
   { id: "necromancerHeads", codes: ["head"] },
@@ -94,9 +104,14 @@ export function buildCombinedRuleExpression(input: CombinedRuleInput): CombinedR
   const errors: CombinedRuleResult["errors"] = {};
   if (input.types.length === 0) errors.types = i18n.t("pickit.typeRequired");
 
+  // Eine reine Zauber-Auswahl kennt keine Gegenstandsstufe, keine Sockel und
+  // keinen ätherischen Zustand. Würden die Vorgabewerte des Bauers (Elite, 4
+  // Sockel) mitgeschrieben, entstünde eine Regel, die nie greift.
+  const socketlessOnly = input.types.length > 0 && input.types.every((option) => option.socketless);
+
   // Empty operator and count omit the socket clause ("any"). Count 0 is
   // unsocketed (`[sockets] == 0`); 1–6 are exact totals.
-  const omitSockets = !input.socketsOperator && input.sockets.trim() === "";
+  const omitSockets = socketlessOnly || (!input.socketsOperator && input.sockets.trim() === "");
   let sockets = 0;
   if (!omitSockets) {
     if (!input.socketsOperator) errors.socketsOperator = i18n.t("pickit.socketOperatorRequired");
@@ -113,9 +128,9 @@ export function buildCombinedRuleExpression(input: CombinedRuleInput): CombinedR
     typeConditions.length === 1 ? typeConditions[0] : `(${typeConditions.join(" || ")})`,
   ];
   if (input.quality) conditions.push(`[quality] == ${JSON.stringify(input.quality)}`);
-  if (input.tier) conditions.push(`[tier] == ${JSON.stringify(input.tier)}`);
+  if (!socketlessOnly && input.tier) conditions.push(`[tier] == ${JSON.stringify(input.tier)}`);
   if (!omitSockets) conditions.push(`[sockets] ${input.socketsOperator} ${sockets}`);
-  if (input.ethereal) conditions.push("[flag] == ethereal");
+  if (!socketlessOnly && input.ethereal) conditions.push("[flag] == ethereal");
 
   return { expression: conditions.join(" && "), errors };
 }

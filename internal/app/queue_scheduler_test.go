@@ -20,7 +20,9 @@ func TestFarmQueueCyclesCountessMephistoUntilRunBudget(t *testing.T) {
 	}
 	want := []SupervisorRunRequest{
 		{DefinitionID: "countess", QueueIndex: 0, Cycle: 0, Retry: 0, StartedRuns: 1},
-		{DefinitionID: "mephisto", QueueIndex: 1, Cycle: 0, Retry: 0, StartedRuns: 2},
+		// Der letzte Eintrag vor dem Queue-Wrap beendet das Spiel; er darf im
+		// aktuellen Gebiet fertig werden und meldet deshalb ExitAfterRun.
+		{DefinitionID: "mephisto", QueueIndex: 1, Cycle: 0, Retry: 0, StartedRuns: 2, ExitAfterRun: true},
 		{DefinitionID: "countess", QueueIndex: 0, Cycle: 1, Retry: 0, StartedRuns: 3},
 	}
 	got := make([]SupervisorRunRequest, 0, len(want))

@@ -40,14 +40,25 @@ func (a *townPreparationAdapter) start(state world.State) string {
 	healing, mana, _ := countProfilePotionSupplies(state, a.profile)
 	healingTarget, manaTarget := len(a.profile.Healing.BeltSlots)*beltColumnRows, len(a.profile.Mana.BeltSlots)*beltColumnRows
 	healingThreshold, manaThreshold := a.thresholds.Healing, a.thresholds.Mana
-	levels := []town.RestockLevel(nil)
+	// Ein leerer Belt-Abschnitt bedeutet "kein Nachkaufbedarf", nicht "Zustand
+	// ungültig": Ein Operator-Layout ohne Mana-Spalte darf kein Füllziel 0 gegen
+	// die konfigurierte Threshold stellen, sonst kippt `town.MaximumRestockCost`
+	// fail-closed und der Run endet vor dem ersten Town-Schritt.
+	if healingTarget <= 0 {
+		healingThreshold = 0
+	}
+	if manaTarget <= 0 {
+		manaThreshold = 0
+	}
 	tpCount, tpKnown := townPortalTomeSupply(state)
 	needsTP := tpKnown && tpCount < a.thresholds.TownPortalScrolls
 	tpDemand := "unavailable_skip"
 	if tpKnown {
 		tpDemand = "known"
 	}
-	needsPotions := healing < healingThreshold || mana < manaThreshold
+	needsHealingPotion := healing < healingThreshold
+	needsManaPotion := mana < manaThreshold
+	needsPotions := needsHealingPotion || needsManaPotion
 	keys := state.InventoryQuantityByCode(town.KeyItemCode)
 	needsKeys := a.nextRunID == town.KeyRestockNextRun && keys < town.KeyRestockThreshold
 	itemOrders, itemReason := a.planItemServiceOrders(state)
@@ -70,7 +81,57 @@ func (a *townPreparationAdapter) start(state world.State) string {
 		// Initial setup never restocks potions, keys, or the mercenary. Cow may
 		// still take a one-shot Akara dump when recipe space is already missing.
 		// A known low TP tome is replenished even before the first run.
-		needsPotions, needsKeys, mercHeal, mercRevive = false, false, false, false
+		needsPotions, needsHealingPotion, needsManaPotion, needsKeys, mercHeal, mercRevive = false, false, false, false, false, false
+	}
+	// Der Nachkauf wird vor dem NPC-Plan entschieden: Eine abgelehnte
+	// Nachkauf-Eingabe muss den NPC-Umweg mitbestimmen können, statt ihn
+	// später als unerfüllbaren Schritt stehen zu lassen.
+	maximumCost := 0
+	beltComplete := true
+	restockOrders := []town.RestockOrder(nil)
+	if needsPotions || needsKeys || needsTP {
+		restockLevels := make([]town.RestockLevel, 0, 4)
+		if needsHealingPotion {
+			restockLevels = append(restockLevels, town.RestockLevel{Resource: town.RestockHealing, Current: healing, Threshold: healingThreshold, Target: healingTarget})
+		}
+		if needsManaPotion {
+			restockLevels = append(restockLevels, town.RestockLevel{Resource: town.RestockMana, Current: mana, Threshold: manaThreshold, Target: manaTarget})
+		}
+		if needsTP {
+			restockLevels = append(restockLevels, town.RestockLevel{Resource: town.RestockTownPortalScroll, Current: tpCount, Threshold: a.thresholds.TownPortalScrolls, Target: town.TownPortalTomeCapacity})
+		}
+		if needsKeys {
+			restockLevels = append(restockLevels, town.RestockLevel{Resource: town.RestockKey, Current: keys, Threshold: town.KeyRestockThreshold, Target: town.KeyRestockTarget})
+		}
+		var reason town.Reason
+		maximumCost, reason = town.MaximumRestockCost(restockLevels)
+		if reason == "" {
+			// Vendors consume carried gold. Private/shared Stash gold is intentionally
+			// excluded because Phase 9 has no verified withdrawal transaction.
+			if !state.Player.GoldKnown || uint64(state.Player.Gold) < uint64(maximumCost) {
+				a.log.Warn("town restock gold gate failed", "gold_known", state.Player.GoldKnown, "carried_gold", state.Player.Gold, "required_maximum", maximumCost)
+				return string(town.ReasonGoldUnavailable)
+			}
+			if needsPotions {
+				var slotsReason string
+				beltComplete, slotsReason = completeBeltProfile(a.profile)
+				if slotsReason != "" {
+					return slotsReason
+				}
+			}
+			restockOrders, reason = town.PlanRestock(town.RestockInput{Levels: restockLevels, BeltLayoutComplete: beltComplete, GoldKnown: true, GoldSufficient: true})
+		}
+		if reason != "" {
+			// Ein widersprüchlicher Nachkaufzustand darf den Run nicht beenden:
+			// Ressourcen, Threshold und Ziel protokollieren, den Nachkauf für
+			// diese Runde auslassen und den Handoff fortsetzen.
+			a.log.Warn("town restock state rejected, skipping restock", "reason", reason,
+				"levels", restockLevelDiagnostics(restockLevels),
+				"healing", healing, "mana", mana, "town_portal_scrolls", tpCount, "keys", keys)
+			needsPotions, needsHealingPotion, needsManaPotion, needsKeys, needsTP = false, false, false, false, false
+			healingThreshold, manaThreshold = 0, 0
+			maximumCost, beltComplete, restockOrders = 0, true, nil
+		}
 	}
 	needsRepair := a.services && a.allowIntervalRepair &&
 		town.IntervalRepairDue(a.startedRuns, a.lastRepairStartedRuns, a.townCfg.RepairIntervalRuns)
@@ -100,42 +161,6 @@ func (a *townPreparationAdapter) start(state world.State) string {
 		a.log.Info("Kuh-Inventar hat keinen Platz für Bein und Stadtportalbuch, verkaufe ungeschützten Müll", "handoff", a.nextRunID, "item_orders", len(itemOrders))
 	}
 
-	maximumCost := 0
-	beltComplete := true
-	restockOrders := []town.RestockOrder(nil)
-	if needsPotions || needsKeys || needsTP {
-		if needsPotions {
-			levels = append(levels, town.RestockLevel{Resource: town.RestockHealing, Current: healing, Threshold: healingThreshold, Target: healingTarget}, town.RestockLevel{Resource: town.RestockMana, Current: mana, Threshold: manaThreshold, Target: manaTarget})
-		}
-		if needsTP {
-			levels = append(levels, town.RestockLevel{Resource: town.RestockTownPortalScroll, Current: tpCount, Threshold: a.thresholds.TownPortalScrolls, Target: town.TownPortalTomeCapacity})
-		}
-		if needsKeys {
-			levels = append(levels, town.RestockLevel{Resource: town.RestockKey, Current: keys, Threshold: town.KeyRestockThreshold, Target: town.KeyRestockTarget})
-		}
-		var reason town.Reason
-		maximumCost, reason = town.MaximumRestockCost(levels)
-		if reason != "" {
-			return string(reason)
-		}
-		// Vendors consume carried gold. Private/shared Stash gold is intentionally
-		// excluded because Phase 9 has no verified withdrawal transaction.
-		if !state.Player.GoldKnown || uint64(state.Player.Gold) < uint64(maximumCost) {
-			a.log.Warn("town restock gold gate failed", "gold_known", state.Player.GoldKnown, "carried_gold", state.Player.Gold, "required_maximum", maximumCost)
-			return string(town.ReasonGoldUnavailable)
-		}
-		if needsPotions {
-			var slotsReason string
-			beltComplete, slotsReason = completeBeltProfile(a.profile)
-			if slotsReason != "" {
-				return slotsReason
-			}
-		}
-		restockOrders, reason = town.PlanRestock(town.RestockInput{Levels: levels, BeltLayoutComplete: beltComplete, GoldKnown: true, GoldSufficient: true})
-		if reason != "" {
-			return string(reason)
-		}
-	}
 	planner, err := town.NewPlanner(a.townCfg)
 	if err != nil {
 		return err.Error()
@@ -242,6 +267,16 @@ func hasTrashSell(orders []town.ItemServiceOrder) bool {
 		}
 	}
 	return false
+}
+
+// restockLevelDiagnostics macht abgelehnte Nachkauf-Eingaben im Log lesbar.
+// Format je Ressource: `current/threshold/target`.
+func restockLevelDiagnostics(levels []town.RestockLevel) []string {
+	out := make([]string, 0, len(levels))
+	for _, level := range levels {
+		out = append(out, fmt.Sprintf("%s %d/%d/%d", level.Resource, level.Current, level.Threshold, level.Target))
+	}
+	return out
 }
 
 func countProfilePotionSupplies(state world.State, profile config.ProfileResourcesConfig) (healing, mana, rejuvenation int) {

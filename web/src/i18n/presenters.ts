@@ -250,6 +250,7 @@ const errorKeys = {
   diagnostic_content_rejected: "errors.diagnosticRejected",
   retry_return_failed: "errors.retryReturnFailed",
   stash_approach_failed: "errors.stashApproachFailed",
+  stash_not_found: "errors.stashNotFound",
   boss_combat_no_progress: "errors.bossCombatNoProgress",
 } as const;
 

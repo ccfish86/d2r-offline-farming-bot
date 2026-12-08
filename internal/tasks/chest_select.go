@@ -17,6 +17,21 @@ const (
 	// A hut chest may need more projected teleports than ordinary loot because
 	// walls and the screen edge shorten an otherwise valid approach.
 	chestApproachMaxAttempts = 6
+	// chestApproachStopTiles hält den Landepunkt vor der Truhe. Ein Teleport
+	// auf deren eigene Kachel landet auf einem blockierten Feld: der Charakter
+	// bewegt sich nicht, und der endliche Annäherungsvorrat verfällt ohne
+	// Fortschritt, obwohl die Truhe nur knapp außerhalb des Sichtbereichs lag.
+	chestApproachStopTiles float64 = 4
+	// ChestProjectionFailedReason meldet ein Ziel, das außerhalb des
+	// anklickbaren Client-Bereichs projiziert (Screen-Rand oder HUD). Die
+	// Task-Ebene behandelt das wie "zu weit" und nähert sich, statt die Truhe
+	// als unbeobachtbar zu überspringen.
+	ChestProjectionFailedReason = "chest_projection_failed"
+	// chestHoverCloseTiles ist die walking click range. Ein Hover-Miss
+	// innerhalb der Telekinese-Reichweite, aber außerhalb dieser Distanz, ist
+	// meist ein zu klein projiziertes Sprite; der Sweep fliegt einmal näher
+	// heran und tippt erneut, statt die Truhe endgültig zu überspringen.
+	chestHoverCloseTiles = float64(defaultLootPickupDistance)
 )
 
 func objectIsClosed(object world.Object) bool {

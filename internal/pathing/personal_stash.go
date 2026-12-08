@@ -11,6 +11,12 @@ import (
 
 const personalStashOpenTimeout = 2500 * time.Millisecond
 
+// personalStashDiscoveryGrace begrenzt das Warten auf die Stadtobjekte eines
+// frisch geladenen Spiels. Der erste Snapshot nach dem Laden kann noch ohne
+// Truhe sein; ein modifizierter Client streamt die Stadt später. Erst nach
+// dieser Frist gilt die Truhe als nicht vorhanden.
+const personalStashDiscoveryGrace = 6 * time.Second
+
 var personalStashApproachOffsets = []world.Position{
 	{X: 10, Y: 18},
 	{X: 4, Y: 14},
@@ -56,6 +62,7 @@ type PersonalStashActions struct {
 	lastPos        world.Position
 	clickedAt      time.Time
 	routeIndex     int
+	notFoundSince  time.Time
 
 	originSet      bool
 	origin         world.Position
@@ -96,12 +103,15 @@ func (a *PersonalStashActions) resetMotion() {
 	a.lastPos = world.Position{}
 	a.clickedAt = time.Time{}
 	a.routeIndex = 0
+	a.notFoundSince = time.Time{}
 	if a.clicker != nil {
 		a.clicker.Reset()
 	}
 }
 
 // Tick advances direct town walking, hover-confirmed clicking, and Memory UI confirmation.
+// Fehlt die Truhe im ersten Snapshot eines frisch geladenen Spiels, wartet Tick
+// bis zu [personalStashDiscoveryGrace] statt sofort zu scheitern.
 func (a *PersonalStashActions) Tick(ctx context.Context, state world.State) PersonalStashResult {
 	if ctx.Err() != nil {
 		return PersonalStashResult{Status: PersonalStashInputError, Reason: ctx.Err().Error(), Done: true}
@@ -123,22 +133,41 @@ func (a *PersonalStashActions) Tick(ctx context.Context, state world.State) Pers
 		return PersonalStashResult{Status: PersonalStashOpenFailed, Reason: "inventory_open_without_stash", Done: true}
 	}
 	if !state.Valid || state.Phase != world.GamePhaseInGame {
+		// Menüs und Ladephasen dürfen die Fundfrist nicht verbrauchen.
+		a.notFoundSince = time.Time{}
 		return PersonalStashResult{Status: PersonalStashPending}
 	}
-	if state.Area.ID != world.RogueEncampment {
+	if !isStashTown(state.Area.ID) {
 		a.Reset()
-		return PersonalStashResult{Status: PersonalStashWrongArea, Reason: "not_act1_town", Done: true}
-	}
-	stash, ok := state.NearestObject(world.ObjectKindPersonalStash)
-	if !ok {
-		a.Reset()
-		return PersonalStashResult{Status: PersonalStashNotFound, Reason: string(PersonalStashNotFound), Done: true}
+		return PersonalStashResult{Status: PersonalStashWrongArea, Reason: "unsupported_town", Done: true}
 	}
 
 	now := state.At
 	if now.IsZero() {
 		now = time.Now()
 	}
+	stash, ok := state.NearestObject(world.ObjectKindPersonalStash)
+	if !ok {
+		if a.notFoundSince.IsZero() {
+			a.notFoundSince = now
+			a.log.Warn("personal stash missing in town snapshot",
+				"area_id", uint32(state.Area.ID),
+				"player_x", state.Player.Position.X,
+				"player_y", state.Player.Position.Y,
+				"object_count", len(state.Objects),
+				"stash_count", countObjectKind(state.Objects, world.ObjectKindPersonalStash),
+				"waypoint_count", countObjectKind(state.Objects, world.ObjectKindWaypoint),
+				"portal_count", countObjectKind(state.Objects, world.ObjectKindTownPortal),
+				"grace_ms", personalStashDiscoveryGrace.Milliseconds(),
+			)
+		}
+		if now.Sub(a.notFoundSince) < personalStashDiscoveryGrace {
+			return PersonalStashResult{Status: PersonalStashPending}
+		}
+		a.Reset()
+		return PersonalStashResult{Status: PersonalStashNotFound, Reason: string(PersonalStashNotFound), Done: true}
+	}
+	a.notFoundSince = time.Time{}
 	if !a.clickedAt.IsZero() {
 		if now.Sub(a.clickedAt) >= personalStashOpenTimeout {
 			a.Reset()
@@ -179,6 +208,31 @@ func (a *PersonalStashActions) Tick(ctx context.Context, state world.State) Pers
 		a.Reset()
 		return PersonalStashResult{Status: PersonalStashOpenFailed, Reason: string(res.Status), Done: true}
 	}
+}
+
+// isStashTown listet die Towns, in denen die gemeinsame persönliche Truhe als
+// Memory-Objekt ([world.ObjectKindPersonalStash]) bereitsteht. Die geometrische
+// Ansprache läuft ausschließlich über dieses Objekt, daher ist Act 1 keine
+// Voraussetzung mehr.
+func isStashTown(area world.AreaID) bool {
+	switch area {
+	case world.RogueEncampment, world.LutGholein, world.KurastDocks, world.ThePandemoniumFortress, world.Harrogath:
+		return true
+	default:
+		return false
+	}
+}
+
+// countObjectKind zählt Objekte eines Kinds für die Diagnose einer fehlenden
+// Truhe im ersten Stadt-Snapshot.
+func countObjectKind(objects []world.Object, kind world.ObjectKind) int {
+	count := 0
+	for _, object := range objects {
+		if object.Kind == kind {
+			count++
+		}
+	}
+	return count
 }
 
 func (a *PersonalStashActions) captureOrigin(state world.State) {

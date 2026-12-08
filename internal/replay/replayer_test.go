@@ -27,9 +27,14 @@ func TestReplayReachesIdenticalTerminalFailure(t *testing.T) {
 	}
 }
 
-func TestReplayPreservesChestBlockerRecoveryEvidence(t *testing.T) {
+// TestReplayPreservesChestBlockerEvadeEvidence captures the shipped Lower
+// Kurast policy: a blocking hover abandons the object through an evade teleport
+// and never starts route combat. Replay must reproduce the same blocker
+// evidence, the chest-before-teleport order, and the success outcome.
+func TestReplayPreservesChestBlockerEvadeEvidence(t *testing.T) {
 	bundle := captureChestBlockerRecoveryFixture(t)
-	var firstChest, secondChest, clearIndex = -1, -1, -1
+	firstChest, teleport := -1, -1
+	routeClear := false
 	callIndex := 0
 	for _, frame := range bundle.Frames {
 		for _, call := range frame.Dependencies {
@@ -40,19 +45,22 @@ func TestReplayPreservesChestBlockerRecoveryEvidence(t *testing.T) {
 					if got := uint64Value(call.Result, "blocker_unit_id"); got != 77 {
 						t.Fatalf("captured blocker_unit_id = %d, want 77", got)
 					}
-				} else if secondChest < 0 {
-					secondChest = callIndex
+				}
+			case "combat.teleport":
+				if teleport < 0 {
+					teleport = callIndex
 				}
 			case "route_clear.tick":
-				if clearIndex < 0 {
-					clearIndex = callIndex
-				}
+				routeClear = true
 			}
 			callIndex++
 		}
 	}
-	if firstChest < 0 || clearIndex <= firstChest || secondChest <= clearIndex {
-		t.Fatalf("dependency order chest/clear/retry = %d/%d/%d", firstChest, clearIndex, secondChest)
+	if firstChest < 0 || teleport <= firstChest {
+		t.Fatalf("dependency order chest/evade = %d/%d, want chest before evade teleport", firstChest, teleport)
+	}
+	if routeClear {
+		t.Fatal("Lower Kurast must evade blockers without starting route combat")
 	}
 	report, err := Replay(bundle)
 	if err != nil {
@@ -257,7 +265,7 @@ func captureChestBlockerRecoveryFixture(t *testing.T) Bundle {
 	start := time.Date(2026, time.August, 21, 10, 0, 0, 0, time.UTC)
 	contract := ContractSnapshot{
 		RunID: string(tasks.RunIDLowerKurast), Phase: tasks.RunPhaseBoss, ProfileID: "necro_bone_spear",
-		Dependencies: []string{"loot", "route_clear", "chest", "telemetry"},
+		Dependencies: []string{"loot", "route_clear", "chest", "combat", "telemetry"},
 		Definition:   map[string]any{"fixture": "chest_blocker_recovery"},
 		Tuning: map[string]any{
 			"step_timeout_ms": 10000, "loot_pickup_distance_tiles": 30,
@@ -276,7 +284,7 @@ func captureChestBlockerRecoveryFixture(t *testing.T) Bundle {
 	chest := &replayChestBlockerFixture{state: &state}
 	clear := &replayChestClearFixture{state: &state}
 	deps := InstrumentDeps(tasks.Deps{
-		Loot: &replayNoLootFixture{}, RouteClear: clear, Chest: chest, Telemetry: replayTelemetryFixture{},
+		Loot: &replayNoLootFixture{}, RouteClear: clear, Chest: chest, Combat: &chestEvadeCombatFixture{}, Telemetry: replayTelemetryFixture{},
 	}, recorder)
 	runner := tasks.NewRunner(slog.New(slog.NewTextHandler(io.Discard, nil)), tasks.RunSelection{
 		Run: contract.RunID, Phase: contract.Phase,
@@ -404,3 +412,12 @@ func (*focusLossCombatFixture) ForceMoveToward(time.Time, world.Position, world.
 	return false, nil
 }
 func (*focusLossCombatFixture) Reset() {}
+
+// chestEvadeCombatFixture reuses the focus-loss stub but reports a sent evade
+// teleport so the shipped Lower Kurast blocker policy advances through its
+// bounded evade step instead of looping.
+type chestEvadeCombatFixture struct{ focusLossCombatFixture }
+
+func (*chestEvadeCombatFixture) TeleportToward(time.Time, world.Player, world.Position, float64) (bool, error) {
+	return true, nil
+}
