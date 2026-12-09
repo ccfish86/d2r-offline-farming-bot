@@ -77,7 +77,7 @@ const (
 	// Beyond this, the candidate is handed to pickup as too_far without yanking
 	// the character multiple screens away before town portal.
 	lootApproachMaxDistanceTiles        float64 = 20
-	lootRepositionRetryDelay                    = 500 * time.Millisecond
+	lootRepositionRetryDelay                    = 250 * time.Millisecond
 	lootRepositionMaxAttempts                   = 3
 	routeLootRadiusTiles                float64 = 30
 	routeThreatApproachSettle                   = 500 * time.Millisecond

@@ -154,6 +154,10 @@ type pipelineChestState struct {
 	settleTicks        int
 	dropWaitTicks      int
 	lootNoTargetTicks  int
+	// openedChests hält die Positionen der in diesem Sweep geöffneten
+	// Supertruhen. Ein Kartenanker in diesem Umkreis gilt als erledigt, ohne
+	// dass der Sweep ihn noch einmal anfliegen muss.
+	openedChests []world.Position
 	// lootAnchor/lootAnchorSet halten die Position des zuletzt geöffneten
 	// Objekts. Nur Beute in diesem Umkreis gehört zum gerade geöffneten Kasten
 	// und wird eingesammelt; Streubeute erledigen die übrigen Schritte.

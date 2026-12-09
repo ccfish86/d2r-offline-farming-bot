@@ -37,6 +37,9 @@ unit:
   area: "0x1F8"
   stats_list_base: "0x30"
   stats_list_active: "0xA8"
+  # Vollständige Item-Stats-Liste (Basis + Affixe). In D2R 3.2.92777 ist die
+  # d2go-Liste 0xA8 für Items leer.
+  stats_list_item_full: "0xE8"
 
 stats:
   list_ptr: "0x00"

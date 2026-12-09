@@ -276,3 +276,88 @@ func TestLearnAnchorTourForwardsVisitOrder(t *testing.T) {
 		t.Fatalf("a single anchor must not replace the remembered order, tours=%v", anchors.tours)
 	}
 }
+
+// Der Sweep arbeitet den nächstgelegenen Anker zuerst ab, auch wenn die
+// gemerkte Tour zuerst einen weiter entfernten nennt. Sonst fliegt der
+// Charakter an einem offenen Camp vorbei und später wieder zurück.
+func TestAnchorRelocatePrefersNearestUnvisitedAnchor(t *testing.T) {
+	pipeline := anchorRun(t)
+	near := world.Position{X: 5020, Y: 3000}
+	far := world.Position{X: 5600, Y: 3000}
+	state := anchorState(world.Position{X: 5000, Y: 3000})
+	anchors := &fakeMapAnchors{
+		anchors: []MapAnchor{
+			{Kind: MapAnchorSuperChest, ObjectID: world.JungleChest2ID, Position: near},
+			{Kind: MapAnchorSuperChest, ObjectID: world.JungleChest2ID, Position: far},
+		},
+		tour: []world.Position{far, near},
+	}
+	combat := &mockCombatActions{}
+
+	if _, moved := pipeline.tickAnchorRelocate(pipelineChestDeps{Combat: combat, Anchors: anchors}, state, time.Now()); !moved {
+		t.Fatal("relocate must keep the sweep alive")
+	}
+	if combat.lastTeleportTarget != near {
+		t.Fatalf("target = %+v, want the nearest anchor", combat.lastTeleportTarget)
+	}
+}
+
+// Eine Supertruhe, die dieser Sweep bereits geöffnet hat, darf keinen erneuten
+// Anflug kosten.
+func TestAnchorRelocateSkipsAnchorsCoveredByOpenedChests(t *testing.T) {
+	pipeline := anchorRun(t)
+	// Der Anker liegt leicht versetzt zur Truhe, damit die Kachel
+	// (8-Tile-Bucket) nicht allein als Treffer gilt.
+	openedAt := world.Position{X: 5500, Y: 3000}
+	anchorAt := world.Position{X: 5504, Y: 3003}
+	state := anchorState(world.Position{X: 5000, Y: 3000})
+	anchors := &fakeMapAnchors{anchors: []MapAnchor{
+		{Kind: MapAnchorSuperChest, ObjectID: world.JungleChest2ID, Position: anchorAt},
+	}}
+	combat := &mockCombatActions{}
+	pipeline.chest.openedChests = []world.Position{openedAt}
+
+	if _, moved := pipeline.tickAnchorRelocate(pipelineChestDeps{Combat: combat, Anchors: anchors}, state, time.Now()); moved {
+		t.Fatal("an anchor whose chest is already open must not be approached")
+	}
+	if combat.teleportCalls != 0 {
+		t.Fatalf("teleports = %d, want none", combat.teleportCalls)
+	}
+	if !pipeline.chest.anchorVisited[anchorKey(anchorAt)] {
+		t.Fatalf("visited = %v, want the opened anchor retired", pipeline.chest.anchorVisited)
+	}
+}
+
+// Nach der ersten geöffneten Supertruhe bleibt ein Lagerfeuer ohne unbesuchte
+// Truhenkette kein Ziel mehr; der Sweep pendelt nicht zwischen Camp und Truhen.
+func TestAnchorRelocateStopsTargetingCampFiresAfterFirstChest(t *testing.T) {
+	pipeline := anchorRun(t)
+	fire := world.Position{X: 5300, Y: 3000}
+	state := anchorState(world.Position{X: 5000, Y: 3000}, campFireAt(900, fire))
+	anchors := &fakeMapAnchors{anchors: []MapAnchor{
+		{Kind: MapAnchorCampFire, ObjectID: world.CampFireID, Position: fire},
+	}}
+	combat := &mockCombatActions{}
+	pipeline.chest.openedSuperChests = 1
+
+	if _, moved := pipeline.tickAnchorRelocate(pipelineChestDeps{Combat: combat, Anchors: anchors}, state, time.Now()); moved {
+		t.Fatal("a camp fire must not pull the sweep back after the first chest")
+	}
+	if combat.teleportCalls != 0 {
+		t.Fatalf("teleports = %d, want none", combat.teleportCalls)
+	}
+}
+
+// markChestOpened hält die Truhenposition fest, damit [retireOpenedAnchors]
+// den zugehörigen Kartenanker ohne Anflug als erledigt markieren kann.
+func TestMarkChestOpenedRemembersPositionForAnchorRetirement(t *testing.T) {
+	pipeline := anchorRun(t)
+	chest := superChestAt(901, world.Position{X: 5500, Y: 3000})
+
+	if err := pipeline.markChestOpened(pipelineChestDeps{}, chest); err != nil {
+		t.Fatalf("markChestOpened err = %v", err)
+	}
+	if len(pipeline.chest.openedChests) != 1 || pipeline.chest.openedChests[0] != chest.Position {
+		t.Fatalf("openedChests = %v, want the chest position", pipeline.chest.openedChests)
+	}
+}

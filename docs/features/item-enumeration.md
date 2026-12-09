@@ -37,6 +37,8 @@ Abschnitt 13.2 transportiert die bekannte numerische Set-/Unique-Referenz aus de
 
 Gate 23.1 liest Stapelgröße unabhängig von der produktiven `Stats`-Liste. Stat `70` (`quantity` in `itemstatcost.txt`) kommt live auf Base, während Active leer ist. Der Decoder ist deshalb Base-first und unskaliert; unlesbar oder widersprüchlich bleibt `QuantityKnown=false`. Town-Restock für Stadtschlüssel kommt erst in 23.3.
 
+Die produktive `Stats`-Liste eines Items liest seit dem Affix-Fix die vollständige Item-Liste bei `statsListEx + 0xE8` (`unit.stats_list_item_full`). Eine read-only Gegenprobe per `ReadProcessMemory` auf D2R `3.2.92777` zeigte: Die d2go-Active-Liste `0xA8` ist für Items leer, die vollständige Liste trägt Basis- und Affix-Stats (z. B. `stat 80 = 7` für 7 % MF auf einem SC, `stat 188` Layer 9 für einen Skiller-GC). Erst dadurch greifen `[stat:<id>]`-Bedingungen im Pickit auf Affixen; Player-Vitals, Gold und Hireling lesen unverändert `0x30`/`0xA8`. Normale weiße Items bleiben in der vollständigen Liste leer, und ein fehlgeschlagener Read fällt auf Base zurück. Die gleiche Liste liest `CollectItemStatListEvidence` für die Storage-Diagnose.
+
 ### Item-Katalog regenerieren
 
 Wenn `TxtFileNo`-IDs aus dem Speicher nicht zu sichtbaren Item-Namen passen, wird nicht an Memory-Offsets geraten. Zuerst wird geprüft, ob Unit, Hover und Position zusammenpassen. Beispiel aus Phase 5.1: Der sichtbare `Key of Terror` wurde gehovert, `hover_type=item hover_unit_id=309` passte zu einem Ground-Item mit `unit=309`, aber der alte Katalog kannte `id=662` nicht. Das bewies: Reader und Hover-Match waren plausibel, der semantische Katalog war veraltet.

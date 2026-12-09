@@ -19,8 +19,9 @@ const (
 	anchorDedupTiles float64 = 8
 	// anchorSettleTicks gibt dem Sweep nach dem Anflug einige ruhige Ticks,
 	// bevor der Anker als besucht gilt. Ohne sie meldet ein noch nicht geladener
-	// Camp "nichts zu tun" und seine Truhen bleiben zu.
-	anchorSettleTicks = 3
+	// Camp "nichts zu tun" und seine Truhen bleiben zu. Zwei Ticks genügen: der
+	// Snapshottakt liegt bei 100 ms, ein Camp ist damit nach ~200 ms geladen.
+	anchorSettleTicks = 2
 	// anchorStallTimeout begrenzt einen Anflug ohne Distanzgewinn. Zeit statt
 	// Tickzahl, weil Teleport-Cooldown und blockierte Kacheln einzelne Ticks
 	// ohne Bewegung erzeugen. Danach gilt der Anker als unerreichbar.
@@ -39,6 +40,50 @@ func observedAnchors(objects []world.Object) []world.Position {
 		}
 	}
 	return anchors
+}
+
+// campFireAnchors liefert die Positionen gemerkter und sichtbarer Lagerfeuer.
+// Der Sweep nutzt ein Lagerfeuer nur als Einstiegspunkt in ein noch nicht
+// geleertes Camp; nach der ersten geöffneten Supertruhe ist es kein Ziel mehr
+// und die reine Supertruhen-Kette übernimmt.
+func campFireAnchors(state world.State, anchors MapAnchors) []world.Position {
+	var fires []world.Position
+	for _, object := range state.Objects {
+		if object.Kind == world.ObjectKindCampFire {
+			fires = append(fires, object.Position)
+		}
+	}
+	if anchors == nil {
+		return fires
+	}
+	for _, remembered := range anchors.Anchors(state) {
+		if remembered.Kind != MapAnchorCampFire {
+			continue
+		}
+		duplicate := false
+		for _, known := range fires {
+			if world.Distance(known, remembered.Position) <= anchorDedupTiles {
+				duplicate = true
+				break
+			}
+		}
+		if !duplicate {
+			fires = append(fires, remembered.Position)
+		}
+	}
+	return fires
+}
+
+// positionInSet reports whether position lies within [anchorDedupTiles] of any
+// position in set. Anchor keys use an 8-tile bucket, so a plain position map
+// would miss an anchor whose live and cached coordinates differ by a few tiles.
+func positionInSet(position world.Position, set []world.Position) bool {
+	for _, point := range set {
+		if world.Distance(position, point) <= anchorDedupTiles {
+			return true
+		}
+	}
+	return false
 }
 
 // mapAnchorCandidates merges live observations with remembered positions. Live
@@ -205,7 +250,8 @@ func (c *runPipeline) tickAnchorRelocate(deps pipelineChestDeps, w world.State, 
 		deps.Anchors.LearnAnchors(w)
 	}
 	targets := orderAnchorTargets(w.Player.Position, c.loadAnchorTour(w, deps.Anchors), mapAnchorCandidates(w, deps.Anchors))
-	target, distance, ok := c.nextAnchorTarget(w.Player.Position, targets)
+	c.retireOpenedAnchors(targets)
+	target, distance, ok := c.nextAnchorTarget(w.Player.Position, targets, campFireAnchors(w, deps.Anchors))
 	if !ok {
 		return stepResult{}, false
 	}
@@ -263,16 +309,45 @@ func (c *runPipeline) markAnchorVisited(position world.Position) {
 	c.chest.anchorOrder = append(c.chest.anchorOrder, position)
 }
 
-// nextAnchorTarget returns the first anchor in the ordered list the sweep has
-// not visited yet, plus its distance.
-func (c *runPipeline) nextAnchorTarget(position world.Position, targets []world.Position) (world.Position, float64, bool) {
+// retireOpenedAnchors markiert Anker als besucht, deren Supertruhe dieser
+// Sweep bereits geöffnet hat. Ohne diesen Schritt müsste der Charakter jede
+// erledigte Truhe erneut anfliegen, nur um sie als besucht zu verbuchen. Die
+// Reihenfolge der ersten Besuche bleibt dabei erhalten, damit der Tour-Lerner
+// weiterhin eine vollständige Abdeckung sieht.
+func (c *runPipeline) retireOpenedAnchors(targets []world.Position) {
 	for _, anchor := range targets {
 		if c.chest.anchorVisited[anchorKey(anchor)] {
 			continue
 		}
-		return anchor, world.Distance(position, anchor), true
+		if positionInSet(anchor, c.chest.openedChests) {
+			c.markAnchorVisited(anchor)
+		}
 	}
-	return world.Position{}, 0, false
+}
+
+// nextAnchorTarget wählt den nächsten unbesuchten Anker. Maßgeblich ist die
+// Nähe zur aktuellen Position, nicht die gemerkte Reihenfolge: Ein Anker hinter
+// dem zuletzt geleerten Camp würde sonst mehrfach quer über die Karte
+// angeflogen. Supertruhen dieses Sweeps gelten als erledigt; ein Lagerfeuer
+// bleibt nur Ziel, solange der Sweep noch keine Supertruhe geöffnet hat.
+func (c *runPipeline) nextAnchorTarget(position world.Position, targets, campFires []world.Position) (world.Position, float64, bool) {
+	allowCampFire := c.chest.openedSuperChests == 0
+	best := world.Position{}
+	bestDistance := 0.0
+	found := false
+	for _, anchor := range targets {
+		if c.chest.anchorVisited[anchorKey(anchor)] || positionInSet(anchor, c.chest.openedChests) {
+			continue
+		}
+		if !allowCampFire && positionInSet(anchor, campFires) {
+			continue
+		}
+		distance := world.Distance(position, anchor)
+		if !found || distance < bestDistance {
+			best, bestDistance, found = anchor, distance, true
+		}
+	}
+	return best, bestDistance, found
 }
 
 // learnAnchorTour offers the traversed order to the cache at the end of a

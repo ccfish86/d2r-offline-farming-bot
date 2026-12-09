@@ -20,11 +20,14 @@ type ObjectInspectEvidence struct {
 	Hovered       bool   `json:"hovered"`
 }
 
-// ItemStatListEvidence records Active and Base item stat lists separately for
-// Gate 23.0. Productive [ItemUnit.Stats] still prefers a successful Active
-// parse, which can hide a Base-only Stat 70 the way Gate 19 first hid Base-only
-// Stat 194. Empty readable lists stay empty slices; a missing StatsListEx or
-// parse error is reported on that list only.
+// ItemStatListEvidence records the full item stat list and the Base list
+// separately for Gate 23.0. "Active" is the item full-stat list under
+// [UnitOffsets.StatsListItemFull] (`statsListEx+0xE8` in D2R 3.2.92777); the
+// d2go Active list (`0xA8`) is empty for items in this build. Productive
+// [ItemUnit.Stats] prefers a successful full-list parse, which can hide a
+// Base-only Stat 70 the way Gate 19 first hid Base-only Stat 194. Empty
+// readable lists stay empty slices; a missing StatsListEx or parse error is
+// reported on that list only.
 type ItemStatListEvidence struct {
 	TxtFileNo          uint32
 	UnitID             uint32
@@ -120,8 +123,8 @@ func (p *ProbeReader) readObjectInspectEvidence(unitAddr uintptr, off OffsetSet,
 }
 
 // CollectItemStatListEvidence walks the item unit-table segment once and
-// returns Active and Base stat lists for every readable item. It does not
-// prefer Active the way productive item Stats do.
+// returns the full and Base stat lists for every readable item. It does not
+// prefer the full list the way productive item Stats do.
 func (p *ProbeReader) CollectItemStatListEvidence() ([]ItemStatListEvidence, error) {
 	if p == nil || p.reader == nil || p.reader.access == nil {
 		return nil, fmt.Errorf("collect item stat list evidence: reader not attached")
@@ -164,7 +167,7 @@ func (p *ProbeReader) readItemStatListEvidence(unitAddr uintptr, off OffsetSet, 
 	}
 	ev.StatsListExPresent = true
 
-	active, activeErr := parseRawStats(p.reader, uintptr(statsListEx)+off.Unit.StatsListActive, off.Stats)
+	active, activeErr := parseRawStats(p.reader, uintptr(statsListEx)+off.Unit.StatsListItemFull, off.Stats)
 	if activeErr != nil {
 		ev.ActiveError = activeErr.Error()
 	} else {

@@ -18,7 +18,9 @@ const tickGapReset = 2 * time.Second
 // as blocked. The cast animation (FCR-dependent) delays the memory position
 // update by several hundred milliseconds; judging the cast on the next poll
 // tick would treat every cast as blocked and spin the bearing in circles.
-const teleportSettleTimeout = 700 * time.Millisecond
+// 500 ms covers a 200-FCR teleport (~280 ms frame time) with reserve, without
+// idling half a second after every unconfirmed cast.
+const teleportSettleTimeout = 500 * time.Millisecond
 
 // transitionClickSettleTimeout prevents repeated entrance clicks while the
 // game is about to enter Loading but still reports the source Area.

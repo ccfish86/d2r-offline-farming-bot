@@ -53,7 +53,7 @@ func TestProbeSnapshotDecodesBaseOnlyQuantityStat(t *testing.T) {
 	writeSegmentHead(access, moduleBase, off.UnitTable, unitSegmentItem, itemUnit)
 	setupItemUnit(access, itemUnit, itemData, itemPath, statsListEx, 0, 558, 44, 2, itemFlagIdentified, itemRawLocationInventory, 1, 0, 9, 3)
 
-	activeHeader := statsListEx + off.Unit.StatsListActive
+	activeHeader := statsListEx + off.Unit.StatsListItemFull
 	baseHeader := statsListEx + off.Unit.StatsListBase
 	writeU64(access, activeHeader+off.Stats.ListPtr, uint64(activeArray))
 	writeU64(access, activeHeader+off.Stats.Count, 0)
@@ -70,7 +70,7 @@ func TestProbeSnapshotDecodesBaseOnlyQuantityStat(t *testing.T) {
 		t.Fatalf("quantity = known=%t value=%d, want 5", got.QuantityKnown, got.Quantity)
 	}
 	if len(got.Stats) != 0 {
-		t.Fatalf("productive stats = %+v, want empty Active list", got.Stats)
+		t.Fatalf("productive stats = %+v, want empty full item list", got.Stats)
 	}
 }
 
@@ -86,7 +86,7 @@ func TestProbeSnapshotDecodesEmptyStackWithoutQuantityEntry(t *testing.T) {
 	const activeArray = uintptr(0x6D000)
 	writeSegmentHead(access, moduleBase, off.UnitTable, unitSegmentItem, itemUnit)
 	setupItemUnit(access, itemUnit, itemData, itemPath, statsListEx, 0, 558, 44, 2, itemFlagIdentified, itemRawLocationInventory, 1, 0, 9, 3)
-	activeHeader := statsListEx + off.Unit.StatsListActive
+	activeHeader := statsListEx + off.Unit.StatsListItemFull
 	baseHeader := statsListEx + off.Unit.StatsListBase
 	writeU64(access, activeHeader+off.Stats.ListPtr, uint64(activeArray))
 	writeU64(access, activeHeader+off.Stats.Count, 0)

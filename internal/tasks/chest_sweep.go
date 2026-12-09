@@ -94,6 +94,7 @@ func (c *runPipeline) markChestOpened(deps pipelineChestDeps, object world.Objec
 	already := c.chest.opened[object.UnitID]
 	if !already && object.Kind == world.ObjectKindSuperChest {
 		c.chest.openedSuperChests++
+		c.chest.openedChests = append(c.chest.openedChests, object.Position)
 	}
 	c.chest.opened[object.UnitID] = true
 	c.rememberChestDone(object.UnitID)

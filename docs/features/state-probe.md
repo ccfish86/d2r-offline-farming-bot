@@ -138,7 +138,7 @@ Benannte UI-Buffer-Forschung und Artefaktschema: [Read-only UI-State-Probe](ui-s
 
 ### Vital-Stats
 
-Stat-Liste am Unit `+0x88`: Die Probe bevorzugt `BaseStats` bei `statsListEx + 0x30` und fällt nur bei fehlenden Werten auf die aktive Liste bei `statsListEx + 0xA8` zurück. d2go verwendet `BaseStats` für `PlayerUnit.HPPercent()`, daher ist diese Reihenfolge für HP/Mana wichtig.
+Stat-Liste am Unit `+0x88`: Die Probe bevorzugt `BaseStats` bei `statsListEx + 0x30` und fällt nur bei fehlenden Werten auf die aktive Liste bei `statsListEx + 0xA8` zurück. d2go verwendet `BaseStats` für `PlayerUnit.HPPercent()`, daher ist diese Reihenfolge für HP/Mana wichtig. Items lesen ihre produktiven Stats dagegen aus der vollständigen Item-Liste bei `statsListEx + 0xE8` (siehe [Item Enumeration](item-enumeration.md)).
 
 - Header: `[+0]` Array-Pointer, `[+8]` Eintragsanzahl
 - Eintrag 8 Byte: Layer (uint16), ID (uint16), Wert (int32)

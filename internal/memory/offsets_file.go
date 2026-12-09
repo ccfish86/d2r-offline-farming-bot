@@ -45,6 +45,7 @@ type unitOffsetsFile struct {
 	Area                hexUintptr `yaml:"area"`
 	StatsListBase       hexUintptr `yaml:"stats_list_base"`
 	StatsListActive     hexUintptr `yaml:"stats_list_active"`
+	StatsListItemFull   hexUintptr `yaml:"stats_list_item_full"`
 }
 
 type statOffsetsFile struct {
@@ -218,6 +219,9 @@ func overlayUnitOffsets(out *UnitOffsets, file unitOffsetsFile) {
 	if file.StatsListActive.Set {
 		out.StatsListActive = file.StatsListActive.Value
 	}
+	if file.StatsListItemFull.Set {
+		out.StatsListItemFull = file.StatsListItemFull.Value
+	}
 }
 
 func overlayStatOffsets(out *StatOffsets, file statOffsetsFile) {
@@ -323,6 +327,7 @@ func marshalOffsetSetYAML(off OffsetSet) ([]byte, error) {
 			Area:                hexUintptr{Value: off.Unit.Area, Set: true},
 			StatsListBase:       hexUintptr{Value: off.Unit.StatsListBase, Set: true},
 			StatsListActive:     hexUintptr{Value: off.Unit.StatsListActive, Set: true},
+			StatsListItemFull:   hexUintptr{Value: off.Unit.StatsListItemFull, Set: true},
 		},
 		Stats: statOffsetsFile{
 			ListPtr:     hexUintptr{Value: off.Stats.ListPtr, Set: true},

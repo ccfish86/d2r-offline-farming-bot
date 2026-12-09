@@ -90,11 +90,11 @@ Der Hover-Offset kommt — wie UnitTable und UI — per **Signature-Scan** (d2go
 `NavResult.Reason`: leer (Erfolg) | `stuck` | `hover_not_found` | `cancelled` | `invalid_goal` | `projection_failed`.
 
 - **Explore bearing-first:** rotierende Kompass-Richtungen (`bearing_count`, Default 8) mit `step_distance_tiles`; Area-Wechsel resettet den Bearing-Index
-- **Cast-Auswertung mit Settle-Zeit:** Nach einem Teleport-Cast wartet der Navigator bis zu 700 ms (`teleportSettleTimeout`) auf die Positionsänderung im Speicher (Cast-Animation ist FCR-abhängig). Fortschritt ≥ `stuck_progress_tiles` wird sofort bestätigt (schnelles Cast-Chaining); erst nach Ablauf der Settle-Zeit ohne Bewegung gilt der Cast als blockiert und die Richtung rotiert. Ohne diese Wartezeit würde jeder Cast fälschlich als blockiert gewertet und der Bot teleportiert im Kreis
+- **Cast-Auswertung mit Settle-Zeit:** Nach einem Teleport-Cast wartet der Navigator bis zu 500 ms (`teleportSettleTimeout`) auf die Positionsänderung im Speicher (Cast-Animation ist FCR-abhängig). Fortschritt ≥ `stuck_progress_tiles` wird sofort bestätigt (schnelles Cast-Chaining); erst nach Ablauf der Settle-Zeit ohne Bewegung gilt der Cast als blockiert und die Richtung rotiert. Ohne diese Wartezeit würde jeder Cast fälschlich als blockiert gewertet und der Bot teleportiert im Kreis
 - **Entity-Modus** nur, wenn `goal.ViaEntrance` gesetzt ist und die Entrance näher als `max_entrance_click_distance` liegt; sichtbare, aber noch zu entfernte Entrances werden als `entity_approach` priorisiert und per Teleport angenähert
 - **Stuck:** weder Positions-Delta ≥ `stuck_progress_tiles` noch Area-Wechsel innerhalb `stuck_timeout_ms` → `reason=stuck`; das Log enthält `player_mana` (Teleport ohne Mana erkennbar)
 - Ticks bei `Phase != in_game` (Loading) werden übersprungen; Pausen zählen nicht als Stuck-Zeit
-- Teleport-Casts sind über `move_interval_ms` gedrosselt
+- Teleport-Casts sind über `move_interval_ms` gedrosselt (Default 200 ms). Werte unter der Cast-Frame-Zeit des Spiels sind unschädlich: Das Spiel verwirft den überzähligen Klick, der Charakter bewegt sich mit dem letzten akzeptierten Cast weiter.
 
 ## Datenmodell
 
@@ -104,7 +104,7 @@ Der Hover-Offset kommt — wie UnitTable und UI — per **Signature-Scan** (d2go
 pathing:
   stuck_timeout_ms: 8000
   stuck_progress_tiles: 3
-  move_interval_ms: 250
+  move_interval_ms: 200
   arrival_distance: 15
   projection:
     playable_center_x: 0.5

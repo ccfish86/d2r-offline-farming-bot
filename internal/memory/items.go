@@ -217,18 +217,19 @@ func (p *ProbeReader) readItemUnit(unitAddr uintptr, off OffsetSet, mainPlayerUn
 	}, true
 }
 
-// readItemStats liest Active und Base jeweils höchstens einmal. Die produktive
-// Stats-Liste bevorzugt weiterhin Active bei erfolgreichem Parse und fällt nur
-// dann auf Base zurück. Socket- und Quantity-Evidenz werden unabhängig aus
-// beiden Listen gewonnen, damit ein leeres Active Base-only Stat 194 oder 70
-// nicht verdeckt.
+// readItemStats liest die vollständige Item-Liste und Base jeweils höchstens
+// einmal. Die produktive Stats-Liste bevorzugt [UnitOffsets.StatsListItemFull]
+// (in D2R 3.2.92777 `0xE8`) bei erfolgreichem Parse und fällt nur dann auf Base
+// zurück; die d2go-Active-Liste (`0xA8`) ist in diesem Build für Items leer.
+// Socket- und Quantity-Evidenz werden unabhängig aus beiden Listen gewonnen,
+// damit ein leeres Item-Stat 194 oder 70 nicht verdeckt.
 func (p *ProbeReader) readItemStats(unitAddr uintptr, off OffsetSet) ([]RawStat, SocketStatEvidence, SocketStatEvidence, SocketStatEvidence, SocketStatEvidence) {
 	statsListEx, err := p.reader.ReadUint64(unitAddr + off.Unit.StatsListEx)
 	if err != nil || statsListEx == 0 {
 		return nil, SocketStatEvidence{}, SocketStatEvidence{}, SocketStatEvidence{}, SocketStatEvidence{}
 	}
 
-	activeHeader := uintptr(statsListEx) + off.Unit.StatsListActive
+	activeHeader := uintptr(statsListEx) + off.Unit.StatsListItemFull
 	activeStats, activeErr := parseRawStats(p.reader, activeHeader, off.Stats)
 	socketActive := layerZeroStatEvidence(activeStats, activeErr, StatNumSockets)
 	quantityActive := layerZeroStatEvidence(activeStats, activeErr, StatQuantity)

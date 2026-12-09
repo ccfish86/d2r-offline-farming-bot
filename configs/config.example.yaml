@@ -441,8 +441,9 @@ pathing:
   # Abbruch, wenn weder Position (>= stuck_progress_tiles) noch Area sich ändern
   stuck_timeout_ms: 8000
   stuck_progress_tiles: 3
-  # Mindestabstand zwischen Teleport-Casts
-  move_interval_ms: 250
+  # Mindestabstand zwischen Teleport-Casts. Unter der Spiel-Cast-Frame-Zeit
+  # ist der Wert unschädlich: das Spiel verwirft den überzähligen Klick.
+  move_interval_ms: 200
   # Ankunftsdistanz (Tiles) für Positions-Ziele
   arrival_distance: 15
   projection:

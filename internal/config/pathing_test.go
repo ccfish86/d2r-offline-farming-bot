@@ -16,8 +16,8 @@ func TestPathingConfigDefaults(t *testing.T) {
 	if cfg.StuckProgressTiles != 3 {
 		t.Fatalf("StuckProgressTiles = %v, want 3", cfg.StuckProgressTiles)
 	}
-	if cfg.MoveIntervalMs != 250 {
-		t.Fatalf("MoveIntervalMs = %d, want 250", cfg.MoveIntervalMs)
+	if cfg.MoveIntervalMs != 200 {
+		t.Fatalf("MoveIntervalMs = %d, want 200", cfg.MoveIntervalMs)
 	}
 	if cfg.ArrivalDistance != 15 {
 		t.Fatalf("ArrivalDistance = %v, want 15", cfg.ArrivalDistance)

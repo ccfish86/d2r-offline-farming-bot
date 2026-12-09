@@ -132,7 +132,7 @@ func TestProbeSnapshotDecodesBaseOnlySocketStat(t *testing.T) {
 	writeSegmentHead(access, moduleBase, off.UnitTable, unitSegmentItem, itemUnit)
 	setupGroundItemUnit(access, itemUnit, itemData, itemPath, statsListEx, 0, 255, 162, 2, itemFlagSocketed|itemFlagIdentified|0x800000)
 
-	activeHeader := statsListEx + off.Unit.StatsListActive
+	activeHeader := statsListEx + off.Unit.StatsListItemFull
 	baseHeader := statsListEx + off.Unit.StatsListBase
 	writeU64(access, activeHeader+off.Stats.ListPtr, uint64(activeArray))
 	writeU64(access, activeHeader+off.Stats.Count, 1)

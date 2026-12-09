@@ -55,8 +55,15 @@ type UnitOffsets struct {
 	Area      uintptr // level + 0x1F8 (uint32 area ID)
 
 	// StatsListEx-relative offsets to stat list headers.
-	StatsListBase   uintptr // statsListEx + 0x30
-	StatsListActive uintptr // statsListEx + 0xA8 — current stats used for Life/Mana
+	StatsListBase   uintptr // statsListEx + 0x30 — Basis-Stats (Vitals, Gold, Basis-Sockets)
+	StatsListActive uintptr // statsListEx + 0xA8 — d2go-Active-Liste für Vitals/Gold
+
+	// StatsListItemFull verweist auf die vollständige Stats-Liste eines Items
+	// (Basis- plus Affix-Stats). In D2R 3.2.92777 ist die d2go-Liste unter
+	// [UnitOffsets.StatsListActive] für Items leer (per ReadProcessMemory
+	// verifiziert); [ProbeReader.readItemStats] liest Item-Stats deshalb hier.
+	// Player-Vitals und Gold bleiben unverändert auf Base/Active.
+	StatsListItemFull uintptr // statsListEx + 0xE8
 }
 
 // StatOffsets describe the flat stat array referenced by a stat list header.
@@ -126,6 +133,7 @@ func DefaultOffsetSet() OffsetSet {
 			Area:                0x1F8,
 			StatsListBase:       0x30,
 			StatsListActive:     0xA8,
+			StatsListItemFull:   0xE8,
 		},
 		Stats: StatOffsets{
 			ListPtr:     0x00,

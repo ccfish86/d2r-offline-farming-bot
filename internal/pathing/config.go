@@ -25,7 +25,9 @@ type Config struct {
 	StuckTimeout time.Duration
 	// StuckProgressTiles is the minimum position delta that counts as progress.
 	StuckProgressTiles float64
-	// MoveInterval is the minimum delay between teleport casts.
+	// MoveInterval is the minimum delay between teleport casts. Values below the
+	// game's own cast frame are harmless: the engine drops the surplus click while
+	// the character keeps moving on its last accepted cast.
 	MoveInterval time.Duration
 	// ArrivalDistance is the tile distance that satisfies position goals.
 	ArrivalDistance float64
@@ -114,7 +116,7 @@ func DefaultConfig() Config {
 	return Config{
 		StuckTimeout:       8000 * time.Millisecond,
 		StuckProgressTiles: 3,
-		MoveInterval:       250 * time.Millisecond,
+		MoveInterval:       200 * time.Millisecond,
 		ArrivalDistance:    15,
 		Projection: ProjectionConfig{
 			PlayableCenterX: 0.5,

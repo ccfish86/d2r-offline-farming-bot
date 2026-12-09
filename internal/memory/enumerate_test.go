@@ -130,7 +130,7 @@ func setupItemUnit(access *mockAccess, unitAddr, unitData, path, statsListEx, st
 
 	if statsListEx != 0 && statsArray != 0 {
 		off := testOffsetSet()
-		activeHeader := statsListEx + off.Unit.StatsListActive
+		activeHeader := statsListEx + off.Unit.StatsListItemFull
 		writeU64(access, activeHeader+off.Stats.ListPtr, uint64(statsArray))
 		writeU64(access, activeHeader+off.Stats.Count, 1)
 		writeStatEntry(access, statsArray, 2, 123, 456)
@@ -642,11 +642,11 @@ func TestProbeSnapshotReadsSocketStatEvidenceFromActiveAndBase(t *testing.T) {
 	writeSegmentHead(access, moduleBase, off.UnitTable, unitSegmentItem, itemUnit)
 	setupGroundItemUnit(access, itemUnit, itemData, itemPath, statsListEx, 0, 610, 4001, 2, 0x8010)
 
-	activeHeader := statsListEx + off.Unit.StatsListActive
+	activeHeader := statsListEx + off.Unit.StatsListItemFull
 	baseHeader := statsListEx + off.Unit.StatsListBase
 	writeU64(access, activeHeader+off.Stats.ListPtr, uint64(activeArray))
 	writeU64(access, activeHeader+off.Stats.Count, 1)
-	writeStatEntry(access, activeArray, 0, 17, 10) // successful Active without sockets
+	writeStatEntry(access, activeArray, 0, 17, 10) // successful full list without sockets
 	writeU64(access, baseHeader+off.Stats.ListPtr, uint64(baseArray))
 	writeU64(access, baseHeader+off.Stats.Count, 1)
 	writeStatEntry(access, baseArray, 0, StatNumSockets, 4)
@@ -663,10 +663,50 @@ func TestProbeSnapshotReadsSocketStatEvidenceFromActiveAndBase(t *testing.T) {
 		t.Fatalf("SocketStatBase = %+v, want readable value 4", got.SocketStatBase)
 	}
 	if len(got.Stats) != 1 || got.Stats[0].ID != 17 {
-		t.Fatalf("Stats = %+v, want Active-preferred non-socket stat", got.Stats)
+		t.Fatalf("Stats = %+v, want full-list-preferred non-socket stat", got.Stats)
 	}
 	if got.Flags != 0x8010 {
 		t.Fatalf("Flags = 0x%X, want 0x8010", got.Flags)
+	}
+}
+
+// Regression: D2R 3.2.92777 legt die vollständige Item-Stats-Liste unter
+// statsListEx+0xE8 ab, während die d2go-Liste 0xA8 für Items leer bleibt.
+// Affix-Stats wie +7 % MF (Stat 80) müssen deshalb im produktiven Item landen.
+func TestProbeSnapshotReadsItemAffixStatsFromFullList(t *testing.T) {
+	access, probe, moduleBase := setupProbeMock(t)
+	off := testOffsetSet()
+
+	const (
+		itemUnit    = uintptr(0x69000)
+		itemData    = uintptr(0x6A000)
+		itemPath    = uintptr(0x6B000)
+		statsListEx = uintptr(0x6C000)
+		fullArray   = uintptr(0x6D000)
+		staleArray  = uintptr(0x6E000)
+	)
+
+	writeSegmentHead(access, moduleBase, off.UnitTable, unitSegmentItem, itemUnit)
+	setupGroundItemUnit(access, itemUnit, itemData, itemPath, statsListEx, 0, 610, 4001, 2, itemFlagIdentified)
+
+	fullHeader := statsListEx + off.Unit.StatsListItemFull
+	writeU64(access, fullHeader+off.Stats.ListPtr, uint64(fullArray))
+	writeU64(access, fullHeader+off.Stats.Count, 1)
+	writeStatEntry(access, fullArray, 0, 80, 7)
+
+	// Die alte d2go-Liste darf die produktiven Stats nicht überschreiben.
+	staleHeader := statsListEx + off.Unit.StatsListActive
+	writeU64(access, staleHeader+off.Stats.ListPtr, uint64(staleArray))
+	writeU64(access, staleHeader+off.Stats.Count, 1)
+	writeStatEntry(access, staleArray, 0, 17, 10)
+
+	snap := probe.Snapshot()
+	if len(snap.Items) != 1 {
+		t.Fatalf("Items = %+v, want one ground item", snap.Items)
+	}
+	got := snap.Items[0]
+	if len(got.Stats) != 1 || got.Stats[0].ID != 80 || got.Stats[0].Layer != 0 || got.Stats[0].Value != 7 {
+		t.Fatalf("Stats = %+v, want full-list stat 80/0/7", got.Stats)
 	}
 }
 

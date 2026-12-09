@@ -217,7 +217,7 @@ func (c *PathingConfig) applyDefaults() {
 		c.StuckProgressTiles = 3
 	}
 	if c.MoveIntervalMs == 0 {
-		c.MoveIntervalMs = 250
+		c.MoveIntervalMs = 200
 	}
 	if c.ArrivalDistance == 0 {
 		c.ArrivalDistance = 15
