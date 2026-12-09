@@ -54,6 +54,8 @@ Der Adapter (`internal/app/town_intake.go`) fragt Cain über jede monstats-Varia
 
 Fail-closed: Fehlt Cain, kommt der Weg nicht in Klickdistanz, bleibt der Dialog offen oder schaltet Cain nicht den ganzen Bestand um, endet die Passage mit einer Warnung und der Lauf fährt ohne Identifikation fort. Ein Item wird nie auf einer veralteten Bewertung abgelegt. Die Passage ist zustandsbehaftet und wird bei jedem Eintritt in `town_intake` zurückgesetzt, damit jeder Lauf sie erneut versucht.
 
+Die Passage schreibt ihre bestätigten Ergebnisse in die Lauf-Telemetrie: Jeder Verkauf, dessen Inventar-Austritt der Executor bestätigt hat, wird als `sell_success` mit der freigebenden Pickit-Bewertung geschrieben, jedes beim Ablegen bestätigte Stück als `item_dropped`. Scheitert das Ablegen, entsteht kein `item_dropped`. Die Abschlusszeile nennt `identified`, `kept`, `sold` und `dropped`; ein fehlschlagender Emit blockiert die Passage nie, weil die Aktionen zu diesem Zeitpunkt bereits bestätigt sind.
+
 ## Produktiver Mephisto-Sell-Pfad
 
 Ein unidentifiziertes Exceptional-/Elite-Set/Unique mit `sell`-Match aus dem zugeordneten `mephisto-standard`-Profil wird anhand seiner Runtime-UnitID zu Cain geplant. Erst `Identified=true` für dieselbe UnitID gibt den anschließenden Akara-Verkauf frei. Identifizierte Kandidaten überspringen Cain. Nach einer gesendeten Aktion gibt es keinen zweiten Inputversuch; ein ausbleibender Memory-Übergang endet fail-closed. Gems, normale Set-/Unique-Basen und gelockte Items gelangen nie in diesen Pfad.

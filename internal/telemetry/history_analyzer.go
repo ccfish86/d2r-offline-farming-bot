@@ -60,11 +60,13 @@ type HistoryStageDurations struct {
 
 // HistoryFunnel enthält unterschiedliche Item-Units je semantischer Stufe.
 type HistoryFunnel struct {
-	Seen           int
-	Matched        int
-	PickedUp       int
-	Stashed        int
-	Sold           int
+	Seen     int
+	Matched  int
+	PickedUp int
+	Stashed  int
+	Sold     int
+	// Dropped zählt abgelegte Inventarstücke, die kein Händler übernommen hat.
+	Dropped        int
 	KeepReturn     int
 	PickupLost     int
 	PostPickupLost int
@@ -121,6 +123,7 @@ type HistoryRunItem struct {
 	PickedUp                 bool
 	Stashed                  bool
 	Sold                     bool
+	Dropped                  bool
 	PickupLost               bool
 	PostPickupLost           bool
 }
@@ -183,6 +186,7 @@ type HistoryItemAggregate struct {
 	// Eine Stash-Ablage ohne Pickup im selben Run erhöht den Zähler nicht.
 	Stashed        int
 	Sold           int
+	Dropped        int
 	PickupLost     int
 	PostPickupLost int
 	YieldPerRun    *float64
@@ -293,21 +297,21 @@ func validateHistoryFilter(filter HistoryFilter) error {
 		return historyReadError(HistoryReasonFilterInvalid, "unknown history sort %q", filter.Sort)
 	}
 	switch filter.ItemDisposition {
-	case "", HistoryItemDispositionKeptSold:
+	case "", HistoryItemDispositionKeptSold, HistoryItemDispositionKeptSoldDropped:
 	default:
 		return historyReadError(HistoryReasonFilterInvalid, "unknown item disposition %q", filter.ItemDisposition)
 	}
 	return nil
 }
 
-// SelectHistoryItems liefert die Analyzer-Itemliste, optional nur Identitäten mit Stash- oder Verkaufszählern.
+// SelectHistoryItems liefert die Analyzer-Itemliste, optional nur Identitäten mit Stash-, Verkaufs- oder Ablegezählern.
 func SelectHistoryItems(items []HistoryItemAggregate, disposition HistoryItemDisposition) []HistoryItemAggregate {
-	if disposition != HistoryItemDispositionKeptSold {
+	if disposition != HistoryItemDispositionKeptSold && disposition != HistoryItemDispositionKeptSoldDropped {
 		return items
 	}
 	out := make([]HistoryItemAggregate, 0, len(items))
 	for _, item := range items {
-		if item.Stashed > 0 || item.Sold > 0 {
+		if item.Stashed > 0 || item.Sold > 0 || (disposition == HistoryItemDispositionKeptSoldDropped && item.Dropped > 0) {
 			out = append(out, item)
 		}
 	}
@@ -512,7 +516,7 @@ func analyzeHistoryRun(run HistoryRun) (HistoryRunAnalysis, error) {
 	for _, unitID := range unitIDs {
 		item := items[unitID].HistoryRunItem
 		item.PickupLost = item.Matched && !item.PickedUp
-		item.PostPickupLost = item.PickitAction == "keep" && item.PickedUp && !item.Stashed
+		item.PostPickupLost = item.PickitAction == "keep" && item.PickedUp && !item.Stashed && !item.Dropped
 		row.Items = append(row.Items, item)
 		addItemToFunnel(&row.Funnel, item)
 	}
@@ -558,6 +562,7 @@ func mergeHistoryRunItem(item *HistoryRunItem, event Event) {
 	item.PickedUp = item.PickedUp || event.Event == PickupSuccess
 	item.Stashed = item.Stashed || event.Event == StashSuccess
 	item.Sold = item.Sold || event.Event == SellSuccess
+	item.Dropped = item.Dropped || event.Event == ItemDropped
 }
 
 func addItemToFunnel(funnel *HistoryFunnel, item HistoryRunItem) {
@@ -575,6 +580,9 @@ func addItemToFunnel(funnel *HistoryFunnel, item HistoryRunItem) {
 	}
 	if item.PickitAction == "sell" && item.Matched && item.PickedUp && item.Sold {
 		funnel.Sold++
+	}
+	if item.Dropped {
+		funnel.Dropped++
 	}
 	if item.PickitAction == "keep" && item.Matched && item.PickedUp && item.Stashed {
 		funnel.KeepReturn++
@@ -743,6 +751,9 @@ func aggregateHistoryItems(runs []HistoryRunAnalysis, summary HistorySummary) []
 			if runItem.PickitAction == "sell" && runItem.Matched && runItem.PickedUp && runItem.Sold {
 				item.Sold++
 			}
+			if runItem.Dropped {
+				item.Dropped++
+			}
 			if runItem.PickupLost {
 				item.PickupLost++
 			}
@@ -753,7 +764,7 @@ func aggregateHistoryItems(runs []HistoryRunAnalysis, summary HistorySummary) []
 	}
 	out := make([]HistoryItemAggregate, 0, len(items))
 	for _, item := range items {
-		if item.Seen == 0 && item.Matched == 0 && item.PickedUp == 0 && item.Stashed == 0 && item.Sold == 0 && item.PickupLost == 0 && item.PostPickupLost == 0 {
+		if item.Seen == 0 && item.Matched == 0 && item.PickedUp == 0 && item.Stashed == 0 && item.Sold == 0 && item.Dropped == 0 && item.PickupLost == 0 && item.PostPickupLost == 0 {
 			continue
 		}
 		item.YieldPerRun = ratio(item.Stashed, summary.TerminalRuns)
@@ -806,6 +817,7 @@ func addHistoryFunnel(target *HistoryFunnel, value HistoryFunnel) {
 	target.PickedUp += value.PickedUp
 	target.Stashed += value.Stashed
 	target.Sold += value.Sold
+	target.Dropped += value.Dropped
 	target.KeepReturn += value.KeepReturn
 	target.PickupLost += value.PickupLost
 	target.PostPickupLost += value.PostPickupLost

@@ -58,10 +58,10 @@ func TestHistoryAPIProjectsSameAnalysisAcrossEndpointsAndJSONExport(t *testing.T
 	if len(rows)-1 != len(report.Runs) {
 		t.Fatalf("CSV run population=%d, JSON=%d", len(rows)-1, len(report.Runs))
 	}
-	var durationMs, bossKills, keepReturn, sold, pickupLost, postPickupLost int
+	var durationMs, bossKills, keepReturn, sold, dropped, pickupLost, postPickupLost int
 	for _, row := range rows[1:] {
-		values := []*int{&durationMs, &bossKills, &keepReturn, &sold, &pickupLost, &postPickupLost}
-		for index, column := range []int{8, 9, 10, 11, 12, 13} {
+		values := []*int{&durationMs, &bossKills, &keepReturn, &sold, &dropped, &pickupLost, &postPickupLost}
+		for index, column := range []int{8, 9, 10, 11, 12, 13, 14} {
 			parsed, parseErr := strconv.Atoi(row[column])
 			if parseErr != nil {
 				t.Fatal(parseErr)
@@ -69,8 +69,8 @@ func TestHistoryAPIProjectsSameAnalysisAcrossEndpointsAndJSONExport(t *testing.T
 			*values[index] += parsed
 		}
 	}
-	if int64(durationMs) != report.Summary.Durations.TotalMs || bossKills != report.Summary.BossKills || keepReturn != report.Summary.Funnel.KeepReturn || sold != report.Summary.Funnel.Sold || pickupLost != report.Summary.Funnel.PickupLost || postPickupLost != report.Summary.Funnel.PostPickupLost {
-		t.Fatalf("CSV sums duration=%d boss=%d keep=%d sold=%d pickup_lost=%d post_pickup_lost=%d; JSON=%+v", durationMs, bossKills, keepReturn, sold, pickupLost, postPickupLost, report.Summary)
+	if int64(durationMs) != report.Summary.Durations.TotalMs || bossKills != report.Summary.BossKills || keepReturn != report.Summary.Funnel.KeepReturn || sold != report.Summary.Funnel.Sold || dropped != report.Summary.Funnel.Dropped || pickupLost != report.Summary.Funnel.PickupLost || postPickupLost != report.Summary.Funnel.PostPickupLost {
+		t.Fatalf("CSV sums duration=%d boss=%d keep=%d sold=%d dropped=%d pickup_lost=%d post_pickup_lost=%d; JSON=%+v", durationMs, bossKills, keepReturn, sold, dropped, pickupLost, postPickupLost, report.Summary)
 	}
 }
 

@@ -34,8 +34,10 @@ routes:
   assignments_file: route-assignments.local.yaml
   recovery_file: route-recovery.local.yaml
   # Karten-Cache je Karte (Charakter, Schwierigkeit, Spielversion, Karten-Seed):
-  # Anker (Lagerfeuer, Supertruhen, Stadt-NPCs), Layout-Anker und die gelernte
-  # Reihenfolge. Ab dem zweiten Lauf ersetzt er fuer Lower Kurast die Route.
+  # Lagerfeuer, freigegebene Supertruhen, Stadt-NPCs, Layout-Anker und die
+  # gelernte Reihenfolge. Gewoehnliche Truhen, Gestelle und Leichen werden
+  # geoeffnet, aber nie gemerkt. Ab dem zweiten Lauf ersetzt der Cache fuer
+  # Lower Kurast die Route.
   campfire_file: campfire-landmarks.local.yaml
 
 loot:

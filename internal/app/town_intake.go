@@ -8,6 +8,7 @@ import (
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/loot"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/pathing"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/tasks"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/telemetry"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/town"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
@@ -94,6 +95,9 @@ type townIntakeAdapter struct {
 	// Enumeration: Er liefert nur das Ziel des Force-Move-Wegs, solange der
 	// NPC im Snapshot noch nicht aufgetaucht ist.
 	cache *MapCacheStore
+	// telemetry schreibt Verkauf und Ablegen in die Lauf-Statistik. Ein
+	// fehlender Sink deaktiviert nur die Zähler, nie die Passage.
+	telemetry town.ExecutorTelemetry
 
 	stage   townIntakeStage
 	stageAt time.Time
@@ -117,13 +121,21 @@ type townIntakeAdapter struct {
 	sellQueue []uint32
 	sellIndex int
 	sellExec  *town.ItemServiceExecutor
-	sold      int
+	// sellItem und sellPolicy pinnen das laufende Verkaufsstück samt der
+	// Pickit-Bewertung, die den Verkauf freigegeben hat. Erst der bestätigte
+	// Inventar-Austritt wird zum Telemetrie-Ereignis.
+	sellItem   world.Item
+	sellPolicy loot.PickitResult
+	sold       int
+	// dropItems hält die vor dem Ablegen gepinnten Stücke. Nach dem Ablegen
+	// zählt jede UnitID, die das Inventar verlassen hat, als verworfen.
+	dropItems []world.Item
 	// pendingReason merkt sich einen Händler-Fehlschlag, damit das abschließende
 	// Ablegen die Passage trotzdem mit dem ursprünglichen Grund beendet.
 	pendingReason string
 }
 
-func newTownIntakeAdapter(log *slog.Logger, controller townPreparationController, pathCfg pathing.Config, cfg town.EntryIntakeConfig, stashCfg config.LootStashConfig, filter *loot.Filter, cache *MapCacheStore) (*townIntakeAdapter, error) {
+func newTownIntakeAdapter(log *slog.Logger, controller townPreparationController, pathCfg pathing.Config, cfg town.EntryIntakeConfig, stashCfg config.LootStashConfig, filter *loot.Filter, cache *MapCacheStore, telemetry town.ExecutorTelemetry) (*townIntakeAdapter, error) {
 	geometry := inventoryGeometrySet(stashCfg)
 	drop, err := loot.NewInventoryDrop(log, controller, loot.InventoryDropConfig{Geometry: geometry})
 	if err != nil {
@@ -139,6 +151,7 @@ func newTownIntakeAdapter(log *slog.Logger, controller townPreparationController
 		drop:       drop,
 		items:      &townItemServiceInput{controller: controller, geometry: geometry},
 		cache:      cache,
+		telemetry:  telemetry,
 		stage:      townIntakeIdle,
 	}, nil
 }
@@ -235,6 +248,8 @@ func (a *townIntakeAdapter) Reset() {
 	a.walk = nil
 	a.cainLookup, a.vendorLookup = false, false
 	a.sellQueue, a.sellIndex, a.sold = nil, 0, 0
+	a.sellItem, a.sellPolicy = world.Item{}, loot.PickitResult{}
+	a.dropItems = nil
 	a.pendingReason = ""
 	a.escSent = false
 	a.stage = townIntakeIdle
@@ -586,6 +601,7 @@ func (a *townIntakeAdapter) tickVendorSell(state world.State) tasks.TownIntakeRe
 			a.log.Error("Akt-3-Verkauf konnte nicht vorbereitet werden", "unit_id", unitID, "error", err)
 			return a.vendorFailed("town_intake_sell_executor_invalid")
 		}
+		a.sellItem, a.sellPolicy = item, result
 		a.sellExec = executor
 	}
 	a.items.bind(state)
@@ -593,8 +609,10 @@ func (a *townIntakeAdapter) tickVendorSell(state world.State) tasks.TownIntakeRe
 	switch res.Status {
 	case town.InteractionComplete:
 		a.sold++
+		a.emitSoldItem()
 		a.sellIndex++
 		a.sellExec = nil
+		a.sellItem, a.sellPolicy = world.Item{}, loot.PickitResult{}
 		return tasks.TownIntakeResult{}
 	case town.InteractionFailed:
 		return a.vendorFailed("town_intake_" + res.Reason)
@@ -646,6 +664,12 @@ func (a *townIntakeAdapter) armDrop(state world.State) tasks.TownIntakeResult {
 		a.log.Warn("Startidentifikation konnte das Ablegen nicht starten", "error", err)
 		return a.end("town_intake_drop_failed")
 	}
+	a.dropItems = a.dropItems[:0]
+	for _, unitID := range trash {
+		if item, ok := state.FindItemByUnitID(unitID); ok {
+			a.dropItems = append(a.dropItems, item)
+		}
+	}
 	a.log.Info("Startidentifikation legt Verkaufsware ab", "items", len(trash))
 	a.stage, a.stageAt = townIntakeDrop, time.Time{}
 	return tasks.TownIntakeResult{}
@@ -656,12 +680,77 @@ func (a *townIntakeAdapter) tickDrop(state world.State) tasks.TownIntakeResult {
 	if !res.Done {
 		return tasks.TownIntakeResult{}
 	}
-	a.log.Info("Startidentifikation abgeschlossen", "dropped", res.Dropped, "identified", len(a.bound), "sold", a.sold)
+	dropped := a.emitDroppedItems(state)
+	a.log.Info("Startidentifikation abgeschlossen", "identified", len(a.bound), "kept", a.countKept(state), "sold", a.sold, "dropped", dropped)
 	reason := res.Reason
 	if reason == "" {
 		reason = a.pendingReason
 	}
 	return a.end(reason)
+}
+
+// emitSoldItem protokolliert genau den Verkauf, dessen Inventar-Austritt der
+// Executor bestätigt hat. Die Pickit-Kontextfelder stammen aus der Bewertung,
+// die den Verkauf freigegeben hat; der Verkauf wird beim Händler abgebrochen,
+// sobald die Neubewertung nicht mehr `sell` ergibt.
+func (a *townIntakeAdapter) emitSoldItem() {
+	item, policy := a.sellItem, a.sellPolicy
+	if item.UnitID == 0 {
+		return
+	}
+	a.emitTown(town.ExecutorEvent{
+		Event: string(telemetry.SellSuccess), VendorUnitID: item.UnitID,
+		Code: item.Code, Name: item.Name, Quality: item.Quality,
+		IdentityKind: item.IdentityKind, IdentityKey: item.IdentityKey, IdentityValid: item.IdentityValid,
+		ProfileID: policy.ProfileID, RuleID: policy.RuleID, PickitAction: string(policy.Action),
+		ProfileRevision: policy.ProfileRevision, AssignmentRevision: policy.AssignmentRevision,
+	})
+}
+
+// emitDroppedItems protokolliert jedes gepinnte Stück, das nach dem Ablegen
+// nicht mehr im Inventar liegt, und liefert die bestätigte Anzahl. Ein
+// fehlgeschlagenes Ablegen zählt nicht als verworfen.
+func (a *townIntakeAdapter) emitDroppedItems(state world.State) int {
+	dropped := 0
+	for _, item := range a.dropItems {
+		if current, ok := state.FindItemByUnitID(item.UnitID); ok && current.Location == world.ItemLocationInventory {
+			continue
+		}
+		dropped++
+		a.emitTown(town.ExecutorEvent{
+			Event: string(telemetry.ItemDropped), VendorUnitID: item.UnitID,
+			Code: item.Code, Name: item.Name, Quality: item.Quality,
+			IdentityKind: item.IdentityKind, IdentityKey: item.IdentityKey, IdentityValid: item.IdentityValid,
+		})
+	}
+	return dropped
+}
+
+// countKept zählt bestätigte Keep-Treffer, die nach der Passage im Inventar
+// bleiben und in die reguläre Einlagerung laufen.
+func (a *townIntakeAdapter) countKept(state world.State) int {
+	kept := 0
+	for _, item := range state.InventoryItems() {
+		if item.UnitID == 0 || !item.Identified || !a.filter.StashEligible(item) {
+			continue
+		}
+		if result := a.filter.Evaluate(item); result.Matched && result.Action == loot.ActionKeep {
+			kept++
+		}
+	}
+	return kept
+}
+
+// emitTown schreibt genau ein Statistik-Ereignis in den laufenden Recorder.
+// Ein fehlender oder fehlschlagender Sink beendet die Passage nicht: Die
+// Aktionen sind bereits bestätigt, die Zähler sind reine Beobachtung.
+func (a *townIntakeAdapter) emitTown(event town.ExecutorEvent) {
+	if a.telemetry == nil {
+		return
+	}
+	if err := a.telemetry.EmitTown(event); err != nil {
+		a.log.Warn("Startidentifikation konnte das Ereignis nicht protokollieren", "event", event.Event, "error", err)
+	}
 }
 
 // sellCandidates liefert die UnitIDs, die der Händler kaufen soll: bereits

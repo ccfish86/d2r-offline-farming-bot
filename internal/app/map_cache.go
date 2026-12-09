@@ -18,11 +18,15 @@ import (
 
 const (
 	// mapCacheSchemaVersion steuert das Dateiformat der Karten-Cache-Datei.
-	// Version 3 verwirft Anker aus älteren Schemata: Bis Version 2 konnte die
-	// erste Fahrt ihr Lernen nach dem ersten sichtbaren Camp abbrechen und so
-	// nur einen Teil der Karte merken. Der nächste Lauf fährt wieder die
-	// aufgezeichnete Route und lernt alle Anker vollständig.
-	mapCacheSchemaVersion = 3
+	// Version 4 verwirft Sweep-Anker aus älteren Schemata: Bis Version 3 wurde
+	// jede Truhe der Supertruhen-Klassen gemerkt, also auch gewöhnliche
+	// Hüttentruhen ohne Gestell-Nachbarschaft und doppelt gelesene Klassen.
+	// Der Sweep flog sie danach einzeln an und die Route wanderte mit jedem
+	// Lauf weiter. Seit Version 4 bilden nur freigegebene Supertruhen und
+	// Lagerfeuer Anker. Anchors und Tour aus den Schemata 1 und 2 verwirft das
+	// Laden vollständig, weil die erste Fahrt dort nach dem ersten sichtbaren
+	// Camp abbrechen konnte.
+	mapCacheSchemaVersion = 4
 	// mapCacheDedupTiles hält wiederholte Beobachtungen desselben Ankers
 	// zusammen. Der Sweep landet einige Kacheln neben dem Ziel; kleinere
 	// Abstände würden denselben Anker doppelt anfliegen.
@@ -130,6 +134,9 @@ func LoadMapCache(path string) (MapCacheManifest, error) {
 	case 0, 1, 2:
 		manifest.discardCutOffAnchors()
 		manifest.SchemaVersion = mapCacheSchemaVersion
+	case 3:
+		manifest.discardUnconfirmedSweepAnchors()
+		manifest.SchemaVersion = mapCacheSchemaVersion
 	case mapCacheSchemaVersion:
 	default:
 		return MapCacheManifest{}, fmt.Errorf("map cache %q: schema_version must be %d", path, mapCacheSchemaVersion)
@@ -145,6 +152,25 @@ func (m *MapCacheManifest) discardCutOffAnchors() {
 	for index := range m.Maps {
 		entry := &m.Maps[index]
 		entry.Anchors, entry.Tour, entry.TourCost, entry.Fires = nil, nil, 0, nil
+	}
+}
+
+// discardUnconfirmedSweepAnchors verwirft aus Schema 3 alle Anker außer den
+// Stadt-NPCs: Dort wurde jede Truhe der Supertruhen-Klassen gemerkt, also auch
+// gewöhnliche Hüttentruhen und dieselbe Kachel unter zwei Klassen. Die
+// NPC-Anker gehören zur Stadtpassage und bleiben gültig; die Tour verfällt,
+// weil sie sich auf den alten Ankersatz bezieht.
+func (m *MapCacheManifest) discardUnconfirmedSweepAnchors() {
+	for index := range m.Maps {
+		entry := &m.Maps[index]
+		kept := make([]MapCacheAnchor, 0, len(entry.Anchors))
+		for _, anchor := range entry.Anchors {
+			if anchor.Kind == string(tasks.MapAnchorNPC) {
+				kept = append(kept, anchor)
+			}
+		}
+		entry.Anchors = kept
+		entry.Tour, entry.TourCost, entry.Fires = nil, 0, nil
 	}
 }
 
@@ -364,24 +390,30 @@ func mapCacheStateBinding(state world.State, character, difficulty, gameVersion 
 }
 
 // mapCacheObservedAnchors liest die für den Lauf notwendigen Positionen aus dem
-// Snapshot: Lagerfeuer und Supertruhen der aktiven Area sowie die Stadt-NPCs der
-// Passage (alle Cain-Varianten und Ormus).
+// Snapshot: Lagerfeuer der aktiven Area, die vom Sweep freigegebenen Supertruhen
+// sowie die Stadt-NPCs der Passage (alle Cain-Varianten und Ormus). Gewöhnliche
+// Truhen derselben Objektklasse, Gestelle und Leichen werden im Camp geöffnet,
+// aber nie gemerkt: Sie stehen nicht über Runs hinweg stabil und zögen die
+// Anflugroute sonst mit jedem Lauf weiter aus dem Camp.
 func mapCacheObservedAnchors(state world.State) []MapCacheAnchor {
 	var anchors []MapCacheAnchor
+	objects := make([]world.Object, 0, len(state.Objects))
 	for _, object := range state.Objects {
 		if object.AreaKnown && object.AreaID != uint32(state.Area.ID) {
 			continue
 		}
-		kind := ""
-		switch object.Kind {
-		case world.ObjectKindCampFire:
-			kind = string(tasks.MapAnchorCampFire)
-		case world.ObjectKindSuperChest:
-			kind = string(tasks.MapAnchorSuperChest)
-		default:
+		objects = append(objects, object)
+		if object.Kind != world.ObjectKindCampFire {
 			continue
 		}
-		anchors = append(anchors, MapCacheAnchor{Kind: kind, ObjectID: object.ID, X: object.Position.X, Y: object.Position.Y})
+		anchors = append(anchors, MapCacheAnchor{
+			Kind: string(tasks.MapAnchorCampFire), ObjectID: object.ID, X: object.Position.X, Y: object.Position.Y,
+		})
+	}
+	for _, chest := range tasks.EligibleSuperChests(objects) {
+		anchors = append(anchors, MapCacheAnchor{
+			Kind: string(tasks.MapAnchorSuperChest), ObjectID: chest.ID, X: chest.Position.X, Y: chest.Position.Y,
+		})
 	}
 	for _, monster := range state.Monsters {
 		if monster.UnitID == 0 {
@@ -397,9 +429,17 @@ func mapCacheObservedAnchors(state world.State) []MapCacheAnchor {
 	return anchors
 }
 
+// mapCacheAnchorKnown hält wiederholte Beobachtungen desselben Ankers zusammen.
+// Die Objekt-ID wird für Sweep-Anker bewusst nicht verglichen: Dieselbe Hütte
+// kann von Lauf zu Lauf als andere Supertruhen-Klasse gelesen werden, und zwei
+// Kacheln im Sweep-Radius sind ohnehin ein Ziel. Stadt-NPCs bleiben getrennt,
+// weil Cain als verschiedene Units spawnt.
 func mapCacheAnchorKnown(anchors []MapCacheAnchor, want MapCacheAnchor) bool {
 	for _, anchor := range anchors {
-		if anchor.Kind != want.Kind || anchor.ObjectID != want.ObjectID {
+		if anchor.Kind != want.Kind {
+			continue
+		}
+		if anchor.Kind == string(tasks.MapAnchorNPC) && anchor.ObjectID != want.ObjectID {
 			continue
 		}
 		if world.Distance(world.Position{X: anchor.X, Y: anchor.Y}, world.Position{X: want.X, Y: want.Y}) <= mapCacheDedupTiles {

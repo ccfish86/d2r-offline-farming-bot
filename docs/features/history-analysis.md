@@ -29,9 +29,9 @@ Fehler werden nach letztem Step plus terminalem Reason-Code gezählt. Die zugeh�
 
 ### Loot-Funnel und Itemidentität
 
-Jede Itemzahl dedupliziert nach `(run_id, unit_id)`. `KeepReturn` verlangt in derselben Unit-Kette `pickit_match(action=keep)`, `pickup_success` und `stash_success`. Ein bestätigter Verkauf verlangt entsprechend `action=sell`, Match, Pickup und `sell_success`; er bleibt vom Keep-Return getrennt. Match ohne Pickup und Keep-Pickup ohne Stash werden als getrennte Verlustpfade ausgewiesen.
+Jede Itemzahl dedupliziert nach `(run_id, unit_id)`. `KeepReturn` verlangt in derselben Unit-Kette `pickit_match(action=keep)`, `pickup_success` und `stash_success`. Ein bestätigter Verkauf verlangt entsprechend `action=sell`, Match, Pickup und `sell_success`; er bleibt vom Keep-Return getrennt. Ein verworfener Gegenstand verlangt `item_dropped` und zählt als eigener `dropped`-Zähler; ein abgelegtes Keep-Item gilt dadurch nicht mehr als „nach Pickup verloren“. Match ohne Pickup und Keep-Pickup ohne Stash werden als getrennte Verlustpfade ausgewiesen.
 
-Itemtabellen gruppieren ausschließlich nach dem vom Writer/Reader validierten stabilen Itemkey. Anzeigenamen sind kein Schlüssel. Der Itemzähler `stashed` und der gesicherte Ertrag pro Run, Bosskill und Stunde verwenden nur vollständige Keep-Ketten. Eine Stash-Ablage ohne Pickup im selben Run fällt aus der Itemzeile. Sell erhält keinen Geldwert. Die paginierte Itemliste kann nach der Analyse auf Identitäten mit Keep- oder Verkaufszählern begrenzt werden. Summary und Funnel zählen weiter den gesamten Funnel, einschließlich roher Stash-Ereignisse.
+Itemtabellen gruppieren ausschließlich nach dem vom Writer/Reader validierten stabilen Itemkey. Anzeigenamen sind kein Schlüssel. Der Itemzähler `stashed` und der gesicherte Ertrag pro Run, Bosskill und Stunde verwenden nur vollständige Keep-Ketten. Eine Stash-Ablage ohne Pickup im selben Run fällt aus der Itemzeile. Sell erhält keinen Geldwert. Die paginierte Itemliste kann nach der Analyse auf Identitäten mit Keep- oder Verkaufszählern (`kept_sold`) oder zusätzlich verworfenen Identitäten (`kept_sold_dropped`) begrenzt werden. Summary und Funnel zählen weiter den gesamten Funnel, einschließlich roher Stash-Ereignisse.
 
 ### Boss-/Routenvergleich
 

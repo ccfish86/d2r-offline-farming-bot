@@ -8,9 +8,9 @@ import (
 )
 
 type analyzerItemFixture struct {
-	unitID                             uint32
-	key, name, action                  string
-	seen, matched, picked, stash, sold bool
+	unitID                                   uint32
+	key, name, action                        string
+	seen, matched, picked, stash, sold, drop bool
 }
 
 func TestHistoryAnalyzerMatchesHandCalculatedFarmingMatrix(t *testing.T) {
@@ -396,6 +396,11 @@ func analyzerRun(id string, start time.Time, durationSeconds int64, outcome Hist
 			event.Event, event.Stage = SellSuccess, HistoryStageReturnTown
 			run.Events = append(run.Events, event)
 		}
+		if item.drop {
+			event := base
+			event.Event, event.Stage = ItemDropped, HistoryStageReturnTown
+			run.Events = append(run.Events, event)
+		}
 	}
 	sort.SliceStable(run.Events, func(a, b int) bool { return run.Events[a].Timestamp.Before(run.Events[b].Timestamp) })
 	return run
@@ -426,6 +431,32 @@ func TestSelectHistoryItemsKeepsStashedOrSoldRows(t *testing.T) {
 	}
 	if _, err := AnalyzeHistory(HistorySnapshot{}, HistoryFilter{ItemDisposition: "seen_only"}); historyErrorCode(err) != HistoryReasonFilterInvalid {
 		t.Fatalf("invalid disposition err=%v", err)
+	}
+}
+
+func TestHistoryAnalyzerCountsDroppedItemsSeparately(t *testing.T) {
+	start := time.Date(2026, 7, 20, 10, 0, 0, 0, time.UTC)
+	runs := []HistoryRun{analyzerRun("intake", start, 60, HistoryOutcomeSuccess, "lower-kurast", "lower-kurast-route-a", false, [4]int64{10, 0, 10, 40}, "", "", []analyzerItemFixture{
+		{unitID: 701, key: "base:cm3:magic", name: "Small Charm", action: "sell", seen: true, matched: true, picked: true, sold: true},
+		{unitID: 702, key: "base:jew:magic", name: "Jewel", action: "keep", seen: true, matched: true, picked: true, drop: true},
+	})}
+	analysis, err := AnalyzeHistory(HistorySnapshot{Runs: runs}, HistoryFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	funnel := analysis.Summary.Funnel
+	if funnel.Sold != 1 || funnel.Dropped != 1 || funnel.KeepReturn != 0 || funnel.PostPickupLost != 0 {
+		t.Fatalf("funnel=%+v", funnel)
+	}
+	dropped := historyItemByKey(analysis.Items, "base:jew:magic")
+	if dropped.Dropped != 1 || dropped.Sold != 0 || dropped.PostPickupLost != 0 {
+		t.Fatalf("dropped item=%+v", dropped)
+	}
+	if keptSold := SelectHistoryItems(analysis.Items, HistoryItemDispositionKeptSold); len(keptSold) != 1 || keptSold[0].ItemKey != "base:cm3:magic" {
+		t.Fatalf("kept/sold rows=%+v", keptSold)
+	}
+	if withDropped := SelectHistoryItems(analysis.Items, HistoryItemDispositionKeptSoldDropped); len(withDropped) != 2 {
+		t.Fatalf("kept/sold/dropped rows=%+v", withDropped)
 	}
 }
 

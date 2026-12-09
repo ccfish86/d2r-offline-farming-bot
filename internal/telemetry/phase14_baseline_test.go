@@ -171,7 +171,7 @@ func TestPhase14CoreContractIsStable(t *testing.T) {
 	if HistorySortKeepPerHour != "keep_per_hour" {
 		t.Fatalf("default comparison sort=%q", HistorySortKeepPerHour)
 	}
-	if len(HistoryRunCSVColumns()) != 14 || len(HistoryItemCSVColumns()) != 12 {
+	if len(HistoryRunCSVColumns()) != 15 || len(HistoryItemCSVColumns()) != 13 {
 		t.Fatalf("unexpected export columns: runs=%v items=%v", HistoryRunCSVColumns(), HistoryItemCSVColumns())
 	}
 	if HistoryReasonFileInvalid == "" || HistoryReasonUnavailable == "" {

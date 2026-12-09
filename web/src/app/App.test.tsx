@@ -61,7 +61,7 @@ describe("App", () => {
     mocks.getRouteCandidates.mockResolvedValue([]); mocks.getRecordingOptions.mockResolvedValue([]); mocks.getSystemRouteStatus.mockResolvedValue([]);
     mocks.getHotkeyHelp.mockResolvedValue({ recording_finish: "f9", stop_after_run: "f10", emergency_stop: "f11", pause: "pause" });
     mocks.getRouteWorkflow.mockResolvedValue({ workflow_id: "", generation: 1, state: "idle", run_id: "", character: "" });
-    mocks.getHistorySummary.mockResolvedValue({ summary: { runs: 0, terminal_runs: 0, successful: 0, failed: 0, aborted: 0, incomplete: 0, running: 0, boss_kills: 0, durations: { count: 0, total_ms: 0, average_ms: 0, median_ms: 0, minimum_ms: 0, maximum_ms: 0 }, stages: { travel_ms: 0, combat_ms: 0, loot_ms: 0, return_town_ms: 0, other_ms: 0 }, funnel: { seen: 0, matched: 0, picked_up: 0, stashed: 0, sold: 0, keep_return: 0, pickup_lost: 0, post_pickup_lost: 0 } } });
+    mocks.getHistorySummary.mockResolvedValue({ summary: { runs: 0, terminal_runs: 0, successful: 0, failed: 0, aborted: 0, incomplete: 0, running: 0, boss_kills: 0, durations: { count: 0, total_ms: 0, average_ms: 0, median_ms: 0, minimum_ms: 0, maximum_ms: 0 }, stages: { travel_ms: 0, combat_ms: 0, loot_ms: 0, return_town_ms: 0, other_ms: 0 }, funnel: { seen: 0, matched: 0, picked_up: 0, stashed: 0, sold: 0, dropped: 0, keep_return: 0, pickup_lost: 0, post_pickup_lost: 0 } } });
     mocks.getHistoryComparisons.mockResolvedValue({ comparisons: [] });
     mocks.getHistoryRuns.mockResolvedValue({ runs: [] });
     mocks.getHistoryItems.mockResolvedValue({ items: [] });

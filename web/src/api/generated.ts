@@ -728,7 +728,7 @@ export interface HistoryFilterDTO {
   pickit_profiles: Array<string>;
   sessions: Array<string>;
   sort?: "keep_per_hour" | "success_rate" | "average_duration";
-  item_disposition?: "kept_sold";
+  item_disposition?: "kept_sold" | "kept_sold_dropped";
 }
 
 export interface HistoryDiagnosticDTO {
@@ -769,6 +769,7 @@ export interface HistoryFunnelDTO {
   picked_up: number;
   stashed: number;
   sold: number;
+  dropped: number;
   keep_return: number;
   pickup_lost: number;
   post_pickup_lost: number;
@@ -839,6 +840,7 @@ export interface HistoryItemDTO {
   picked_up: number;
   stashed: number;
   sold: number;
+  dropped: number;
   pickup_lost: number;
   post_pickup_lost: number;
   yield_per_run?: number;
@@ -882,6 +884,7 @@ export interface HistoryRunItemDTO {
   picked_up: boolean;
   stashed: boolean;
   sold: boolean;
+  dropped: boolean;
   pickup_lost: boolean;
   post_pickup_lost: boolean;
 }
@@ -1114,7 +1117,7 @@ export interface HistoryQuery {
   pickit_profile?: string[];
   session?: string[];
   sort?: "keep_per_hour" | "success_rate" | "average_duration";
-  item_disposition?: "kept_sold";
+  item_disposition?: "kept_sold" | "kept_sold_dropped";
   limit?: number;
   cursor?: string;
 }

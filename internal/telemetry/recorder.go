@@ -40,6 +40,9 @@ const (
 	SellSuccess EventName = "sell_success"
 	// TrashSellSuccess bestätigt den Cow-Town-Dump eines gepinnten Nicht-Keep-Items.
 	TrashSellSuccess EventName = "trash_sell_success"
+	// ItemDropped bestätigt das Ablegen eines Inventarstücks, das kein Händler
+	// übernommen hat (Startidentifikation in Akt 3).
+	ItemDropped EventName = "item_dropped"
 	// BossKillConfirmed bestätigt den Memory-basierten Tod der gepinnten Boss-Unit.
 	BossKillConfirmed EventName = "boss_kill_confirmed"
 	// RoutePlaybackStarted begins one full route playback session.

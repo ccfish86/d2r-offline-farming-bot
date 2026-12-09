@@ -7,6 +7,7 @@ import (
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/config"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/loot"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/pathing"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/telemetry"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/town"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
@@ -88,7 +89,7 @@ func newTownIntakeWithCache(t *testing.T, controller *mockInput, cfg town.EntryI
 	filter := loot.NewFilter(config.NewLogger("error"), lock, pickit)
 	intake, err := newTownIntakeAdapter(config.NewLogger("error"), controller, pathing.DefaultConfig(), cfg, config.LootStashConfig{
 		InventoryGeometry: map[string]config.LootInventoryGeometry{"1280x720": {Left: 847, Top: 369, CellWidth: 33, CellHeight: 33}},
-	}, filter, cache)
+	}, filter, cache, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -391,6 +392,47 @@ func TestTownIntakeSellCompletesOnlyAfterItemLeftInventory(t *testing.T) {
 	}
 	if intake.sold != 1 || intake.sellIndex != 1 || intake.sellExec != nil {
 		t.Fatalf("verified sell state: sold=%d index=%d exec=%v", intake.sold, intake.sellIndex, intake.sellExec)
+	}
+}
+
+// intakeTelemetryRecorder sammelt die Statistik-Ereignisse der Passage, damit
+// Tests bestätigte Verkäufe und Ablegen ohne laufenden Recorder prüfen können.
+type intakeTelemetryRecorder struct {
+	events []town.ExecutorEvent
+}
+
+func (r *intakeTelemetryRecorder) EmitTown(event town.ExecutorEvent) error {
+	r.events = append(r.events, event)
+	return nil
+}
+
+// TestTownIntakeEmitsConfirmedSellAndDropEvents hält fest, dass nur bestätigte
+// Inventar-Austritte in die Lauf-Statistik gelangen.
+func TestTownIntakeEmitsConfirmedSellAndDropEvents(t *testing.T) {
+	intake := newTownIntakeForTest(t, town.EntryIntakeConfig{Enabled: true, MaxFreeCells: 4})
+	recorder := &intakeTelemetryRecorder{}
+	intake.telemetry = recorder
+	items := sellableIntakeItems(2)
+	state := townIntakeTestState(false, items)
+	intake.sellItem = items[0]
+	intake.sellPolicy = loot.PickitResult{ProfileID: "charms", RuleID: "charm-trash", Action: loot.ActionSell}
+	intake.emitSoldItem()
+	intake.dropItems = items
+	if dropped := intake.emitDroppedItems(state); dropped != 0 {
+		t.Fatalf("drop count before the item left the inventory = %d", dropped)
+	}
+	state.Items[1].Location = world.ItemLocationGround
+	if dropped := intake.emitDroppedItems(state); dropped != 1 {
+		t.Fatalf("confirmed drop count = %d", dropped)
+	}
+	if len(recorder.events) != 2 {
+		t.Fatalf("events = %+v", recorder.events)
+	}
+	if recorder.events[0].Event != string(telemetry.SellSuccess) || recorder.events[0].VendorUnitID != items[0].UnitID || recorder.events[0].PickitAction != string(loot.ActionSell) {
+		t.Fatalf("sell event = %+v", recorder.events[0])
+	}
+	if recorder.events[1].Event != string(telemetry.ItemDropped) || recorder.events[1].VendorUnitID != items[1].UnitID {
+		t.Fatalf("drop event = %+v", recorder.events[1])
 	}
 }
 

@@ -12,7 +12,7 @@ vi.mock("../../api/generated", () => ({
 
 const durations = { count: 5, total_ms: 390000, average_ms: 78000, median_ms: 76000, minimum_ms: 60000, maximum_ms: 100000 };
 const stages = { travel_ms: 1, combat_ms: 1, loot_ms: 1, return_town_ms: 1, other_ms: 1 };
-const funnel = { seen: 12, matched: 8, picked_up: 6, stashed: 4, sold: 0, keep_return: 4, pickup_lost: 2, post_pickup_lost: 0 };
+const funnel = { seen: 12, matched: 8, picked_up: 6, stashed: 4, sold: 0, dropped: 0, keep_return: 4, pickup_lost: 2, post_pickup_lost: 0 };
 const summary = { runs: 5, terminal_runs: 5, successful: 4, failed: 1, aborted: 0, incomplete: 0, running: 0, success_rate: .8, boss_kills: 4, durations, stages, funnel, keep_per_hour: 2.7 };
 const comparison = { id: "countess-a", character: "MrBones", difficulty: "nightmare", definition_id: "countess", run: "countess", route_id: "route-a", terminal_runs: 5, successful: 4, failed: 1, aborted: 0, success_rate: .8, boss_kills: 4, low_sample: true, durations, stages, funnel, keep_per_hour: 2.7 };
 const recent = { run_id: "run-1", started_at: "2026-08-22T10:00:00Z", observed_at: "2026-08-22T10:01:18Z", character: "MrBones", difficulty: "nightmare", run: "countess", definition_id: "countess", route_id: "route-a", outcome: "success", duration_ms: 78000, boss_kills: 1, funnel };

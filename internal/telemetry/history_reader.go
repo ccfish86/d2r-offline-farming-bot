@@ -400,7 +400,7 @@ func validateHistoryItemEvent(event Event, items map[uint32]historyItemContext) 
 		return historyReadError(HistoryReasonItemChainInvalid, "item event has no unit ID")
 	}
 	wantStage := HistoryStageLoot
-	if event.Event == StashAttempt || event.Event == StashSuccess || event.Event == SellSuccess {
+	if event.Event == StashAttempt || event.Event == StashSuccess || event.Event == SellSuccess || event.Event == ItemDropped {
 		wantStage = HistoryStageReturnTown
 	}
 	if event.Stage != wantStage {
@@ -448,7 +448,7 @@ func validateHistoryItemEvent(event Event, items map[uint32]historyItemContext) 
 
 func isHistoryItemEvent(name EventName) bool {
 	switch name {
-	case DropSeen, PickitMatch, PickupAttempt, PickupSuccess, PickupFailed, StashAttempt, StashSuccess, SellSuccess:
+	case DropSeen, PickitMatch, PickupAttempt, PickupSuccess, PickupFailed, StashAttempt, StashSuccess, SellSuccess, ItemDropped:
 		return true
 	default:
 		return false
@@ -508,7 +508,7 @@ func knownHistoryEvent(name EventName) bool {
 
 var historyEventNames = func() map[EventName]struct{} {
 	names := []EventName{
-		DropSeen, PickitMatch, PickupAttempt, PickupSuccess, PickupFailed, InventoryFull, StashAttempt, StashSuccess, StashFull, SellSuccess, TrashSellSuccess, BossKillConfirmed,
+		DropSeen, PickitMatch, PickupAttempt, PickupSuccess, PickupFailed, InventoryFull, StashAttempt, StashSuccess, StashFull, SellSuccess, TrashSellSuccess, ItemDropped, BossKillConfirmed,
 		RoutePlaybackStarted, RoutePointStarted, RoutePointSkipped, RouteTransitionStarted, RouteSegmentCompleted, RoutePlaybackCompleted, RoutePlaybackFailed, RoutePlaybackStopped,
 		SessionStarted, GameStarted, GameExited, RunStarted, RunContext, StuckDetected, RunCompleted, RunAborted, RunFailed, GameRestartRequested, SessionCompleted, SessionStopped, SessionFailed,
 		ProfileHookAction, ResourcePotionRequested, ResourceConsumptionConfirmed, ProfileActionFailed, TownAction, TownStepCompleted,

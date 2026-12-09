@@ -21,23 +21,24 @@ Die native Windows-Benachrichtigung bei unfokussiertem Fenster bleibt unverände
 
 ### Inhalt
 
-Der Dialog zeigt die Wanduhr-Dauer vom Sessionstart bis zum terminalen Supervisor-Ende als `HH:MM:SS`. Darunter stehen zwei Header:
+Der Dialog zeigt die Wanduhr-Dauer vom Sessionstart bis zum terminalen Supervisor-Ende als `HH:MM:SS`. Darunter stehen drei Header:
 
 - aufgehobene Items als `keep_return` der Historienanalyse
 - verkaufte Items als bestätigte Sell-Kette
+- verworfene Items als bestätigtes `item_dropped`
 
-Ein Klick auf den Header klappt die nach stabilem Itemkey aggregierte Liste auf. Die sichtbare Menge pro Zeile ist die abgeschlossene Keep-Kette beziehungsweise `sold`. Eine Stash-Ablage ohne Pickup im selben Run erscheint nicht. Anzeigenamen kommen aus dem CASC-Katalog. Der Dialog hat eine begrenzte Höhe; längere Listen scrollen.
+Ein Klick auf den Header klappt die nach stabilem Itemkey aggregierte Liste auf. Die sichtbare Menge pro Zeile ist die abgeschlossene Keep-Kette beziehungsweise `sold` oder `dropped`. Eine Stash-Ablage ohne Pickup im selben Run erscheint nicht. Anzeigenamen kommen aus dem CASC-Katalog. Der Dialog hat eine begrenzte Höhe; längere Listen scrollen.
 
 ### Datenquelle
 
-`last_result.session_id` und `last_result.duration_ms` kommen aus dem Status nach Sessionende. Summary lädt über `GET /api/v1/history/summary?session=…` ohne `limit`; Itemlisten über `GET /api/v1/history/items` mit demselben Sessionfilter, `item_disposition=kept_sold` und einer Seite bis 200 Zeilen. Der Dispositionfilter entfernt Identitäten, die nur gesehen und weder verstaut noch verkauft wurden, bevor die Seitengrenze greift. Dadurch verdrängt Kuh-Trash keine aufgehobenen Edelsteine. `limit` ist nur auf den paginierten Listenendpunkten erlaubt. React berechnet keine eigenen Funnel-Zahlen.
+`last_result.session_id` und `last_result.duration_ms` kommen aus dem Status nach Sessionende. Summary lädt über `GET /api/v1/history/summary?session=…` ohne `limit`; Itemlisten über `GET /api/v1/history/items` mit demselben Sessionfilter, `item_disposition=kept_sold_dropped` und einer Seite bis 200 Zeilen. Der Dispositionfilter entfernt Identitäten, die nur gesehen und weder verstaut, verkauft noch verworfen wurden, bevor die Seitengrenze greift. Dadurch verdrängt Kuh-Trash keine aufgehobenen Edelsteine. `limit` ist nur auf den paginierten Listenendpunkten erlaubt. React berechnet keine eigenen Funnel-Zahlen.
 
 ## Datenmodell
 
 - `SupervisorSnapshot.LastSessionID` und `LastSessionDurationMs` überleben das Löschen des aktiven Run-Requests
 - `SessionResultDTO.session_id`, `duration_ms`
 - `HistoryFilter.SessionIDs` als Query `session`
-- `HistoryFilter.ItemDisposition` als Query `item_disposition=kept_sold` nur auf dem Itemendpunkt
+- `HistoryFilter.ItemDisposition` als Query `item_disposition=kept_sold_dropped` nur auf dem Itemendpunkt
 
 ## Operator / CLI
 
@@ -57,4 +58,4 @@ Historienindex, Loopback-API, React-Dialog und i18n DE/EN.
 - [Live-Dashboard](live-dashboard.md)
 
 ---
-*Zuletzt aktualisiert: 2026-09-21*
+*Zuletzt aktualisiert: 2026-12-09*

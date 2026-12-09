@@ -13,7 +13,7 @@ vi.mock("../../api/generated", () => ({
 const meta = { schema_version: 4, generated_at: "2026-07-22T12:00:00Z", timezone: "UTC", index_generation: 4, filter: { timezone: "UTC", runs: [], characters: [], difficulties: [], outcomes: [], reasons: [], pickit_profiles: [], sessions: [] }, diagnostics: [{ file: "broken.jsonl", code: "history_file_invalid" }], ignored_files: 2 };
 const durations = { count: 5, total_ms: 360000, average_ms: 72000, median_ms: 60000, minimum_ms: 30000, maximum_ms: 120000 };
 const stages = { travel_ms: 150000, combat_ms: 55000, loot_ms: 55000, return_town_ms: 40000, other_ms: 60000 };
-const funnel = { seen: 6, matched: 6, picked_up: 5, stashed: 3, sold: 1, keep_return: 3, pickup_lost: 1, post_pickup_lost: 1 };
+const funnel = { seen: 6, matched: 6, picked_up: 5, stashed: 3, sold: 1, dropped: 1, keep_return: 3, pickup_lost: 1, post_pickup_lost: 1 };
 const dailyBuckets = [
   { date: "2026-07-20", start_utc: "2026-07-20T00:00:00Z", end_utc: "2026-07-21T00:00:00Z", terminal_runs: 3, successful: 2, success_rate: 2 / 3, active_duration_ms: 180000, active_hours: .05, keep_return: 2, keep_per_hour: 40 },
   { date: "2026-07-21", start_utc: "2026-07-21T00:00:00Z", end_utc: "2026-07-22T00:00:00Z", terminal_runs: 0, successful: 0, active_duration_ms: 0, active_hours: 0, keep_return: 0 },
@@ -23,7 +23,7 @@ const failure = { step: "acquire_boss", reason: "boss_not_found", count: 1, lost
 const routeA = { id: "a", character: "MrBones", difficulty: "nightmare", definition_id: "countess", run: "countess", route_id: "countess-route-a", terminal_runs: 2, successful: 1, failed: 1, aborted: 0, success_rate: .5, boss_kills: 1, low_sample: true, durations: { ...durations, count: 2, total_ms: 180000, average_ms: 90000 }, stages, funnel, keep_per_run: .5, keep_per_kill: 1, keep_per_hour: 20, top_failure: failure };
 const routeB = { ...routeA, id: "b", route_id: "countess-route-b", terminal_runs: 1, successful: 1, failed: 0, success_rate: 1, durations: { ...durations, count: 1, total_ms: 90000, average_ms: 90000 }, keep_per_run: 1, keep_per_hour: 40, top_failure: undefined };
 const routeMephisto = { ...routeA, id: "m", definition_id: "mephisto", run: "mephisto", route_id: "mephisto-route-a", boss_kills: 2, keep_per_kill: .5, keep_per_hour: 40 };
-const item = { item_key: "base:r01:normal", item_name: "El-Rune", seen: 2, matched: 2, picked_up: 1, stashed: 1, sold: 1, pickup_lost: 1, post_pickup_lost: 1, yield_per_hour: 30 };
+const item = { item_key: "base:r01:normal", item_name: "El-Rune", seen: 2, matched: 2, picked_up: 1, stashed: 1, sold: 1, dropped: 1, pickup_lost: 1, post_pickup_lost: 1, yield_per_hour: 30 };
 const run = { run_id: "run-1", started_at: "2026-07-22T10:00:00Z", observed_at: "2026-07-22T10:02:00Z", character: "MrBones", difficulty: "nightmare", run: "countess", definition_id: "countess", route_id: "route-b", outcome: "failed", reason: "boss_not_found", last_step: "acquire_boss", duration_ms: 120000, boss_kills: 0, funnel };
 
 describe("HistoryFeature", () => {
@@ -35,7 +35,7 @@ describe("HistoryFeature", () => {
     mocks.comparisons.mockResolvedValue({ meta, comparisons: [routeA, routeB, routeMephisto] });
     mocks.items.mockResolvedValue({ meta, items: [item], next_cursor: "items-next" });
     mocks.runs.mockResolvedValue({ meta, runs: [run], next_cursor: "runs-next" });
-    mocks.detail.mockImplementation((_runID: string, includeRaw = false) => Promise.resolve({ meta, run: { ...run, ended_at: "2026-07-22T10:02:00Z", stages, items: [{ unit_id: 7, item_key: item.item_key, item_name: item.item_name, pickit_profile_id: "runes", pickit_rule_id: "el-rune", pickit_action: "keep", pickit_profile_revision: 3, pickit_assignment_revision: 8, seen: true, matched: true, picked_up: true, stashed: false, sold: false, pickup_lost: false, post_pickup_lost: true }], ...(includeRaw ? { raw_context: { schema_version: 4, run_id: "run-1", route_id: "route-b" }, raw_events: [{ timestamp: "2026-07-22T10:00:00Z", event: "run_context" }, { timestamp: "2026-07-22T10:00:01Z", event: "route_clear_action", action_kind: "attack" }] } : {}) } }));
+    mocks.detail.mockImplementation((_runID: string, includeRaw = false) => Promise.resolve({ meta, run: { ...run, ended_at: "2026-07-22T10:02:00Z", stages, items: [{ unit_id: 7, item_key: item.item_key, item_name: item.item_name, pickit_profile_id: "runes", pickit_rule_id: "el-rune", pickit_action: "keep", pickit_profile_revision: 3, pickit_assignment_revision: 8, seen: true, matched: true, picked_up: true, stashed: false, sold: false, dropped: false, pickup_lost: false, post_pickup_lost: true }], ...(includeRaw ? { raw_context: { schema_version: 4, run_id: "run-1", route_id: "route-b" }, raw_events: [{ timestamp: "2026-07-22T10:00:00Z", event: "run_context" }, { timestamp: "2026-07-22T10:00:01Z", event: "route_clear_action", action_kind: "attack" }] } : {}) } }));
     mocks.download.mockResolvedValue({ blob: new Blob(["ok"]), filename: "d2r-history.json" });
     Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:test") });
     Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
@@ -59,7 +59,7 @@ describe("HistoryFeature", () => {
     expect(screen.getAllByText("1 / 1")).toHaveLength(2);
     expect(screen.getByText("Nicht aggregiert: 1 aktiv, 1 unvollständig.")).toBeInTheDocument();
     expect(screen.getByText("Die Telemetriedatei ist beschädigt und wurde vollständig ausgeschlossen.")).toBeInTheDocument();
-    expect(screen.getByRole("table", { name: /Keep, Verkauf und Verluste/ })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: /Keep, Verkauf/ })).toBeInTheDocument();
     expect(container.querySelectorAll(".table-scroll")).toHaveLength(7);
     expect(screen.getByRole("heading", { name: "Tagesverlauf" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Routenvergleich" })).toBeInTheDocument();

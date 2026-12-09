@@ -314,7 +314,7 @@ func New(cfg *config.Config, opts Options) (rt *Runtime, err error) {
 	// werden nur ausdrückliche Verkaufstreffer abgelegt. Die Passage ist
 	// optional: Eine ungültige Inventar-Geometrie darf den Core-Start nie
 	// blockieren, sie deaktiviert nur die Identifikation.
-	townIntake, intakeErr := newTownIntakeAdapter(log, inputCtrl, pathingCfg, cfg.Town.EntryIntake, cfg.Loot.Stash, lootFilter, mapCache)
+	townIntake, intakeErr := newTownIntakeAdapter(log, inputCtrl, pathingCfg, cfg.Town.EntryIntake, cfg.Loot.Stash, lootFilter, mapCache, townTrace)
 	if intakeErr != nil {
 		log.Warn("Startidentifikation in Akt 3 bleibt deaktiviert", "error", intakeErr)
 		townIntake = nil

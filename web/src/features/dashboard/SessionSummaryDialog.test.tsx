@@ -9,7 +9,7 @@ vi.mock("../../api/generated", () => ({
   getHistoryItems: mocks.items,
 }));
 
-const funnel = { seen: 5, matched: 5, picked_up: 5, stashed: 4, sold: 3, keep_return: 4, pickup_lost: 0, post_pickup_lost: 0 };
+const funnel = { seen: 5, matched: 5, picked_up: 5, stashed: 4, sold: 3, dropped: 1, keep_return: 4, pickup_lost: 0, post_pickup_lost: 0 };
 const summary = {
   summary: {
     runs: 2, terminal_runs: 2, successful: 2, failed: 0, aborted: 0, incomplete: 0, running: 0, boss_kills: 2,
@@ -21,9 +21,10 @@ const summary = {
 };
 const items = {
   items: [
-    { item_key: "base:r15:normal", item_name: "Ko Rune", base_code: "r15", seen: 3, matched: 3, picked_up: 3, stashed: 3, sold: 0, pickup_lost: 0, post_pickup_lost: 0 },
-    { item_key: "base:gpw:normal", item_name: "Flawless Diamond", base_code: "gpw", seen: 1, matched: 1, picked_up: 1, stashed: 1, sold: 0, pickup_lost: 0, post_pickup_lost: 0 },
-    { item_key: "base:gld:normal", item_name: "Gold", base_code: "gld", seen: 3, matched: 3, picked_up: 3, stashed: 0, sold: 3, pickup_lost: 0, post_pickup_lost: 0 },
+    { item_key: "base:r15:normal", item_name: "Ko Rune", base_code: "r15", seen: 3, matched: 3, picked_up: 3, stashed: 3, sold: 0, dropped: 0, pickup_lost: 0, post_pickup_lost: 0 },
+    { item_key: "base:gpw:normal", item_name: "Flawless Diamond", base_code: "gpw", seen: 1, matched: 1, picked_up: 1, stashed: 1, sold: 0, dropped: 0, pickup_lost: 0, post_pickup_lost: 0 },
+    { item_key: "base:gld:normal", item_name: "Gold", base_code: "gld", seen: 3, matched: 3, picked_up: 3, stashed: 0, sold: 3, dropped: 0, pickup_lost: 0, post_pickup_lost: 0 },
+    { item_key: "base:cm3:normal", item_name: "Small Charm", base_code: "cm3", seen: 1, matched: 1, picked_up: 1, stashed: 0, sold: 0, dropped: 1, pickup_lost: 0, post_pickup_lost: 0 },
   ],
 };
 
@@ -53,6 +54,7 @@ describe("SessionSummaryDialog", () => {
     expect(await screen.findByText("Sitzungsdauer: 01:01:01")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Aufgehobene Items anzeigen" })).toHaveTextContent("4 aufgehobene Items");
     expect(screen.getByRole("button", { name: "Verkaufte Items anzeigen" })).toHaveTextContent("3 verkaufte Items");
+    expect(screen.getByRole("button", { name: "Verworfene Items anzeigen" })).toHaveTextContent("1 verworfene Items");
     expect(screen.getByRole("button", { name: "Verdichtete Items anzeigen" })).toHaveTextContent("Verdichtet: 3 Items");
     expect(screen.queryByText(/Ko-Rune|Ko Rune/)).not.toBeInTheDocument();
 
@@ -70,7 +72,7 @@ describe("SessionSummaryDialog", () => {
     render(<SessionSummaryDialog sessionID="session-a" durationMs={1000} refreshKey={4} onClose={() => undefined} />);
     await screen.findByText("Sitzungsdauer: 00:00:01");
     expect(mocks.summary).toHaveBeenCalledWith({ session: ["session-a"] }, expect.any(AbortSignal));
-    expect(mocks.items).toHaveBeenCalledWith({ session: ["session-a"], limit: 200, item_disposition: "kept_sold" }, expect.any(AbortSignal));
+    expect(mocks.items).toHaveBeenCalledWith({ session: ["session-a"], limit: 200, item_disposition: "kept_sold_dropped" }, expect.any(AbortSignal));
   });
 
   it("zeigt die Itemzahlen, wenn Summary Limit als ungültigen Filter ablehnt", async () => {

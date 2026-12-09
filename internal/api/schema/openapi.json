@@ -1697,7 +1697,8 @@
         "schema": {
           "type": "string",
           "enum": [
-            "kept_sold"
+            "kept_sold",
+            "kept_sold_dropped"
           ]
         }
       },
@@ -4425,7 +4426,8 @@
           "item_disposition": {
             "type": "string",
             "enum": [
-              "kept_sold"
+              "kept_sold",
+              "kept_sold_dropped"
             ]
           }
         }
@@ -4549,6 +4551,7 @@
           "picked_up",
           "stashed",
           "sold",
+          "dropped",
           "keep_return",
           "pickup_lost",
           "post_pickup_lost"
@@ -4567,6 +4570,9 @@
             "type": "integer"
           },
           "sold": {
+            "type": "integer"
+          },
+          "dropped": {
             "type": "integer"
           },
           "keep_return": {
@@ -4782,6 +4788,7 @@
           "picked_up",
           "stashed",
           "sold",
+          "dropped",
           "pickup_lost",
           "post_pickup_lost"
         ],
@@ -4811,6 +4818,9 @@
             "type": "integer"
           },
           "sold": {
+            "type": "integer"
+          },
+          "dropped": {
             "type": "integer"
           },
           "pickup_lost": {
@@ -4906,6 +4916,7 @@
           "picked_up",
           "stashed",
           "sold",
+          "dropped",
           "pickup_lost",
           "post_pickup_lost"
         ],
@@ -4959,6 +4970,9 @@
             "type": "boolean"
           },
           "sold": {
+            "type": "boolean"
+          },
+          "dropped": {
             "type": "boolean"
           },
           "pickup_lost": {

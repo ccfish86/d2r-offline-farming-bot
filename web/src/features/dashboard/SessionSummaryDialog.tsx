@@ -31,16 +31,19 @@ export function SessionSummaryDialog({ sessionID, durationMs, refreshKey, onClos
   const { t, i18n } = useTranslation();
   const [keptOpen, setKeptOpen] = useState(false);
   const [soldOpen, setSoldOpen] = useState(false);
+  const [droppedOpen, setDroppedOpen] = useState(false);
   const [compactedOpen, setCompactedOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [keptCount, setKeptCount] = useState(0);
   const [soldCount, setSoldCount] = useState(0);
+  const [droppedCount, setDroppedCount] = useState(0);
   const [items, setItems] = useState<HistoryItemDTO[]>([]);
   const [compacted, setCompacted] = useState<CompactedMaterial[]>([]);
   const keptListID = useId();
   const soldListID = useId();
+  const droppedListID = useId();
   const compactedListID = useId();
 
   useEffect(() => {
@@ -50,11 +53,12 @@ export function SessionSummaryDialog({ sessionID, durationMs, refreshKey, onClos
     const session = { session: [sessionID] };
     void Promise.all([
       getHistorySummary(session, controller.signal),
-      getHistoryItems({ ...session, limit: 200, item_disposition: "kept_sold" }, controller.signal),
+      getHistoryItems({ ...session, limit: 200, item_disposition: "kept_sold_dropped" }, controller.signal),
     ]).then(([summary, page]) => {
       if (controller.signal.aborted) return;
       setKeptCount(summary.summary.funnel.keep_return);
       setSoldCount(summary.summary.funnel.sold);
+      setDroppedCount(summary.summary.funnel.dropped);
       setItems(page.items ?? []);
       setCompacted(summary.summary.compacted ?? []);
       setLoading(false);
@@ -68,6 +72,7 @@ export function SessionSummaryDialog({ sessionID, durationMs, refreshKey, onClos
 
   const keptItems = useMemo(() => sessionItemRows(items, "stashed", i18n.resolvedLanguage), [items, i18n.resolvedLanguage]);
   const soldItems = useMemo(() => sessionItemRows(items, "sold", i18n.resolvedLanguage), [items, i18n.resolvedLanguage]);
+  const droppedItems = useMemo(() => sessionItemRows(items, "dropped", i18n.resolvedLanguage), [items, i18n.resolvedLanguage]);
   const compactedItems = useMemo(() => compacted.map((item) => ({ key: item.code, count: item.count, name: gameBaseItemName(item.code, item.code, i18n.resolvedLanguage) })).sort((left, right) => right.count - left.count || left.name.localeCompare(right.name, i18n.resolvedLanguage)), [compacted, i18n.resolvedLanguage]);
 
   return <Dialog title={t("dashboard.sessionSummary.title")} className="session-summary-dialog" onClose={onClose}>
@@ -98,6 +103,17 @@ export function SessionSummaryDialog({ sessionID, durationMs, refreshKey, onClos
         onToggle={() => setSoldOpen((value) => !value)}
       />
       <SessionSummarySection
+        listID={droppedListID}
+        open={droppedOpen}
+        count={droppedCount}
+        headerKey="droppedHeader"
+        expandKey="expandDropped"
+        collapseKey="collapseDropped"
+        emptyKey="emptyDropped"
+        items={droppedItems}
+        onToggle={() => setDroppedOpen((value) => !value)}
+      />
+      <SessionSummarySection
         listID={compactedListID}
         open={compactedOpen}
         count={compacted.reduce((sum, item) => sum + item.count, 0)}
@@ -119,10 +135,10 @@ function SessionSummarySection({
   listID: string;
   open: boolean;
   count: number;
-  headerKey: "keptHeader" | "soldHeader" | "compactedHeader";
-  expandKey: "expandKept" | "expandSold" | "expandCompacted";
-  collapseKey: "collapseKept" | "collapseSold" | "collapseCompacted";
-  emptyKey: "emptyKept" | "emptySold" | "emptyCompacted";
+  headerKey: "keptHeader" | "soldHeader" | "droppedHeader" | "compactedHeader";
+  expandKey: "expandKept" | "expandSold" | "expandDropped" | "expandCompacted";
+  collapseKey: "collapseKept" | "collapseSold" | "collapseDropped" | "collapseCompacted";
+  emptyKey: "emptyKept" | "emptySold" | "emptyDropped" | "emptyCompacted";
   items: Array<{ key: string; name: string; count: number }>;
   onToggle(): void;
 }) {
@@ -139,7 +155,7 @@ function SessionSummarySection({
   </section>;
 }
 
-function sessionItemRows(items: HistoryItemDTO[], field: "stashed" | "sold", language: string | undefined): Array<{ key: string; name: string; count: number }> {
+function sessionItemRows(items: HistoryItemDTO[], field: "stashed" | "sold" | "dropped", language: string | undefined): Array<{ key: string; name: string; count: number }> {
   return items.filter((item) => item[field] > 0).sort((left, right) => {
     if (right[field] !== left[field]) return right[field] - left[field];
     return gameHistoryItemName(left, language).localeCompare(gameHistoryItemName(right, language), language || "de");

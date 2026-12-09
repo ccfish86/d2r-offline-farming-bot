@@ -34,13 +34,15 @@ Playback ist eine Teleport-Einzelroute in Area 79. `RequiresRouteClear()` bleibt
 
 ### Kartenanker je Seed
 
-Lower Kurast merkt sich die für den Lauf nötigen Positionen je Kartenbindung: Charakter, Schwierigkeit, Game-Version, Karten-Seed und Area. Die Datei steht unter `routes.campfire_file` (Default `campfire-landmarks.local.yaml`, atomisch geschrieben, nur bei Änderungen) und führt heute Schema 3:
+Lower Kurast merkt sich die für den Lauf nötigen Positionen je Kartenbindung: Charakter, Schwierigkeit, Game-Version, Karten-Seed und Area. Die Datei steht unter `routes.campfire_file` (Default `campfire-landmarks.local.yaml`, atomisch geschrieben, nur bei Änderungen) und führt heute Schema 4:
 
 - `layout_anchors`: Wegpunkt der Karte im kanonischen Format `o:<id>:x,y`.
-- `anchors`: `camp_fire` (Lagerfeuer `Ecfra`, ID 435), `super_chest` (Supertruhen) und `npc` (Cain-Varianten und Ormus in Kurast Docks) mit Objekt-ID und Kachel.
+- `anchors`: `camp_fire` (Lagerfeuer `Ecfra`, ID 435), `super_chest` (nur die von `hutEligibleSuperChests` freigegebenen Hüttentruhen) und `npc` (Cain-Varianten und Ormus in Kurast Docks) mit Objekt-ID und Kachel.
 - `tour` / `tour_cost`: zuletzt gelernte, günstigste Ankerreihenfolge und ihre Weglänge.
 
-Anker und Tour aus Schema 1 und 2 verwirft das Laden: Dort konnte die erste Fahrt ihr Lernen nach dem ersten sichtbaren Camp abbrechen und nur einen Teil der Karte merken. Der nächste Lauf fährt deshalb wieder die aufgezeichnete Route und lernt alle Anker vollständig; die Layout-Bindung bleibt erhalten.
+Gewöhnliche Truhen derselben Objektklasse, Gestelle und Leichen werden im Camp bedient, aber nie gemerkt: Sie stehen nicht über Runs hinweg stabil und zögen die Anflugroute sonst mit jedem Lauf weiter aus dem Camp. Dieselbe Kachel bildet höchstens einen Anker, auch wenn sie unter beiden Supertruhen-Klassen gelesen wird.
+
+Anker und Tour fremder Schemata verwirft das Laden: Schema 1 und 2 konnten die erste Fahrt nach dem ersten sichtbaren Camp abbrechen und nur einen Teil der Karte merken; Schema 3 merkte jede Truhe der Supertruhen-Klassen. Beim Laden fallen die Sweep-Anker und die Tour weg, die Stadt-NPC-Anker und die Layout-Bindung bleiben. Der nächste Lauf fährt deshalb wieder die aufgezeichnete Route und lernt einen sauberen Ankersatz.
 
 Der Seed ist die Autorität: Ein neuer Seed macht alle Koordinaten ungültig und erzwingt eine neue Erkundung. Das Layout prüft zusätzlich nur den Wegpunkt (Toleranz 4 Kacheln) und fängt damit eine unter derselben Seed-Kennung neu erzeugte Karte ab; fehlt der Wegpunkt im Snapshot, fehlt die Evidenz und der Seed gilt weiter. Ein abweichendes Layout verwirft Anker und Tour beim nächsten Lern-Tick.
 
@@ -48,7 +50,7 @@ Der Seed ist die Autorität: Ein neuer Seed macht alle Koordinaten ungültig und
 - **Ab dem zweiten Lauf:** `play_bound_route` fliegt direkt zum ersten Anker der gelernten Reihenfolge (`anchorStopTiles` 5, Ankunft ab 12 Kacheln) und spielt keine Route mehr ab. Danach übernimmt `chest_sweep`.
 - **Zweiter Camp:** Ist der aktuelle Camp abgearbeitet, fliegt `tickAnchorRelocate` das nächste noch nicht besuchte Ziel an. Ein frisch angelaufener Anker gilt erst nach drei ruhigen Sweep-Ticks als besucht (`anchorSettleTicks`), damit ein noch nicht geladener Camp seine Truhen öffnen kann. Zehn Sekunden ohne Distanzgewinn (`anchorStallTimeout`) markieren den Anker als unerreichbar; der Sweep sucht danach das nächste Ziel und endet erst ohne unbesuchten Anker regulär.
 - **Gelernte Reihenfolge:** Nach einem vollständigen Sweep bietet die Pipeline ihre tatsächliche Besuchsreihenfolge an. Der Cache übernimmt sie nur, wenn sie jeden Anker (Toleranz 8 Kacheln) abdeckt und kürzer ist als die gespeicherte; ein Teil-Lauf oder ein später gelernter Anker ersetzt die gemerkte Reihenfolge nicht, letzterer macht sie ungültig, bis ein vollständiger Sweep sie neu schreibt.
-- **Cache entscheidet nur das Ziel:** Ob eine Truhe geöffnet wird, entscheiden weiterhin die Live-Objekte und `hutEligibleSuperChests`; der Cache liefert nur die Kachel, die angesteuert wird.
+- **Cache entscheidet nur das Ziel:** Ob eine Truhe geöffnet wird, entscheiden weiterhin die Live-Objekte und `hutEligibleSuperChests`; der Cache liefert nur die Kachel, die angesteuert wird. Gelernt wird derselbe freigegebene Satz: Was der Sweep nur nebenbei öffnet — gewöhnliche Truhen, Gestelle, Leichen — wird nicht zum Anker.
 - **Ohne Route und ohne Anker:** Der Lauf endet mit `map_anchors_missing`, statt in einen Routenfehler zu laufen. Availability meldet den Run in diesem Fall wie bisher ohne Assignment als `unavailable`.
 - **Route weiterhin optional:** Ist eine gültige Route zugewiesen, bleibt sie als Rückfall verfügbar; der Betrieb liest sie in dieser Karte nur nicht mehr.
 

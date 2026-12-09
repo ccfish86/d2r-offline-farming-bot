@@ -378,7 +378,7 @@ func writeHistoryRunCSV(writer *csv.Writer, runs []telemetry.HistoryRunAnalysis)
 		_ = writer.Write(sanitizeCSVRow([]string{
 			run.RunID, run.StartedAt.UTC().Format(time.RFC3339Nano), run.Character, run.Difficulty, run.Run, run.RouteID,
 			string(run.Outcome), run.Reason, strconv.FormatInt(run.DurationMs, 10), strconv.Itoa(run.BossKills),
-			strconv.Itoa(run.Funnel.KeepReturn), strconv.Itoa(run.Funnel.Sold), strconv.Itoa(run.Funnel.PickupLost), strconv.Itoa(run.Funnel.PostPickupLost),
+			strconv.Itoa(run.Funnel.KeepReturn), strconv.Itoa(run.Funnel.Sold), strconv.Itoa(run.Funnel.Dropped), strconv.Itoa(run.Funnel.PickupLost), strconv.Itoa(run.Funnel.PostPickupLost),
 		}))
 	}
 }
@@ -388,7 +388,7 @@ func writeHistoryItemCSV(writer *csv.Writer, items []telemetry.HistoryItemAggreg
 	for _, item := range items {
 		_ = writer.Write(sanitizeCSVRow([]string{
 			item.ItemKey, item.ItemName, strconv.Itoa(item.Seen), strconv.Itoa(item.Matched), strconv.Itoa(item.PickedUp),
-			strconv.Itoa(item.Stashed), strconv.Itoa(item.Sold), strconv.Itoa(item.PickupLost), strconv.Itoa(item.PostPickupLost),
+			strconv.Itoa(item.Stashed), strconv.Itoa(item.Sold), strconv.Itoa(item.Dropped), strconv.Itoa(item.PickupLost), strconv.Itoa(item.PostPickupLost),
 			formatOptionalFloat(item.YieldPerRun), formatOptionalFloat(item.YieldPerKill), formatOptionalFloat(item.YieldPerHour),
 		}))
 	}

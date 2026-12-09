@@ -85,6 +85,8 @@ type HistoryItemDisposition string
 const (
 	// HistoryItemDispositionKeptSold begrenzt Itemseiten auf Identitäten mit Stash- oder Verkaufszählern.
 	HistoryItemDispositionKeptSold HistoryItemDisposition = "kept_sold"
+	// HistoryItemDispositionKeptSoldDropped nimmt zusätzlich abgelegte Identitäten auf.
+	HistoryItemDispositionKeptSoldDropped HistoryItemDisposition = "kept_sold_dropped"
 )
 
 // HistoryReasonCode ist ein stabiler maschinenlesbarer Historienfehler.
@@ -120,10 +122,10 @@ const (
 
 // HistoryRunCSVColumns liefert die stabile Spaltenreihenfolge des Run-Exports.
 func HistoryRunCSVColumns() []string {
-	return []string{"run_id", "started_at_utc", "character", "difficulty", "run", "route_id", "outcome", "reason_code", "duration_ms", "boss_kills", "keep_stashed", "sell_confirmed", "pickup_lost", "post_pickup_lost"}
+	return []string{"run_id", "started_at_utc", "character", "difficulty", "run", "route_id", "outcome", "reason_code", "duration_ms", "boss_kills", "keep_stashed", "sell_confirmed", "dropped", "pickup_lost", "post_pickup_lost"}
 }
 
 // HistoryItemCSVColumns liefert die stabile Spaltenreihenfolge des Item-Exports.
 func HistoryItemCSVColumns() []string {
-	return []string{"item_key", "item_name", "seen", "matched", "picked_up", "stashed", "sold", "pickup_lost", "post_pickup_lost", "yield_per_run", "yield_per_kill", "yield_per_hour"}
+	return []string{"item_key", "item_name", "seen", "matched", "picked_up", "stashed", "sold", "dropped", "pickup_lost", "post_pickup_lost", "yield_per_run", "yield_per_kill", "yield_per_hour"}
 }

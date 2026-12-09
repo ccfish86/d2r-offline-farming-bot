@@ -79,6 +79,7 @@ type HistoryFunnelDTO struct {
 	PickedUp       int `json:"picked_up"`
 	Stashed        int `json:"stashed"`
 	Sold           int `json:"sold"`
+	Dropped        int `json:"dropped"`
 	KeepReturn     int `json:"keep_return"`
 	PickupLost     int `json:"pickup_lost"`
 	PostPickupLost int `json:"post_pickup_lost"`
@@ -148,6 +149,7 @@ type HistoryItemDTO struct {
 	PickedUp       int      `json:"picked_up"`
 	Stashed        int      `json:"stashed"`
 	Sold           int      `json:"sold"`
+	Dropped        int      `json:"dropped"`
 	PickupLost     int      `json:"pickup_lost"`
 	PostPickupLost int      `json:"post_pickup_lost"`
 	YieldPerRun    *float64 `json:"yield_per_run,omitempty"`
@@ -193,6 +195,7 @@ type HistoryRunItemDTO struct {
 	PickedUp                 bool   `json:"picked_up"`
 	Stashed                  bool   `json:"stashed"`
 	Sold                     bool   `json:"sold"`
+	Dropped                  bool   `json:"dropped"`
 	PickupLost               bool   `json:"pickup_lost"`
 	PostPickupLost           bool   `json:"post_pickup_lost"`
 }

@@ -75,7 +75,7 @@ func historyStagesDTO(value telemetry.HistoryStageDurations) HistoryStagesDTO {
 }
 
 func historyFunnelDTO(value telemetry.HistoryFunnel) HistoryFunnelDTO {
-	return HistoryFunnelDTO{Seen: value.Seen, Matched: value.Matched, PickedUp: value.PickedUp, Stashed: value.Stashed, Sold: value.Sold, KeepReturn: value.KeepReturn, PickupLost: value.PickupLost, PostPickupLost: value.PostPickupLost}
+	return HistoryFunnelDTO{Seen: value.Seen, Matched: value.Matched, PickedUp: value.PickedUp, Stashed: value.Stashed, Sold: value.Sold, Dropped: value.Dropped, KeepReturn: value.KeepReturn, PickupLost: value.PickupLost, PostPickupLost: value.PostPickupLost}
 }
 
 func historyFailureDTO(value *telemetry.HistoryFailure) *HistoryFailureDTO {
@@ -105,7 +105,7 @@ func historyItemsDTO(values []telemetry.HistoryItemAggregate) []HistoryItemDTO {
 	for index, value := range values {
 		out[index] = HistoryItemDTO{
 			ItemKey: value.ItemKey, ItemName: value.ItemName, BaseCode: value.BaseCode, Quality: value.Quality,
-			Seen: value.Seen, Matched: value.Matched, PickedUp: value.PickedUp, Stashed: value.Stashed, Sold: value.Sold,
+			Seen: value.Seen, Matched: value.Matched, PickedUp: value.PickedUp, Stashed: value.Stashed, Sold: value.Sold, Dropped: value.Dropped,
 			PickupLost: value.PickupLost, PostPickupLost: value.PostPickupLost,
 			YieldPerRun: cloneFloat(value.YieldPerRun), YieldPerKill: cloneFloat(value.YieldPerKill), YieldPerHour: cloneFloat(value.YieldPerHour),
 		}
@@ -142,7 +142,7 @@ func historyRunDetailDTO(value telemetry.HistoryRunAnalysis, includeRaw bool, sn
 			IdentityKind: item.IdentityKind, IdentityKey: item.IdentityKey, PickitProfileID: item.PickitProfileID,
 			PickitRuleID: item.PickitRuleID, PickitAction: item.PickitAction, PickitProfileRevision: item.PickitProfileRevision,
 			PickitAssignmentRevision: item.PickitAssignmentRevision, Seen: item.Seen, Matched: item.Matched,
-			PickedUp: item.PickedUp, Stashed: item.Stashed, Sold: item.Sold, PickupLost: item.PickupLost, PostPickupLost: item.PostPickupLost,
+			PickedUp: item.PickedUp, Stashed: item.Stashed, Sold: item.Sold, Dropped: item.Dropped, PickupLost: item.PickupLost, PostPickupLost: item.PostPickupLost,
 		}
 	}
 	if includeRaw {

@@ -54,6 +54,20 @@ func mapCacheChestObject(unitID uint32, x, y uint32) world.Object {
 	}
 }
 
+func mapCacheSuperChestObject(unitID, objectID uint32, x, y uint32) world.Object {
+	return world.Object{
+		Kind: world.ObjectKindSuperChest, ID: objectID, UnitID: unitID,
+		Position: world.Position{X: x, Y: y}, AreaKnown: true, AreaID: uint32(world.LowerKurast),
+	}
+}
+
+func mapCacheRackObject(unitID uint32, x, y uint32) world.Object {
+	return world.Object{
+		Kind: world.ObjectKindRack, ID: world.ArmorStand1ID, UnitID: unitID,
+		Position: world.Position{X: x, Y: y}, AreaKnown: true, AreaID: uint32(world.LowerKurast),
+	}
+}
+
 func TestMapCacheStorePersistsAnchorsPerMapBinding(t *testing.T) {
 	cfg := mapCacheTestConfig(t)
 	store := mapCacheTestStore(t, cfg)
@@ -138,6 +152,77 @@ func mustLoadMapCache(t *testing.T, path string) MapCacheManifest {
 		t.Fatal(err)
 	}
 	return manifest
+}
+
+// Der Cache merkt nur die vom Sweep freigegebenen Supertruhen und Lagerfeuer.
+// Gewöhnliche Truhen derselben Objektklasse und Gestelle werden im Camp bedient,
+// bilden aber keinen Anker; dieselbe Kachel zählt einmal, auch wenn sie unter
+// beiden Supertruhen-Klassen gelesen wird.
+func TestMapCacheLearnsOnlyConfirmedSuperChestsAndCamps(t *testing.T) {
+	cfg := mapCacheTestConfig(t)
+	store := mapCacheTestStore(t, cfg)
+	state := mapCacheTestState(42, world.LowerKurast)
+	state.Objects = append(state.Objects,
+		mapCacheWaypointObject(5000, 3000),
+		world.Object{Kind: world.ObjectKindCampFire, ID: world.CampFireID, UnitID: 900, Position: world.Position{X: 5200, Y: 3200}},
+		mapCacheSuperChestObject(901, world.JungleChest2ID, 5400, 3000),
+		// 181 neben der Hütte: als Paar freigegeben und damit Anker.
+		mapCacheSuperChestObject(902, world.JungleChestID, 5420, 3000),
+		// Dieselbe Kachel unter der anderen Klasse darf keinen zweiten Anker bilden.
+		mapCacheSuperChestObject(903, world.JungleChestID, 5400, 3000),
+		// 181 ohne Gestell in Reichweite: gewöhnliche Truhe, kein Anker.
+		mapCacheSuperChestObject(904, world.JungleChestID, 7000, 3000),
+		mapCacheSuperChestObject(905, world.JungleChest2ID, 7030, 2960),
+		mapCacheRackObject(906, 7040, 2950),
+	)
+
+	store.LearnAnchors(state)
+	anchors := store.Anchors(state)
+	wanted := []world.Position{{X: 5200, Y: 3200}, {X: 5400, Y: 3000}, {X: 5420, Y: 3000}, {X: 7030, Y: 2960}}
+	if len(anchors) != len(wanted) {
+		t.Fatalf("learned anchors = %+v, want %+v", anchors, wanted)
+	}
+	for _, want := range wanted {
+		found := false
+		for _, anchor := range anchors {
+			if anchor.Position == want {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("anchor %+v missing in %+v", want, anchors)
+		}
+	}
+	for _, anchor := range anchors {
+		if anchor.Position == (world.Position{X: 7000, Y: 3000}) || anchor.Position == (world.Position{X: 7040, Y: 2950}) {
+			t.Fatalf("ordinary chest or rack became an anchor: %+v", anchor)
+		}
+	}
+}
+
+// Schema 3 merkte jede Truhe der Supertruhen-Klassen. Das Laden verwirft diese
+// Sweep-Anker samt Tour und behält Stadt-NPCs und Layout-Bindung.
+func TestMapCacheDropsUnconfirmedSweepAnchorsFromSchema3(t *testing.T) {
+	cfg := mapCacheTestConfig(t)
+	store := mapCacheTestStore(t, cfg)
+	legacy := []byte("schema_version: 3\nmaps:\n  - character: MrBones\n    difficulty: nightmare\n    game_version: \"\"\n    map_seed: 42\n    area_id: 79\n    layout_anchors:\n      - o:237:5000,3000\n    anchors:\n      - {kind: super_chest, object_id: 183, x: 5400, y: 3000}\n      - {kind: camp_fire, object_id: 435, x: 5200, y: 3200}\n      - {kind: npc, object_id: 255, x: 5128, y: 5091}\n    tour:\n      - {x: 5400, y: 3000}\n")
+	if err := os.WriteFile(store.path, legacy, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	manifest := mustLoadMapCache(t, store.path)
+	if manifest.SchemaVersion != mapCacheSchemaVersion {
+		t.Fatalf("schema = %d, want %d", manifest.SchemaVersion, mapCacheSchemaVersion)
+	}
+	seed := uint32(42)
+	anchors := manifest.AnchorsOf("MrBones", "nightmare", "", &seed, world.LowerKurast)
+	if len(anchors) != 1 || anchors[0].Kind != tasks.MapAnchorNPC {
+		t.Fatalf("schema-3 anchors = %+v, want only the town NPC", anchors)
+	}
+	if len(manifest.Maps) != 1 || len(manifest.Maps[0].Tour) != 0 || len(manifest.Maps[0].LayoutAnchors) != 1 {
+		t.Fatalf("schema-3 map = %+v, want tour dropped and layout kept", manifest.Maps)
+	}
 }
 
 // Ein neu erzeugtes Layout unter derselben Seed-Kennung darf den Cache nicht

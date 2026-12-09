@@ -169,6 +169,14 @@ func hutEligibleSuperChests(objects []world.Object) []world.Object {
 	return selected
 }
 
+// EligibleSuperChests liefert die Supertruhen, die der Sweep als Hüttenziel
+// akzeptiert. Die Karten-Cache-Lernung nutzt dieselbe Freigabe: Gewöhnliche
+// Truhen derselben Objektklasse werden im Camp geöffnet, dürfen aber keinen
+// Anker bilden, sonst wandert die Anflugroute mit jedem Lauf weiter.
+func EligibleSuperChests(objects []world.Object) []world.Object {
+	return hutEligibleSuperChests(objects)
+}
+
 func eligibleUnitIDs(chests []world.Object) map[uint32]bool {
 	ids := make(map[uint32]bool, len(chests))
 	for _, chest := range chests {
