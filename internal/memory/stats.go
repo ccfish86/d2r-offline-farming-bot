@@ -198,6 +198,35 @@ func parseGoldStats(r *Reader, listHeader uintptr, off StatOffsets) (GoldStats, 
 	return result, nil
 }
 
+// goldStatsFromLists liest Gold bevorzugt aus der Base-Liste und fällt nur dann
+// auf die Active-Liste zurück, wenn die Base-Liste keinen getragenen Goldbetrag
+// liefert. Gold ist ein Base-Stat: Wählt die Vital-Auswertung die Active-Liste,
+// fehlt der Eintrag dort und der Snapshot meldete bisher fälschlich
+// `CarriedKnown=false`, obwohl die Figur Gold trägt. Ein Goldbetrag aus der
+// Active-Liste bleibt ein gültiger Nachweis; fehlt er in beiden Listen, bleibt
+// das Ergebnis bewusst unbekannt statt einen Betrag zu erfinden.
+func goldStatsFromLists(r *Reader, baseHeader, activeHeader uintptr, off StatOffsets) (GoldStats, error) {
+	base, baseErr := parseGoldStats(r, baseHeader, off)
+	if baseErr == nil && base.CarriedKnown {
+		return base, nil
+	}
+	active, activeErr := parseGoldStats(r, activeHeader, off)
+	if activeErr == nil && active.CarriedKnown {
+		return active, nil
+	}
+	if baseErr != nil && activeErr != nil {
+		return GoldStats{}, fmt.Errorf("base gold stats at %#x: %v; active gold stats at %#x: %w", baseHeader, baseErr, activeHeader, activeErr)
+	}
+	if baseErr != nil {
+		return GoldStats{}, baseErr
+	}
+	if activeErr != nil {
+		return GoldStats{}, activeErr
+	}
+	// Beide Listen sind lesbar, führen aber keinen Gold-Eintrag.
+	return base, nil
+}
+
 // scaleVitalStat applies d2go decoding for Life/Mana stats (value >> 8).
 func scaleVitalStat(id uint16, raw int32) uint32 {
 	switch id {

@@ -51,6 +51,24 @@ func TestFindSuperUniqueAnyNPCID(t *testing.T) {
 	}
 }
 
+func TestFindCainAcceptsTownVariant(t *testing.T) {
+	state := State{
+		Valid:  true,
+		Player: Player{Position: Position{X: 0, Y: 0}},
+		Monsters: []Monster{
+			{NPCID: Ormus, UnitID: 5, Position: Position{X: 1, Y: 0}},
+			{NPCID: CainAct3, UnitID: 7, Position: Position{X: 20, Y: 0}},
+		},
+	}
+	got, ok := state.FindCain()
+	if !ok || got.UnitID != 7 || got.NPCID != CainAct3 {
+		t.Fatalf("FindCain() = %+v, ok=%v; want the cain3 variant", got, ok)
+	}
+	if name := LookupNPCName(CainAct3); name != "Deckard Cain" {
+		t.Fatalf("LookupNPCName(cain3) = %q", name)
+	}
+}
+
 func TestNearestObjectWaypoint(t *testing.T) {
 	state := State{
 		Valid:  true,

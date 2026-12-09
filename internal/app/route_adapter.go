@@ -234,6 +234,25 @@ func (a *routePlaybackAdapter) Tick(ctx context.Context, state world.State) (boo
 	_, skippedBefore, hadSkippedBefore := a.player.LastSkippedPoint()
 	done, err := a.player.Tick(ctx, state)
 	if err != nil {
+		// Der Sentinel-Code allein genügt dem Operator nicht: Punktindex,
+		// Driftdistanz und Korrekturzahl zeigen, ob die Route selbst unpassierbar
+		// wurde oder ob Kampf und Loot den Charakter aus dem Korridor gezogen
+		// haben. `Progress` liest nur den Snapshot und verändert weder Player noch
+		// Navigator, deshalb bleibt die Momentaufnahme vor dem Abbruch gültig.
+		progress, _ := a.player.Progress(state)
+		a.log.Warn("run route playback failed",
+			"route_id", a.route.ID,
+			"segment_id", a.player.Segment().ID,
+			"area_id", state.Area.ID,
+			"point_index", progress.PointIndex,
+			"target_x", progress.MovementTarget.X,
+			"target_y", progress.MovementTarget.Y,
+			"drift_tiles", progress.DriftTiles,
+			"local_recovery_attempts", progress.LocalRecoveryAttempts,
+			"player_x", state.Player.Position.X,
+			"player_y", state.Player.Position.Y,
+			"error", err,
+		)
 		_ = a.emit(telemetry.Event{Event: telemetry.RoutePlaybackFailed, RouteID: a.route.ID, SegmentID: a.player.Segment().ID, Reason: routePlaybackReason(err)})
 		return false, err
 	}

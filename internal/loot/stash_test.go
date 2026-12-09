@@ -27,7 +27,7 @@ func TestStashFlawlessRubyLogBaselineThreeUnchangedAttempts(t *testing.T) {
 	in := &stashInputMock{window: input.WindowInfo{ClientWidth: 1280, ClientHeight: 720}}
 	e, err := NewStashExecutor(log, NewFilter(log, lock, pickit), in, StashConfig{
 		MaxRetries: 3, VerifyTimeout: 1500 * time.Millisecond, CloseTimeout: time.Second,
-		InventoryLeft: 847, InventoryTop: 369, InventoryCellW: 33, InventoryCellH: 33,
+		Geometry: testInventoryGeometrySet(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -133,7 +133,7 @@ func stashTestExecutor(t *testing.T, cells [][]int) (*StashExecutor, *stashInput
 	in := &stashInputMock{window: input.WindowInfo{ClientWidth: 1280, ClientHeight: 720}}
 	executor, err := NewStashExecutor(testLogger(), NewFilter(testLogger(), lock, pickit), in, StashConfig{
 		MaxRetries: 2, VerifyTimeout: time.Second, CloseTimeout: time.Second,
-		InventoryLeft: 847, InventoryTop: 369, InventoryCellW: 33, InventoryCellH: 33,
+		Geometry: testInventoryGeometrySet(),
 	})
 	if err != nil {
 		t.Fatal(err)

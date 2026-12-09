@@ -1,12 +1,12 @@
 package loot
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/input"
-	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
@@ -32,18 +32,17 @@ type InventoryDropInput interface {
 	PressKey(key string) error
 }
 
-// InventoryDropConfig reuses the configured personal-inventory geometry.
+// InventoryDropConfig reuses the resolution-bound personal-inventory geometry.
 type InventoryDropConfig struct {
-	InventoryLeft  int
-	InventoryTop   int
-	InventoryCellW int
-	InventoryCellH int
+	// Geometry bindet die Inventargeometrie an exakte Client-Größen. Eine live
+	// gemessene Größe ohne Eintrag wird vor jedem Input fail-closed abgelehnt.
+	Geometry InventoryGeometrySet
 }
 
-// Validate rejects inventory geometry that would click outside the known grid.
+// Validate rejects inventory geometry that could click outside the known grid.
 func (c InventoryDropConfig) Validate() error {
-	if c.InventoryLeft < 0 || c.InventoryTop < 0 || c.InventoryCellW <= 0 || c.InventoryCellH <= 0 {
-		return fmt.Errorf("inventory drop geometry is invalid")
+	if err := c.Geometry.Validate(); err != nil {
+		return fmt.Errorf("inventory drop %w", err)
 	}
 	return nil
 }
@@ -72,6 +71,7 @@ type InventoryDrop struct {
 	dropped        int
 	openSent       bool
 	closeSent      bool
+	resolved       ResolvedInventoryGeometry
 }
 
 // NewInventoryDrop creates the resettable personal-inventory dropper.
@@ -100,6 +100,7 @@ func (d *InventoryDrop) Reset() {
 	d.dropped = 0
 	d.openSent = false
 	d.closeSent = false
+	d.resolved = ResolvedInventoryGeometry{}
 }
 
 // Drop arms one bounded drop batch. Ein bereits laufender Batch muss zuerst
@@ -146,9 +147,15 @@ func (d *InventoryDrop) Tick(state world.State, now time.Time) InventoryDropResu
 	if d.stageStartedAt.IsZero() {
 		d.stageStartedAt = now
 	}
-	if win, ok := d.input.Window(); !ok || !screen.IsSupported(win.ClientWidth, win.ClientHeight) {
-		return d.fail("drop_unsupported_resolution")
+	win, bound := d.input.Window()
+	resolved, reason := d.cfg.Geometry.ResolveForWindow(win, bound)
+	if reason != "" {
+		d.log.Warn("drop_unsupported_resolution", "reason", reason, "window_bound", bound,
+			"client_width", win.ClientWidth, "client_height", win.ClientHeight,
+			"configured_resolutions", geometryKeysText(d.cfg.Geometry.Keys()))
+		return d.fail(reason)
 	}
+	d.resolved = resolved
 	switch d.stage {
 	case inventoryDropOpen:
 		return d.tickOpen(state, now)
@@ -200,7 +207,7 @@ func (d *InventoryDrop) tickAim(state world.State, now time.Time) InventoryDropR
 		return d.fail("drop_aim_timeout")
 	}
 	if err := d.moveInventoryItem(item); err != nil {
-		return d.fail("drop_move_failed")
+		return d.fail(dropMoveReason(err))
 	}
 	d.boundUnitID = item.UnitID
 	d.log.Info("Inventar-Item zum Ablegen anvisiert", "unit_id", item.UnitID, "code", item.Code, "grid_x", item.GridX, "grid_y", item.GridY)
@@ -223,7 +230,7 @@ func (d *InventoryDrop) tickDrop(state world.State, now time.Time) InventoryDrop
 	// Der Hover des Inventar-Items ist nicht zuverlässig lesbar. Wie beim
 	// Verkauf entscheidet deshalb die erneut geprüfte Zelle, nicht ein Hover.
 	if err := d.moveInventoryItem(item); err != nil {
-		return d.fail("drop_move_failed")
+		return d.fail(dropMoveReason(err))
 	}
 	if err := d.input.ClickWithModifier("ctrl", input.MouseLeft); err != nil {
 		return d.fail("drop_ctrl_click_failed")
@@ -289,10 +296,27 @@ func (d *InventoryDrop) boundInventoryItem(state world.State, unitID uint32) (wo
 	return item, true
 }
 
+// moveInventoryItem zielt auf den Zellmittelpunkt der aufgelösten Geometrie.
+// Liegt der Mittelpunkt außerhalb des live gemessenen Clients, wird keine
+// Eingabe gesendet und [errInventoryCellOutsideClient] zurückgegeben.
 func (d *InventoryDrop) moveInventoryItem(item world.Item) error {
-	x := d.cfg.InventoryLeft + item.GridX*d.cfg.InventoryCellW + d.cfg.InventoryCellW/2
-	y := d.cfg.InventoryTop + item.GridY*d.cfg.InventoryCellH + d.cfg.InventoryCellH/2
+	if !d.resolved.Geometry.CellInside(d.resolved.Window, item.GridX, item.GridY) {
+		x, y := d.resolved.Geometry.CellCenter(item.GridX, item.GridY)
+		d.log.Warn("drop_inventory_cell_outside_client", "unit_id", item.UnitID, "code", item.Code,
+			"grid_x", item.GridX, "grid_y", item.GridY, "client_x", x, "client_y", y,
+			"client_width", d.resolved.Window.ClientWidth, "client_height", d.resolved.Window.ClientHeight)
+		return errInventoryCellOutsideClient
+	}
+	x, y := d.resolved.Geometry.CellCenter(item.GridX, item.GridY)
 	return d.input.MoveTo(x, y)
+}
+
+// dropMoveReason übersetzt einen Ziel-Fehler in den terminalen Grund.
+func dropMoveReason(err error) string {
+	if errors.Is(err, errInventoryCellOutsideClient) {
+		return ReasonInventoryGeometryOutsideClient
+	}
+	return "drop_move_failed"
 }
 
 func (d *InventoryDrop) advance(stage inventoryDropStage, now time.Time, generation uint64) {

@@ -75,6 +75,18 @@ describe("semantische Presenter", () => {
     expect(presentHistoryReason("boss_combat_no_progress", i18n.t)).toBe("Der Hammerdin-Kampf erzielte innerhalb des Sicherheitsfensters keinen bestätigten Fortschritt; die Ausführung kehrt kontrolliert nach Akt 1 zurück und startet neu.");
   });
 
+  it("übersetzt den fehlenden Hover und die fehlenden Kalibrierungen", async () => {
+    const codes = ["hover_not_found", "unsupported_resolution", "inventory_geometry_unavailable", "cow_transmute_geometry_unavailable", "pre_start_exit_failed"] as const;
+    for (const code of codes) {
+      expect(presentHistoryReason(code, i18n.t)).not.toContain(code);
+      expect(presentHistoryReason(code, i18n.t)).not.toMatch(/Unbekannt|Unknown|{{/);
+    }
+    expect(presentProblem({ code: "hover_not_found" }, i18n.t)).toBe("Das Ziel konnte nicht sicher angeklickt werden; die Maus hat die Einheit nie bestätigt.");
+    expect(presentHistoryReason("hover_not_found", i18n.t)).toBe("Das Ziel konnte nicht sicher angeklickt werden; die Maus hat die Einheit nie bestätigt.");
+    await changeAppLanguage("en");
+    expect(presentHistoryReason("hover_not_found", i18n.t)).toBe("The target could not be clicked safely; the mouse never confirmed the unit.");
+  });
+
   it("übersetzt den Cow-Akara-Abbruch in Session-Dialog und Historie", async () => {
     expect(presentProblem({ code: "cow_akara_interaction_failed" }, i18n.t)).toBe("Akara war zu weit entfernt, um das Rezeptbuch zu kaufen.");
     expect(presentHistoryReason("cow_akara_interaction_failed", i18n.t)).toBe("Akara war zu weit entfernt, um das Rezeptbuch zu kaufen.");

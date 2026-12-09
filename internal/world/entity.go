@@ -92,6 +92,28 @@ func (s State) FindNPC(npcID uint32) (Monster, bool) {
 	return best, found
 }
 
+// FindCain returns the nearest enumerated Cain, regardless of which monstats
+// variant the current town spawned. Die Akt-3-Startidentifikation darf nicht an
+// der Stadt-Variante scheitern.
+func (s State) FindCain() (Monster, bool) {
+	if !s.Valid {
+		return Monster{}, false
+	}
+	var best Monster
+	bestDistance := 0.0
+	found := false
+	for _, monster := range s.Monsters {
+		if !IsCainNPCID(monster.NPCID) {
+			continue
+		}
+		distance := distanceSquared(s.Player.Position, monster.Position)
+		if !found || distance < bestDistance {
+			best, bestDistance, found = monster, distance, true
+		}
+	}
+	return best, found
+}
+
 // FindMonsterByUnitID returns the currently enumerated monster with unitID.
 func (s State) FindMonsterByUnitID(unitID uint32) (Monster, bool) {
 	for _, monster := range s.Monsters {

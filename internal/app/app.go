@@ -302,11 +302,19 @@ func New(cfg *config.Config, opts Options) (rt *Runtime, err error) {
 	lootFilter := loot.NewFilter(log, inventoryLock, pickit)
 	townPreparation.setItemPolicies(lootFilter, cfg.Loot.Stash)
 	townStartAdapter.setItemPolicies(lootFilter, cfg.Loot.Stash)
+	// Karten-Cache: Supertruhen, Lagerfeuer und Stadt-NPCs je Seed. Lower Kurast
+	// fliegt ab dem zweiten Lauf die gemerkten Anker an, statt die aufgezeichnete
+	// Route abzuspielen. Die Datei wird erst beim ersten Zugriff gelesen; eine
+	// fehlende Datei bleibt der Leerzustand.
+	mapCache, err := NewMapCacheStore(cfg, log)
+	if err != nil {
+		return nil, fmt.Errorf("map cache: %w", err)
+	}
 	// Akt-3-Startidentifikation: Cain direkt nach dem Stadt-Wegpunkt, danach
 	// werden nur ausdrückliche Verkaufstreffer abgelegt. Die Passage ist
 	// optional: Eine ungültige Inventar-Geometrie darf den Core-Start nie
 	// blockieren, sie deaktiviert nur die Identifikation.
-	townIntake, intakeErr := newTownIntakeAdapter(log, inputCtrl, pathingCfg, cfg.Town.EntryIntake, cfg.Loot.Stash, lootFilter)
+	townIntake, intakeErr := newTownIntakeAdapter(log, inputCtrl, pathingCfg, cfg.Town.EntryIntake, cfg.Loot.Stash, lootFilter, mapCache)
 	if intakeErr != nil {
 		log.Warn("Startidentifikation in Akt 3 bleibt deaktiviert", "error", intakeErr)
 		townIntake = nil
@@ -348,16 +356,9 @@ func New(cfg *config.Config, opts Options) (rt *Runtime, err error) {
 	}
 	chestOperate := newChestOperateAdapter(log, inputCtrl, pathingCfg, telekinesis)
 	corpseRecover := newCorpseRecoverAdapter(log, inputCtrl, pathingCfg)
-	// Lower Kurast fliegt ab dem zweiten Lauf die gemerkten Lagerfeuer an,
-	// statt die aufgezeichnete Route abzuspielen. Die Landmark-Datei wird erst
-	// beim ersten Zugriff gelesen; eine fehlende Datei bleibt der Leerzustand.
-	campfireLandmarks, err := NewCampfireLandmarkStore(cfg, log)
-	if err != nil {
-		return nil, fmt.Errorf("campfire landmarks: %w", err)
-	}
 	taskDeps := tasks.Deps{
 		Input: inputCtrl, Pathing: nav, Waypoint: runWaypoints, Portal: townPortals, TownWalk: layoutTownWalker,
-		Stash: personalStash, Combat: combat, Actions: runActions, Loot: lootActions, Compaction: storageCompaction, Route: routePlayback, RouteClear: profileExecutor, TownEgress: townEgress, Profile: profileActions, Town: townPreparation, Cow: cowSetup, CowRecipe: cowRecipe, Chest: chestOperate, Corpse: corpseRecover, Campfires: campfireLandmarks,
+		Stash: personalStash, Combat: combat, Actions: runActions, Loot: lootActions, Compaction: storageCompaction, Route: routePlayback, RouteClear: profileExecutor, TownEgress: townEgress, Profile: profileActions, Town: townPreparation, Cow: cowSetup, CowRecipe: cowRecipe, Chest: chestOperate, Corpse: corpseRecover, Anchors: mapCache,
 	}
 	// Do not assign a nil *telemetry.Recorder to the interface: that would make
 	// the interface non-nil and turn the first fail-closed pipeline event into a

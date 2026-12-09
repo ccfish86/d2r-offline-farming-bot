@@ -1,6 +1,7 @@
 package loot
 
 import (
+	"image"
 	"log/slog"
 	"testing"
 	"time"
@@ -191,7 +192,7 @@ func newCowRecipeTestExecutor(t *testing.T) (*CowPortalRecipe, *cowRecipeInputMo
 	executor, err := NewCowPortalRecipe(slog.Default(), in, CowPortalRecipeConfig{
 		CubeOpenTimeout: 3 * time.Second, TransferTimeout: 2 * time.Second, ResultTimeout: 5 * time.Second,
 		PortalTimeout: 8 * time.Second, CloseTimeout: 3 * time.Second, EntryTimeout: 15 * time.Second,
-		InventoryLeft: 847, InventoryTop: 369, InventoryCellW: 33, InventoryCellH: 33, TransmuteX: 270, TransmuteY: 411,
+		Geometry: testInventoryGeometrySet(), Transmute: map[image.Point]image.Point{image.Pt(1280, 720): {X: 270, Y: 411}},
 	})
 	if err != nil {
 		t.Fatal(err)

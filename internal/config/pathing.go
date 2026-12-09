@@ -16,6 +16,13 @@ const pathingMaxPreferredOffsetPixels = 128
 // past the visible sprite and fail every hover confirmation.
 const pathingMaxTelekinesisDistanceTiles = 40
 
+// pathingMaxAnchorSweepPhases und pathingMaxAnchorSweepTiles spiegeln die
+// Grenzen aus internal/pathing, damit ein Tippfehler schon beim Laden auffällt.
+const (
+	pathingMaxAnchorSweepPhases = 4
+	pathingMaxAnchorSweepTiles  = 8
+)
+
 // PathingConfig holds YAML tuning for the teleport navigator (`pathing:`).
 // Zero/absent values fall back to Phase-4.3 defaults in applyDefaults.
 type PathingConfig struct {
@@ -47,6 +54,10 @@ type PathingClickConfig struct {
 	MaxHoverAttempts  int     `yaml:"max_hover_attempts"`
 	SpiralStep        float64 `yaml:"spiral_step"`
 	AnchorOffsetTiles float64 `yaml:"anchor_offset_tiles"`
+	// AnchorOffsetTilesSweep sind zusätzliche Anker-Versätze für object-Ziele.
+	// Jeder Eintrag erhält nach der erschöpften Hauptphase eine eigene
+	// Probe-Runde; die Liste ist bewusst kurz und begrenzt.
+	AnchorOffsetTilesSweep []float64 `yaml:"anchor_offset_tiles_sweep"`
 	// PreferredOffsets are calibrated hover probes in reference pixels at
 	// 1280 px client width; the click loop scales them with the live client
 	// width. Values come from `offset_ref_x`/`offset_ref_y` of a confirmed
@@ -148,6 +159,14 @@ func (c *PathingConfig) validate() error {
 			return fmt.Errorf("pathing.click.preferred_offsets entries must stay within ±%d reference pixels", pathingMaxPreferredOffsetPixels)
 		}
 	}
+	if len(c.Click.AnchorOffsetTilesSweep) > pathingMaxAnchorSweepPhases {
+		return fmt.Errorf("pathing.click.anchor_offset_tiles_sweep must not exceed %d entries", pathingMaxAnchorSweepPhases)
+	}
+	for _, tiles := range c.Click.AnchorOffsetTilesSweep {
+		if tiles < 0 || tiles > pathingMaxAnchorSweepTiles {
+			return fmt.Errorf("pathing.click.anchor_offset_tiles_sweep entries must stay within 0..%d tiles", pathingMaxAnchorSweepTiles)
+		}
+	}
 	if c.Chest.TelekinesisDistanceTiles > pathingMaxTelekinesisDistanceTiles {
 		return fmt.Errorf("pathing.chest.telekinesis_distance_tiles must be <= %g", float64(pathingMaxTelekinesisDistanceTiles))
 	}
@@ -223,6 +242,9 @@ func (c *PathingConfig) applyDefaults() {
 	}
 	if c.Click.AnchorOffsetTiles == 0 {
 		c.Click.AnchorOffsetTiles = 2
+	}
+	if len(c.Click.AnchorOffsetTilesSweep) == 0 {
+		c.Click.AnchorOffsetTilesSweep = []float64{0, 4}
 	}
 	if c.Chest.TelekinesisDistanceTiles == 0 {
 		c.Chest.TelekinesisDistanceTiles = 18

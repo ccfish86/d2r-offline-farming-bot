@@ -35,12 +35,8 @@ func newCowPortalRecipeAdapter(log *slog.Logger, controller inputController, pat
 		PortalTimeout:   time.Duration(cfg.CowPortalRecipe.PortalTimeoutMs) * time.Millisecond,
 		CloseTimeout:    time.Duration(cfg.CowPortalRecipe.CloseTimeoutMs) * time.Millisecond,
 		EntryTimeout:    time.Duration(cfg.CowPortalRecipe.EntryTimeoutMs) * time.Millisecond,
-		InventoryLeft:   cfg.Stash.InventoryLeft,
-		InventoryTop:    cfg.Stash.InventoryTop,
-		InventoryCellW:  cfg.Stash.InventoryCellW,
-		InventoryCellH:  cfg.Stash.InventoryCellH,
-		TransmuteX:      cfg.CowPortalRecipe.TransmuteX,
-		TransmuteY:      cfg.CowPortalRecipe.TransmuteY,
+		Geometry:        inventoryGeometrySet(cfg.Stash),
+		Transmute:       transmutePointSet(cfg.CowPortalRecipe),
 	})
 	if err != nil {
 		return nil, err

@@ -89,8 +89,7 @@ func newCowSetupAdapterWithProfile(log *slog.Logger, controller townPreparationC
 	}
 	if cfg != nil {
 		leftover, err := loot.NewCowLeftoverLegDrop(log, leftoverLegController{controller: controller}, loot.CowLeftoverLegConfig{
-			InventoryLeft: cfg.Loot.Stash.InventoryLeft, InventoryTop: cfg.Loot.Stash.InventoryTop,
-			InventoryCellW: cfg.Loot.Stash.InventoryCellW, InventoryCellH: cfg.Loot.Stash.InventoryCellH,
+			Geometry: inventoryGeometrySet(cfg.Loot.Stash),
 		})
 		if err != nil {
 			return nil, err

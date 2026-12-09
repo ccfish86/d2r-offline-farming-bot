@@ -65,6 +65,11 @@ type WaypointActions struct {
 	approachMoveAt     time.Time
 	approachProgressAt time.Time
 	approachPos        world.Position
+	// hoverRecoveries zählt die begrenzten Neuversuche nach einem fehlenden
+	// Hover. closeIn hält den engeren Zielabstand, bis der Klick erneut
+	// versucht wurde.
+	hoverRecoveries int
+	closeIn         bool
 	// menuRequestedAt is set by our hover-confirmed waypoint object click.
 	// SelectWaypointTarget must not trust sticky WaypointOpen alone: on this
 	// build the bit can stay true while the panel is still closed, and UI
@@ -75,6 +80,15 @@ type WaypointActions struct {
 }
 
 const waypointMenuOpenSettle = 500 * time.Millisecond
+
+// waypointHoverRecoveryAttempts und waypointCloseInTiles begrenzen die
+// Erholung nach einem fehlenden Hover auf dem Stadt-Wegpunkt. Der Bot läuft
+// dabei näher heran und versucht den Klick erneut; erst danach endet der
+// Schritt wie bisher als hover_not_found.
+const (
+	waypointHoverRecoveryAttempts = 2
+	waypointCloseInTiles          = 4
+)
 
 // NewWaypointActions wires waypoint actions to input and pathing config.
 func NewWaypointActions(log *slog.Logger, in InputDriver, cfg Config) *WaypointActions {
@@ -113,6 +127,8 @@ func (w *WaypointActions) Reset() {
 	w.menuSettlePos = world.Position{}
 	w.menuSettleSince = time.Time{}
 	w.casterMissed = false
+	w.hoverRecoveries = 0
+	w.closeIn = false
 	w.resetApproach()
 }
 
@@ -158,11 +174,17 @@ func (w *WaypointActions) TickTownWaypoint(ctx context.Context, state world.Stat
 	// Zauberreichweite öffnet stattdessen der Fernöffner den Wegpunkt, ohne
 	// dass der Charakter weiterlaufen muss.
 	distance := world.Distance(state.Player.Position, obj.Position)
+	// Nach einem fehlenden Hover bleibt der engere Zielabstand aktiv, bis der
+	// Klick erneut versucht wurde. Sonst würde der Bot sofort wieder aus der
+	// alten Distanz proben und den nächsten Neuversuch verbrauchen.
+	if w.closeIn && distance > waypointCloseInTiles {
+		return w.tickApproach(state, obj, waypointCloseInTiles)
+	}
 	if distance > w.cfg.Waypoint.MaxClickDistance {
 		if w.castable(distance) {
 			return w.tickCast(state, obj, distance)
 		}
-		return w.tickApproach(state, obj)
+		return w.tickApproach(state, obj, w.cfg.Waypoint.MaxClickDistance)
 	}
 	// Force Move trägt nach; ein Klick während der Bewegung kann verschluckt
 	// werden, obwohl der Hover stimmt. Gilt nur nach einem eigenen Anlauf.
@@ -188,15 +210,40 @@ func (w *WaypointActions) TickTownWaypoint(ctx context.Context, state world.Stat
 		return WaypointActionResult{Status: WaypointActionPending}
 	case ClickHit:
 		w.noteMenuRequested(now, state.Player.Position)
+		w.hoverRecoveries = 0
+		w.closeIn = false
 		w.resetApproach()
 		return WaypointActionResult{Status: WaypointActionClicked, Done: true}
 	case ClickTooFar:
+		w.hoverRecoveries = 0
+		w.closeIn = false
 		return WaypointActionResult{Status: WaypointActionTooFar, Reason: string(WaypointActionTooFar), Done: true}
 	case ClickHoverNotFound:
-		return WaypointActionResult{Status: WaypointActionHoverNotFound, Reason: string(WaypointActionHoverNotFound), Done: true}
+		if w.hoverRecoveries >= waypointHoverRecoveryAttempts {
+			w.hoverRecoveries = 0
+			w.closeIn = false
+			return WaypointActionResult{Status: WaypointActionHoverNotFound, Reason: string(WaypointActionHoverNotFound), Done: true}
+		}
+		w.hoverRecoveries++
+		w.closeIn = true
+		w.clicker.Reset()
+		w.resetApproach()
+		w.log.Warn("town waypoint hover recovery",
+			"unit_id", obj.UnitID,
+			"recovery", w.hoverRecoveries,
+			"max_recoveries", waypointHoverRecoveryAttempts,
+			"distance", distance,
+			"close_in_tiles", waypointCloseInTiles,
+			"total_probes", res.Attempt,
+		)
+		return w.tickApproach(state, obj, waypointCloseInTiles)
 	case ClickProjectionFailed:
+		w.hoverRecoveries = 0
+		w.closeIn = false
 		return WaypointActionResult{Status: WaypointActionProjectionFailed, Reason: string(WaypointActionProjectionFailed), Done: true}
 	default:
+		w.hoverRecoveries = 0
+		w.closeIn = false
 		return WaypointActionResult{Status: WaypointActionInputError, Reason: string(res.Status), Done: true}
 	}
 }
@@ -265,11 +312,15 @@ func (w *WaypointActions) tickCast(state world.State, obj world.Object, distance
 // Hover-Click wieder im erlaubten Radius liegt. Nach dem Truhen-Besuch steht
 // der Charakter in Akt 2–5 am anderen Ende des Stadtteils. Bleibt der
 // Fortschritt aus, scheitert der Schritt wie bei einem Klick außer Reichweite.
-func (w *WaypointActions) tickApproach(state world.State, obj world.Object) WaypointActionResult {
+// stopDistance ist der Zielabstand, bei dem das Anlaufen endet.
+func (w *WaypointActions) tickApproach(state world.State, obj world.Object, stopDistance float64) WaypointActionResult {
 	w.clicker.Reset()
 	now := state.At
 	if now.IsZero() {
 		now = time.Now()
+	}
+	if world.Distance(state.Player.Position, obj.Position) <= stopDistance {
+		return WaypointActionResult{Status: WaypointActionPending}
 	}
 	w.approachSettled(now, state.Player.Position)
 	if now.Sub(w.approachProgressAt) >= w.cfg.TownWalk.StuckTimeout {

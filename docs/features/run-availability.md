@@ -44,7 +44,7 @@ Seit Phase 20.2 bewertet der Cow-Run ein festes Routenset aus `leg_acquisition` 
 
 Seit Phase 12.1 stammt die Route-ID ausschließlich aus dem atomischen Assignment für `(character, run)`. Fehlende Zuordnung liefert `route_assignment_missing`; ein archivierter Eintrag blockiert Playback. Config, SessionPlan und Queue besitzen keinen globalen Farming-`route_id`-Fallback mehr.
 
-Lower Kurast ist die Ausnahme: Liegt in `routes.campfire_file` ein Feuer-Eintrag für Charakter, Schwierigkeit, Game-Version und optional Map-Seed in Area 79, gilt der Run auch ohne Assignment als `available` und `route.route_id` bleibt leer. Fehlt der Seed im Kontext, zählt jede gemerkte Karte des Charakters; zur Laufzeit fliegt dann `tickCampfireTravel` die gemerkten Feuer an, statt eine Route abzuspielen. Ohne gemerktes Feuer bleibt es beim bisherigen `route_assignment_missing`.
+Lower Kurast ist die Ausnahme: Liegt in `routes.campfire_file` (Karten-Cache, Schema 2) ein Anker für Charakter, Schwierigkeit, Game-Version und optional Map-Seed in Area 79, gilt der Run auch ohne Assignment als `available` und `route.route_id` bleibt leer. Fehlt der Seed im Kontext, zählt jede gemerkte Karte des Charakters; zur Laufzeit fliegt dann `tickAnchorTravel` die gemerkten Anker an, statt eine Route abzuspielen. Ohne gemerkten Anker bleibt es beim bisherigen `route_assignment_missing`.
 
 - `app.RunAvailabilityContext`: read-only Identitätsbeleg.
 - `app.RunsInspectReport`: Kontext plus geordnete `runs`.

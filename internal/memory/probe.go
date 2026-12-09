@@ -285,11 +285,7 @@ func (p *ProbeReader) Snapshot() Snapshot {
 		return invalidSnapshotWithUI(now, generation, phase, ReasonStatsUnavailable, ui)
 	}
 	vitals = p.normalizeVitalStats(playerPtr, vitals)
-	statsHeader := uintptr(statsListEx) + off.Unit.StatsListBase
-	if statsSource == "active" {
-		statsHeader = uintptr(statsListEx) + off.Unit.StatsListActive
-	}
-	gold, goldErr := parseGoldStats(p.reader, statsHeader, off.Stats)
+	gold, goldErr := goldStatsFromLists(p.reader, uintptr(statsListEx)+off.Unit.StatsListBase, uintptr(statsListEx)+off.Unit.StatsListActive, off.Stats)
 	if goldErr != nil {
 		p.reader.log.Debug("player gold stats unavailable", "stats_source", statsSource, "error", goldErr)
 	}

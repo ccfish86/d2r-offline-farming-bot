@@ -23,6 +23,12 @@ const (
 	// wenn die Gruppe weiterzieht.
 	lootThreatRetryDelay = 3 * time.Second
 	lootThreatRetryMax   = 2
+	// `chestLootRadiusTiles` begrenzt die Beutesuche nach einem geöffneten
+	// Kasten auf dessen Umgebung. Ohne diese Grenze zieht der Pickup das
+	// nächstgelegene Bodenstück des ganzen Areals nach: bei einem leeren
+	// Kasten steht der Charakter dann vor nichts und läuft trotzdem quer über
+	// die Karte.
+	chestLootRadiusTiles float64 = 10
 )
 
 // pickitActionKeep ist der Pickit-Aktionswert, für den ein blockierter
@@ -147,14 +153,23 @@ func (c *runPipeline) completeChestOpen(deps pipelineChestDeps, object world.Obj
 }
 
 func (c *runPipeline) completeUnknownModeAttempt(deps pipelineChestDeps, object world.Object) stepResult {
-	if err := c.markChestSkipped(deps, object, "chest_mode_unknown_unconfirmed"); err != nil {
+	// Mode cannot confirm the operate. The terminal UnitID set prevents a
+	// second click while the normal drop window still catches delayed evidence.
+	return c.completeUnconfirmedOpen(deps, object, "chest_mode_unknown_unconfirmed")
+}
+
+// completeUnconfirmedOpen legt ein geklicktes Objekt als bedient ab, ohne es
+// als geöffnet zu melden: Es liefert keinen lesbaren Mode oder ist nicht mehr
+// anhoverbar (leerer Kasten ohne Beute). Die UnitID bleibt terminal, damit
+// derselbe Behälter nicht erneut angeklickt wird; das Beute-Fenster startet
+// trotzdem, damit verzögerte Drops noch eingesammelt werden.
+func (c *runPipeline) completeUnconfirmedOpen(deps pipelineChestDeps, object world.Object, reason string) stepResult {
+	if err := c.markChestSkipped(deps, object, reason); err != nil {
 		return chestTelemetryFailed(err)
 	}
 	if deps.Chest != nil {
 		deps.Chest.Reset()
 	}
-	// Mode cannot confirm the operate. The terminal UnitID set prevents a
-	// second click while the normal drop window still catches delayed evidence.
 	c.beginChestObjectLoot()
 	return stepResult{}
 }
@@ -189,6 +204,13 @@ func (c *runPipeline) resetChestBlockerState() {
 }
 
 func (c *runPipeline) beginChestObjectLoot() {
+	// Der Anker hält die Position des geöffneten Objekts fest, bevor das Pinning
+	// verworfen wird. Der Pickup darf danach nur Beute aus diesem Umkreis
+	// einsammeln.
+	if c.chest.pin.UnitID != 0 {
+		c.chest.lootAnchor = c.chest.pin.Position
+		c.chest.lootAnchorSet = true
+	}
 	c.clearChestPin()
 	c.chest.phase = chestPhaseWaitDrops
 	c.chest.dropWaitTicks = 0
@@ -231,15 +253,19 @@ func (c *runPipeline) tickChestSweep(ctx context.Context, deps pipelineChestDeps
 	if handled {
 		return result
 	}
-	// Der aktuelle Camp ist abgearbeitet. Ein zweites Lagerfeuer steht meist
-	// außerhalb der Sichtweite; ohne diesen Sprung endet der Sweep, obwohl
-	// der nächste Camp noch gar nicht geöffnet wurde.
-	if res, moved := c.tickCampfireRelocate(deps, w, now); moved {
+	// Der aktuelle Camp ist abgearbeitet. Ein zweites Lagerfeuer oder die
+	// zweite Supertruhe steht meist außerhalb der Sichtweite; ohne diesen
+	// Sprung endet der Sweep, obwohl der nächste Anker noch gar nicht geöffnet
+	// wurde.
+	if res, moved := c.tickAnchorRelocate(deps, w, now); moved {
 		return res
 	}
 	if !c.chest.seenEligible && c.chest.openedSuperChests == 0 {
 		return stepResult{failed: true, reason: string(RunReasonChestSweepEmpty)}
 	}
+	// Erst ein vollständiger Sweep darf die Reihenfolge der Kartenanker
+	// ersetzen: Jeder Anker muss dafür mindestens einmal angelaufen sein.
+	c.learnAnchorTour(deps, w)
 	return stepResult{complete: true}
 }
 
@@ -427,6 +453,13 @@ func (c *runPipeline) tickChestClick(deps pipelineChestDeps, w world.State, now 
 		if c.startChestBlockerRecovery(deps, w, now, fresh) {
 			return stepResult{}
 		}
+		// Nach einem bestätigten Klick bedeutet ein Hover-Miss, dass der Körper
+		// nicht mehr anklickbar ist: Der Kasten ist geöffnet, hat aber keine
+		// Beute und keinen lesbaren Mode geliefert. Ein weiterer Anker-Sweep
+		// plus Annäherung ändert daran nichts und kostet mehrere Sekunden.
+		if c.chest.clicksOnPin > 0 {
+			return c.completeUnconfirmedOpen(deps, fresh, "chest_hover_after_click")
+		}
 		// Aus der Telekinese-Reichweite ist das Truhen-Sprite klein; ein
 		// Hover-Miss dort beweist kein unklickbares Objekt. Einmal näher
 		// heranfliegen und erneut tippen, statt die Truhe endgültig zu
@@ -508,6 +541,47 @@ func (c *runPipeline) startChestLootBlockerClear(deps pipelineChestDeps, w world
 	}
 	c.chest.clearResume = ""
 	return false
+}
+
+// startLootThreatClear bekämpft einmalig den Gegner, der einen Pickup
+// blockiert. Der Monster-Guard lehnt den Klick vor dem ersten Versuch ab;
+// ohne eigenen Clear bleibt eine bewachte Rune dauerhaft liegen. Der Clear
+// hängt an der Beute-Position, ist über [localThreatClear] begrenzt und läuft
+// einmal pro Gegenstand, damit aus dem Pickup kein offener Routenkampf wird.
+// Läufe mit `EvadeChestBlockers` umgehen damit nur den Truhen-Klick, nicht die
+// Beute.
+func (c *runPipeline) startLootThreatClear(deps pipelineChestDeps, w world.State, now time.Time, target LootTarget) bool {
+	if deps.RouteClear == nil || target.UnitID == 0 {
+		return false
+	}
+	if c.chest.clearAttempted == nil {
+		c.chest.clearAttempted = make(map[uint32]bool)
+	}
+	if c.chest.clearAttempted[target.UnitID] {
+		return false
+	}
+	preferred := uint32(0)
+	if w.Hover.IsHovered && w.Hover.UnitType == world.HoverUnitTypeMonster {
+		preferred = w.Hover.UnitID
+	}
+	blocker, found := selectLocalThreat(w, target.Position, preferred, chestBlockerRadiusTiles)
+	if !found {
+		return false
+	}
+	c.chest.clearAttempted[target.UnitID] = true
+	c.chest.blockerUnitID = blocker.UnitID
+	c.chest.clearResume = chestPhasePickup
+	// Der Pin trägt hier die Beute-UnitID, damit [finishChestBlockerClear] den
+	// Gegenstand aus der Skip-Liste des Loot-Adapters freigibt. Er zeigt auf
+	// eine Bodenkachel, nicht auf ein Objekt; der Clear überspringt die
+	// Objektsuche deshalb für `clearResume == chestPhasePickup`.
+	c.chest.pin = world.Object{UnitID: target.UnitID, Position: target.Position, Name: target.Name}
+	c.chest.phase = chestPhaseClearBlocker
+	c.chest.clear.start(target.Position, blocker.UnitID, now)
+	if deps.Chest != nil {
+		deps.Chest.Reset()
+	}
+	return true
 }
 
 func (c *runPipeline) tickChestBlockerClear(ctx context.Context, deps pipelineChestDeps, w world.State, now time.Time) stepResult {
@@ -685,6 +759,16 @@ func (c *runPipeline) tickChestSettle(deps pipelineChestDeps, w world.State) ste
 	return c.abandonChest(deps, c.chest.pin, "chest_open_unconfirmed")
 }
 
+// chestLootInRange meldet, ob ein Bodenkandidat zur Beute des zuletzt
+// geöffneten Objekts gehört. Ohne Anker (noch nichts geöffnet) bleibt die
+// Suche unverändert unbegrenzt.
+func (c *runPipeline) chestLootInRange(target LootTarget) bool {
+	if !c.chest.lootAnchorSet {
+		return true
+	}
+	return world.Distance(target.Position, c.chest.lootAnchor) <= chestLootRadiusTiles
+}
+
 func (c *runPipeline) tickChestWaitDrops(deps pipelineChestDeps, w world.State, now time.Time) stepResult {
 	if !w.Valid || w.Phase != world.GamePhaseInGame {
 		c.chest.dropWaitTicks = 0
@@ -713,6 +797,13 @@ func (c *runPipeline) tickChestPickup(deps pipelineChestDeps, w world.State, now
 	scan := deps.Loot.Scan(w)
 	if scan.TelemetryFailed {
 		return stepResult{failed: true, reason: "telemetry_failed"}
+	}
+	if scan.HasTarget && !c.chestLootInRange(scan.NextTarget) {
+		// Beute eines Kastens entsteht an dessen Position. Ein Kandidat außerhalb
+		// des Umkreises ist Streubeute früherer Kästen und gehört nicht zu diesem
+		// Objekt; der Sweep sammelt ihn beim nächsten Kasten oder gar nicht ein.
+		scan.HasTarget = false
+		scan.NextTarget = LootTarget{}
 	}
 	if scan.InventoryFull || !scan.HasTarget {
 		c.chest.lootNoTargetTicks++
@@ -782,11 +873,14 @@ func (c *runPipeline) tickChestLootPickup(deps pipelineChestDeps, w world.State,
 		return stepResult{}
 	case LootPickupMonsterNearby:
 		// Der Guard greift vor dem ersten Klick; der Adapter sperrt das Ziel
-		// danach für den Rest des Schritts. Statt die Beute endgültig
-		// aufzugeben, wird sie nach lootThreatRetryDelay erneut angeboten,
-		// solange das Versuchsbudget reicht.
+		// danach für den Rest des Schritts. Vor dem erneuten Anbieten wird der
+		// bewachende Gegner einmal lokal und begrenzt bekämpft, damit eine
+		// Rune nicht dauerhaft unter einer Monstergruppe liegen bleibt.
 		c.loot.lootPickupActive = false
 		c.resetLootApproach()
+		if c.startLootThreatClear(deps, w, now, res.Target) {
+			return stepResult{}
+		}
 		c.deferLootThreatRetry(deps, now, res.Target)
 		return stepResult{}
 	case LootPickupPickedUp, LootPickupTargetLost, LootPickupTargetUnstable:

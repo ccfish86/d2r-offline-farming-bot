@@ -28,7 +28,7 @@ const DefaultRepairIntervalRuns = 10
 // DefaultEntryIntakeMaxFreeCells is the `town.entry_intake.max_free_cells`
 // fallback. The intake only starts while fewer personal-inventory slots are
 // free than this floor.
-const DefaultEntryIntakeMaxFreeCells = 4
+const DefaultEntryIntakeMaxFreeCells = 3
 
 // EntryIntakeConfig steuert die Identifikation beim Spielstart in Akt 3.
 //
@@ -38,11 +38,31 @@ const DefaultEntryIntakeMaxFreeCells = 4
 // Pickit-Regeln als Verkauf einstufen. Unbekannte Items ohne Regel bleiben
 // unangetastet, damit kein wertvoller Fund verloren geht.
 type EntryIntakeConfig struct {
+	// Enabled ist der Schalter für die Identifikationspassage. Fehlt der Key in
+	// `config.yaml`, gilt die Passage als aktiv: ein bestehender Datenroot ohne
+	// `enabled`-Zeile soll den Bestand nicht unidentifiziert ins volle Inventar
+	// laufen lassen. Nur ein ausdrückliches `enabled: false` deaktiviert sie.
 	Enabled bool `yaml:"enabled"`
 	// MaxFreeCells ist die freie-Zellen-Schwelle: Der Lauf startet die
 	// Identifikation nur, solange weniger Zellen frei sind. Null nutzt
 	// [DefaultEntryIntakeMaxFreeCells].
 	MaxFreeCells int `yaml:"max_free_cells"`
+}
+
+// UnmarshalYAML liest den Abschnitt und behandelt ein fehlendes `enabled` als
+// aktiviert. Der Rest der Konfiguration nutzt danach unverändert
+// [EntryIntakeConfig.Enabled].
+func (c *EntryIntakeConfig) UnmarshalYAML(unmarshal func(any) error) error {
+	var decoded struct {
+		Enabled      *bool `yaml:"enabled"`
+		MaxFreeCells int   `yaml:"max_free_cells"`
+	}
+	if err := unmarshal(&decoded); err != nil {
+		return err
+	}
+	c.Enabled = decoded.Enabled == nil || *decoded.Enabled
+	c.MaxFreeCells = decoded.MaxFreeCells
+	return nil
 }
 
 // EffectiveMaxFreeCells liefert die geprüfte Schwelle inklusive Default.
@@ -58,7 +78,7 @@ type Config struct {
 	// RepairIntervalRuns is the number of session started_runs between Charsi
 	// equipment repairs during post-run town handoff. Zero defaults to
 	// [DefaultRepairIntervalRuns] during Validate.
-	RepairIntervalRuns int                       `yaml:"repair_interval_runs"`
+	RepairIntervalRuns int                        `yaml:"repair_interval_runs"`
 	Thresholds         Thresholds                 `yaml:"thresholds"`
 	EntryIntake        EntryIntakeConfig          `yaml:"entry_intake"`
 	Hub                HubConfig                  `yaml:"hub"`

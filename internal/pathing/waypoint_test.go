@@ -94,15 +94,50 @@ func TestWaypointActionsTickTownWaypointFailures(t *testing.T) {
 		}
 	})
 
-	t.Run("hover not found", func(t *testing.T) {
+	t.Run("hover not found after bounded recovery", func(t *testing.T) {
 		in := newMockInput()
 		cfg := DefaultConfig()
 		cfg.Click.MaxHoverAttempts = 1
 		actions := NewWaypointActions(config.NewLogger("error"), in, cfg)
-		_ = actions.TickTownWaypoint(context.Background(), waypointState())
-		res := actions.TickTownWaypoint(context.Background(), waypointState())
+		st := waypointState()
+		st.At = time.Unix(100, 0)
+		// Nah genug am Wegpunkt: die Erholung muss nicht erst anlaufen.
+		st.Player.Position = world.Position{X: 103, Y: 103}
+
+		var res WaypointActionResult
+		for i := 0; i < 40 && !res.Done; i++ {
+			st.At = st.At.Add(time.Millisecond)
+			res = actions.TickTownWaypoint(context.Background(), st)
+		}
 		if res.Status != WaypointActionHoverNotFound || !res.Done {
 			t.Fatalf("res = %+v, want hover_not_found", res)
+		}
+		if len(in.clicks) != 0 {
+			t.Fatalf("clicks = %v, want no blind click", in.clicks)
+		}
+		if actions.hoverRecoveries != 0 || actions.closeIn {
+			t.Fatalf("recovery state = %d closeIn=%v, want reset after the terminal result", actions.hoverRecoveries, actions.closeIn)
+		}
+	})
+
+	t.Run("hover recovery closes in before retrying", func(t *testing.T) {
+		in := newMockInput()
+		cfg := DefaultConfig()
+		cfg.Click.MaxHoverAttempts = 1
+		actions := NewWaypointActions(config.NewLogger("error"), in, cfg)
+		st := waypointState()
+		st.At = time.Unix(100, 0)
+
+		var res WaypointActionResult
+		for i := 0; i < 40 && len(in.keys) == 0; i++ {
+			st.At = st.At.Add(time.Millisecond)
+			res = actions.TickTownWaypoint(context.Background(), st)
+		}
+		if res.Status != WaypointActionPending || len(in.keys) != 1 || len(in.clicks) != 0 {
+			t.Fatalf("recovery tick = %+v keys=%v clicks=%v, want one force move", res, in.keys, in.clicks)
+		}
+		if actions.hoverRecoveries != 1 || !actions.closeIn {
+			t.Fatalf("recovery state = %d closeIn=%v, want 1/true", actions.hoverRecoveries, actions.closeIn)
 		}
 	})
 }

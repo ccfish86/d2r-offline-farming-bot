@@ -1545,7 +1545,12 @@
     "town_ui_close_failed": "Das Händlerfenster konnte nicht sicher geschlossen werden.",
     "charsi_repair_resolution_invalid": "Die Bildschirmauflösung passt nicht für die Ausrüstungsreparatur.",
     "charsi_repair_click_failed": "Die Ausrüstungsreparatur bei Charsi ist fehlgeschlagen.",
-    "charsi_repair_shop_closed": "Das Händlerfenster von Charsi hat sich unerwartet geschlossen."
+    "charsi_repair_shop_closed": "Das Händlerfenster von Charsi hat sich unerwartet geschlossen.",
+    "hover_not_found": "Das Ziel konnte nicht sicher angeklickt werden; die Maus hat die Einheit nie bestätigt.",
+    "unsupported_resolution": "Die aktuelle Fenstergröße wird nicht unterstützt. Stelle im Fenstermodus 1280×720 oder 1920×1080 ein.",
+    "inventory_geometry_unavailable": "Für die aktuelle Fenstergröße fehlt die Inventar-Kalibrierung. Trage die Werte in der Konfiguration nach.",
+    "cow_transmute_geometry_unavailable": "Für die aktuelle Fenstergröße fehlt die Kalibrierung des Transmute-Schalters. Trage die Werte in der Konfiguration nach.",
+    "pre_start_exit_failed": "Das noch offene Spiel konnte vor dem Queue-Start nicht sicher beendet werden."
   },
   "errors": {
     "stashFailed": "Das Item konnte nicht in die Truhe gelegt werden.",

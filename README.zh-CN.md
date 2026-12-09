@@ -8,7 +8,7 @@
 
 English: a Windows desktop app (Go core, Electron UI) for repeatable **offline** D2R farming. Personal AI-assisted engineering case study, not an online cheat and not affiliated with Blizzard.
 
-当前版本：[v0.28.0](https://github.com/Tyniann/d2r-offline-farming-bot/releases/tag/v0.28.0)，发布于 2026 年 10 月 1 日。
+当前版本：[v0.29.0](https://github.com/Tyniann/d2r-offline-farming-bot/releases/tag/v0.29.0)，发布于 2026 年 12 月 9 日。
 
 ## 职业与流派
 
@@ -92,10 +92,10 @@ Electron UI  ←  loopback API  ←  app  ←  tasks / profile / town / loot / c
 Windows 10/11 x64，未签名的 NSIS 安装程序。SmartScreen 可能会警告。数据目录：`%LOCALAPPDATA%\D2ROfflineFarmingBot\`。
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/build-release.ps1 -Version 0.28.0
+powershell -ExecutionPolicy Bypass -File scripts/build-release.ps1 -Version 0.29.0
 ```
 
-结果：`dist/release/D2R-Offline-Farming-Bot-0.28.0-Setup.exe` 及 SHA-256。对外下载以 `D2R-Offline-Farming-Bot-0.28.0-Windows-x64.zip` 打包（含安装程序与校验文件）。安装说明：[`docs/INSTALLATION.md`](docs/INSTALLATION.md)。
+结果：`dist/release/D2R-Offline-Farming-Bot-0.29.0-Setup.exe` 及 SHA-256。对外下载以 `D2R-Offline-Farming-Bot-0.29.0-Windows-x64.zip` 打包（含安装程序与校验文件）。安装说明：[`docs/INSTALLATION.md`](docs/INSTALLATION.md)。
 
 本地开发：Windows、Go 1.26+、Node/pnpm。执行 `Copy-Item configs\config.example.yaml configs\config.yaml`，然后 `go test ./...`。UI 位于 `web/`。特性文档：[`docs/features/README.md`](docs/features/README.md)。更新日志：[`docs/CHANGELOG.md`](docs/CHANGELOG.md)。
 

@@ -69,18 +69,19 @@ Vertrag:
 
 - **Grid-Länge trägt die Zeilenzahl.** `loot.InventoryLock.rows` entspricht `len(cells)` des gespeicherten Rasters; `InventoryCowSuitable` und die Kapazitäts-/Bereichsuberschreitungsprüfung leiten die Höhe aus `len(grid)` bzw. `lock.Rows()` ab. Das Backing-Array ist statisch `[8][10]`, die nutzbare Höhe bleibt aber konfigurationsgesteuert.
 - **Fail-closed ohne Loadout.** Haben Charaktere kein bestätigtes Raster, baut `allLockedInventoryGrid(cfg.Loot.Stash.InventoryRows)` ein vollständig geschütztes Raster in konfigurierter Höhe. Bei einem 8-Zeilen-Mod werden die Zeilen 5–8 dadurch nicht mehr als `out_of_bounds` fehlinterpretiert; `rows < 1` fällt auf 4 zurück, `rows > 8` wird auf 8 begrenzt.
-- **Pickup-Geometrie bleibt client-pixel-basiert.** `loot.stash.inventory_left/top/cell_width/cell_height` werden unskaliert verwendet; eine 1080p-Plus-Mod-Kalibrierung (z. B. `left=1216, top=440, cell=49×49, rows=8`) gehört zu dieser Konfiguration, Vanilla-720p-Geometrie bleibt als Default unverändert.
+- **Pickup-Geometrie ist an exakte Client-Auflösungen gebunden.** `loot.stash.inventory_geometry` hält je `<breite>x<höhe>` einen eigenen Eintrag (`left`, `top`, `cell_width`, `cell_height`). Es wird nie skaliert und nie aus einer anderen Auflösung abgeleitet. Fehlt der Eintrag für die laufende Client-Größe oder ist er nicht unterstützt, endet jede Inventaraktion vor der ersten Eingabe fail-closed mit `unsupported_resolution` bzw. `inventory_geometry_unavailable`. Eine Zelle außerhalb des Clients endet mit `inventory_geometry_outside_client`, ebenfalls ohne Eingabe. Eine 1080p-Plus-Mod-Kalibrierung (z. B. `left=1216, top=440, cell=49×49, rows=8`) ist ein eigener Eintrag neben der 720p-Geometrie. Die 720p-Mod-Werte (`left=807`, `top=290`, Zellen `33×33`, `rows=8`) stammen aus einem Pixel-Scan der Gitterlinien bei Client-x 809/842/874/906/940/973/1004/1038/1074/1103 und Client-y 291/323/356/389/421/454/487/519/552; das Raster liegt bei ~32.6 px (49 × 2/3) und wird auf 33 gerundet, sodass die Zellmitten höchstens ~2 px vom realen Raster abweichen.
 - **Die 16×16-Mod-Truhe braucht keinen Code.** Die Ablage erfolgt per `Ctrl+Klick` auf ein Inventaritem; das Spiel platziert selbst, der Bot klickt nie auf Truhenslots.
 - **UI/API.** `StatusDTO.inventory_rows` (`internal/api`) spiegelt die konfigurierte Höhe; der React-`InventoryLockEditor` zeichnet Canvas und Alle-schützen-Preset zeilenanzahlsensitiv.
 
 ```yaml
 loot:
   stash:
-    inventory_rows: 4        # Vanilla 4, Big-Inventory-Mod bis 8
-    inventory_left: 847      # 1280x720 Vanilla-Default
-    inventory_top: 369
-    inventory_cell_width: 33
-    inventory_cell_height: 33
+    inventory_rows: 8        # Vanilla 4, Big-Inventory-Mod bis 8
+    inventory_geometry:
+      "1280x720": {left: 807, top: 290, cell_width: 33, cell_height: 33}
+      "1920x1080": {left: 1216, top: 440, cell_width: 49, cell_height: 49}
+      # Vanilla und weitere Auflösungen am eigenen Client kalibrieren:
+      # "1280x720": {left: 0, top: 0, cell_width: 0, cell_height: 0}
 ```
 
 ### Kapazität

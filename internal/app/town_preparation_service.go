@@ -105,13 +105,20 @@ func (a *townPreparationAdapter) start(state world.State) string {
 		}
 		var reason town.Reason
 		maximumCost, reason = town.MaximumRestockCost(restockLevels)
-		if reason == "" {
+		if reason == "" && (!state.Player.GoldKnown || uint64(state.Player.Gold) < uint64(maximumCost)) {
 			// Vendors consume carried gold. Private/shared Stash gold is intentionally
 			// excluded because Phase 9 has no verified withdrawal transaction.
-			if !state.Player.GoldKnown || uint64(state.Player.Gold) < uint64(maximumCost) {
-				a.log.Warn("town restock gold gate failed", "gold_known", state.Player.GoldKnown, "carried_gold", state.Player.Gold, "required_maximum", maximumCost)
-				return string(town.ReasonGoldUnavailable)
-			}
+			// Fehlendes oder nicht lesbares Gold darf die Stadtvorbereitung nicht
+			// beenden: Der Nachkauf ist optional, und ein Abbruch würde die Queue vor
+			// dem ersten Run-Schritt stillschweigend stoppen. Der Nachkauf wird für
+			// diese Runde ausgelassen; Merc-Rettung und Item-Dienste melden ihre
+			// eigenen Gründe, wenn sie selbst Gold brauchen.
+			a.log.Warn("town restock skipped, gold unavailable",
+				"gold_known", state.Player.GoldKnown, "carried_gold", state.Player.Gold,
+				"required_maximum", maximumCost, "levels", restockLevelDiagnostics(restockLevels))
+			reason = town.ReasonGoldUnavailable
+		}
+		if reason == "" {
 			if needsPotions {
 				var slotsReason string
 				beltComplete, slotsReason = completeBeltProfile(a.profile)
@@ -392,7 +399,7 @@ func newTownPreparationStepHandler(adapter *townPreparationAdapter, traversals [
 	}
 	return &townPreparationStepHandler{
 		adapter: adapter, traversals: append([]town.Traversal(nil), traversals...), orders: append([]town.RestockOrder(nil), orders...), itemOrders: orderedItemServiceOrders(itemOrders),
-		anchor: start, stage: "walk", itemInput: &townItemServiceInput{controller: adapter.controller, cfg: adapter.stashConfig},
+		anchor: start, stage: "walk", itemInput: &townItemServiceInput{controller: adapter.controller, geometry: inventoryGeometrySet(adapter.stashConfig)},
 	}
 }
 
@@ -1044,8 +1051,10 @@ func orderedItemServiceOrders(orders []town.ItemServiceOrder) []town.ItemService
 // into the smallest supported Cain or Akara UI action.
 type townItemServiceInput struct {
 	controller townPreparationController
-	cfg        config.LootStashConfig
-	state      world.State
+	// geometry ist die auflösungsgebundene Inventargeometrie. Der Verkauf
+	// prüft sie vor jeder Mausbewegung gegen das live gemessene Fenster.
+	geometry loot.InventoryGeometrySet
+	state    world.State
 }
 
 func (i *townItemServiceInput) bind(state world.State) { i.state = state }
@@ -1074,12 +1083,15 @@ func (i *townItemServiceInput) Sell(unitID uint32) error {
 	if !ok || item.Location != world.ItemLocationInventory || !item.Identified || !i.state.UI.NPCShopOpen {
 		return fmt.Errorf("akara sell gate failed for UnitID %d", unitID)
 	}
-	window, ok := i.controller.Window()
-	if !ok || !screen.IsSupported(window.ClientWidth, window.ClientHeight) {
-		return fmt.Errorf("akara sell requires a supported resolution (%s)", screen.SupportedSizeList())
+	window, bound := i.controller.Window()
+	resolved, reason := i.geometry.ResolveForWindow(window, bound)
+	if reason != "" {
+		return fmt.Errorf("akara sell requires a calibrated inventory geometry (%s): %s", screen.SupportedSizeList(), reason)
 	}
-	x := i.cfg.InventoryLeft + item.GridX*i.cfg.InventoryCellW + i.cfg.InventoryCellW/2
-	y := i.cfg.InventoryTop + item.GridY*i.cfg.InventoryCellH + i.cfg.InventoryCellH/2
+	if !resolved.Geometry.CellInside(resolved.Window, item.GridX, item.GridY) {
+		return fmt.Errorf("akara sell cell for UnitID %d: %s", unitID, loot.ReasonInventoryGeometryOutsideClient)
+	}
+	x, y := resolved.Geometry.CellCenter(item.GridX, item.GridY)
 	if err := i.controller.MoveTo(x, y); err != nil {
 		return fmt.Errorf("move to sell candidate: %w", err)
 	}

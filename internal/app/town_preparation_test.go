@@ -363,7 +363,7 @@ func TestTownPreparationStashStartUsesNearbyStashProof(t *testing.T) {
 	}
 }
 
-func TestTownPreparationFailsBeforeInputWhenPotionGoldUnavailable(t *testing.T) {
+func TestTownPreparationSkipsRestockWhenPotionGoldUnavailable(t *testing.T) {
 	in := &preparationInputMock{}
 	a := &townPreparationAdapter{
 		log: config.NewLogger("error"), driver: in, pathCfg: pathing.DefaultConfig(), services: true,
@@ -372,9 +372,13 @@ func TestTownPreparationFailsBeforeInputWhenPotionGoldUnavailable(t *testing.T) 
 			Healing: config.ResourceRuleConfig{BeltSlots: []int{1}}, Mana: config.ResourceRuleConfig{BeltSlots: []int{2, 3}}, Rejuvenation: config.ResourceRuleConfig{BeltSlots: []int{4}},
 		},
 	}
-	got := a.Tick(context.Background(), preparationState(world.Position{X: 1, Y: 1}, time.Now(), false))
-	if !got.Done || got.Reason != string(town.ReasonGoldUnavailable) || in.moves != 0 || in.keys != 0 {
-		t.Fatalf("result=%+v input=%d/%d", got, in.moves, in.keys)
+	// Der Nachkauf ist optional: Fehlendes Gold darf die Stadtvorbereitung nicht
+	// beenden, sonst stoppt die Queue vor dem ersten Run-Schritt.
+	if reason := a.start(preparationState(world.Position{X: 80, Y: 70}, time.Now(), false)); reason != "" {
+		t.Fatalf("missing gold must not fail town preparation, got %q", reason)
+	}
+	if a.executor != nil || a.handler != nil || len(a.traversals) != 0 || in.moves != 0 || in.keys != 0 {
+		t.Fatalf("restock must be skipped without gold: executor=%v handler=%v traversals=%d input=%d/%d", a.executor != nil, a.handler != nil, len(a.traversals), in.moves, in.keys)
 	}
 }
 
@@ -963,6 +967,7 @@ func TestTownPortalRestockDemandUsesOneKnownLowTome(t *testing.T) {
 func TestLayoutTownWaypointWalkerDoesNotSkipEmptyTome(t *testing.T) {
 	a := &townPreparationAdapter{log: config.NewLogger("error"), driver: &preparationInputMock{}, pathCfg: pathing.DefaultConfig(), thresholds: town.Thresholds{TownPortalScrolls: 5}}
 	state := preparationState(world.Position{X: 80, Y: 70}, time.Now(), true)
+	state.Player.Gold, state.Player.GoldKnown = 5000, true
 	state.Items = append(state.Items, world.Item{UnitID: 99, Code: "tbk", Location: world.ItemLocationInventory, PlayerOwned: true, QuantityKnown: true})
 	got := (&layoutTownWaypointWalker{adapter: a}).TickAct1Waypoint(context.Background(), state)
 	if got.Status == pathing.TownWalkWaypointVisible {

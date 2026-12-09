@@ -33,8 +33,9 @@ routes:
   lifecycle_file: route-lifecycle.local.yaml
   assignments_file: route-assignments.local.yaml
   recovery_file: route-recovery.local.yaml
-  # Gemerkte Lagerfeuer je Karte (Charakter, Schwierigkeit, Spielversion,
-  # Karten-Seed). Ab dem zweiten Lauf ersetzt sie fuer Lower Kurast die Route.
+  # Karten-Cache je Karte (Charakter, Schwierigkeit, Spielversion, Karten-Seed):
+  # Anker (Lagerfeuer, Supertruhen, Stadt-NPCs), Layout-Anker und die gelernte
+  # Reihenfolge. Ab dem zweiten Lauf ersetzt er fuer Lower Kurast die Route.
   campfire_file: campfire-landmarks.local.yaml
 
 loot:
@@ -46,16 +47,23 @@ loot:
     verify_timeout_ms: 1500
     monster_abort_distance_tiles: 12
   stash:
-    # Inventurraster in Client-Pixeln; die Werte unten gelten für 1280x720.
-    # Der Bot lässt 1920x1080 zu, aber für exakte Klicks im Inventar/Stash müssen
-    # diese Ursprungs-/Zellwerte am 1080p-Client mit ×1,5 neu kalibriert werden.
+    # Inventurraster in Client-Pixeln, gebunden an exakte Client-Auflösungen.
+    # Es wird nie skaliert und nie aus einer anderen Auflösung abgeleitet: fehlt
+    # ein Eintrag, endet jede Inventaraktion vor der ersten Eingabe fail-closed
+    # mit `unsupported_resolution` bzw. `inventory_geometry_unavailable`.
     max_retries: 3
     verify_timeout_ms: 1500
     close_timeout_ms: 1500
-    inventory_left: 847
-    inventory_top: 369
-    inventory_cell_width: 33
-    inventory_cell_height: 33
+    inventory_geometry:
+      "1280x720": {left: 847, top: 369, cell_width: 33, cell_height: 33}
+      # Gemessen am 1280x720-Client mit Big-Inventory-Mod (10x8-Inventar); passt
+      # nur zu `inventory_rows: 8`:
+      # "1280x720": {left: 807, top: 290, cell_width: 33, cell_height: 33}
+      # Gemessen am 1920x1080-Client mit Big-Inventory-Mod (10x8-Inventar):
+      # "1920x1080": {left: 1216, top: 440, cell_width: 49, cell_height: 49}
+      # Vanilla und weitere Auflösungen am eigenen Client kalibrieren und dann
+      # eintragen (keine ×1,5-Ableitung):
+      # "1920x1080": {left: 0, top: 0, cell_width: 0, cell_height: 0}
     # Effektive Zeilenzahl des persönlichen Inventars. Vanilla = 4. "Big-Inventory"
     # -Mods erweitern auf 8 (Spalten bleiben 10). Bei 8 prüft der Bot die Zeilen
     # 5–8 korrekt auf Platz/Lock; das Inventar-Schutzraster in der UI wächst mit.
@@ -63,16 +71,19 @@ loot:
     # lassen Beute in den unteren Zeilen als „außerhalb“ blockieren.
     inventory_rows: 4
   cow_portal_recipe:
-    # Enger Ein-Klick-Vertrag; kein Transmute-Retry. inventary/transmute-Koordinaten
-    # unten sind für 1280x720; für 1920x1080 mit ×1,5 am Client nachkalibrieren.
+    # Enger Ein-Klick-Vertrag; kein Transmute-Retry. Der Transmute-Klick ist
+    # ebenfalls an exakte Client-Auflösungen gebunden; fehlt ein Eintrag, endet
+    # das Rezept mit `cow_transmute_geometry_unavailable` vor jeder Eingabe.
     cube_open_timeout_ms: 3000
     transfer_timeout_ms: 2000
     result_timeout_ms: 5000
     portal_timeout_ms: 8000
     close_timeout_ms: 3000
     entry_timeout_ms: 15000
-    transmute_x: 270
-    transmute_y: 411
+    transmute:
+      "1280x720": {x: 270, y: 411}
+      # Am eigenen Client kalibrieren und dann eintragen:
+      # "1920x1080": {x: 0, y: 0}
 
 paths:
   config_dir: configs
@@ -352,7 +363,7 @@ town:
   # voll, identifiziert Cain den Bestand und Pickit-Verkaufsware wird abgelegt.
   entry_intake:
     enabled: true
-    max_free_cells: 4
+    max_free_cells: 3
   thresholds:
     healing: 2
     mana: 4
@@ -452,6 +463,12 @@ pathing:
     max_hover_attempts: 15
     spiral_step: 40          # Grad pro Versuch (Koolo-Spirale)
     anchor_offset_tiles: 2   # Klickpunkt-Versatz für Entrances/Objects
+    # Zusätzliche Anker-Versätze, die nur für object-Ziele gelten. Nach der
+    # erschöpften Hauptphase erhält jeder Eintrag erneut ein volles
+    # max_hover_attempts-Budget. Damit werden auch Objekte erreicht, deren
+    # sichtbarer Körper nicht am kalibrierten Anker liegt. Leere Liste =
+    # bisheriges Verhalten. Maximal 4 Einträge, je 0..8 Tiles.
+    anchor_offset_tiles_sweep: [0, 4]
     # Gemessene Hover-Offsets in Referenzpixeln (Client-Breite 1280) aus
     # "entity click confirmed" im Log (offset_ref_x/offset_ref_y). Sie werden
     # vor der Spirale versucht und mit der Client-Breite skaliert; nur

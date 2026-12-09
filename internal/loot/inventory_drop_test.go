@@ -1,6 +1,7 @@
 package loot
 
 import (
+	"image"
 	"log/slog"
 	"testing"
 	"time"
@@ -9,10 +10,15 @@ import (
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
+// testInventoryGeometrySet liefert die 720p-Kalibrierung der Test-Fixtures.
+func testInventoryGeometrySet() InventoryGeometrySet {
+	return InventoryGeometrySet{image.Pt(1280, 720): {Left: 847, Top: 369, CellW: 33, CellH: 33}}
+}
+
 func newInventoryDropForTest(t *testing.T, in *leftoverInputMock) *InventoryDrop {
 	t.Helper()
 	drop, err := NewInventoryDrop(slog.Default(), in, InventoryDropConfig{
-		InventoryLeft: 847, InventoryTop: 369, InventoryCellW: 33, InventoryCellH: 33,
+		Geometry: testInventoryGeometrySet(),
 	})
 	if err != nil {
 		t.Fatalf("NewInventoryDrop() error = %v", err)
@@ -136,7 +142,7 @@ func TestInventoryDropRejectsUnsupportedResolution(t *testing.T) {
 		t.Fatalf("Drop() error = %v", err)
 	}
 	state := inventoryDropState(1, now, world.Item{UnitID: 9, Location: world.ItemLocationInventory, PlayerOwned: true, Page: 0})
-	if result := drop.Tick(state, now); !result.Done || result.Reason != "drop_unsupported_resolution" {
+	if result := drop.Tick(state, now); !result.Done || result.Reason != ReasonUnsupportedResolution {
 		t.Fatalf("unsupported resolution = %+v", result)
 	}
 	if len(in.keys) != 0 || len(in.modified) != 0 {

@@ -557,7 +557,13 @@ type runtimeQueueUnit struct {
 	runtime *Runtime
 }
 
-const queueReasonRetryReturnFailed = "retry_return_failed"
+const (
+	queueReasonRetryReturnFailed = "retry_return_failed"
+	// queuePreStartExitProbeTimeout begrenzt die Suche nach einem belegten
+	// In-Game-Zustand, bevor die Queue den Charakterbildschirm erwartet. Ohne
+	// belegten Zustand entscheidet der Selektor mit seiner eigenen Wartezeit.
+	queuePreStartExitProbeTimeout = 3 * time.Second
+)
 
 func (u *runtimeQueueUnit) StartOrVerifyGame(ctx context.Context, alreadyActive bool, emit queueLifecycleTelemetry) error {
 	u.runtime.Log.Info("queue game lifecycle start", "adopt_existing_game", alreadyActive)
@@ -573,6 +579,13 @@ func (u *runtimeQueueUnit) StartOrVerifyGame(ctx context.Context, alreadyActive 
 		} else {
 			u.runtime.Log.Info("queue game adopt unavailable, starting from character screen", "error", err)
 		}
+	}
+	// Ein noch offenes Spiel darf nicht stillschweigend vor dem Selektor
+	// stehen bleiben: `adopt_existing_game=false` würde sonst bis zum
+	// Selektor-Timeout warten, obwohl der Bot es selbst beenden kann.
+	if err := u.leaveOpenGameForStart(ctx); err != nil {
+		u.runtime.Log.Error("queue game lifecycle start failed", "stage", "pre_start_exit", "error", err)
+		return &preStartExitError{err: err}
 	}
 	catalog, err := ResolveCharacterCatalogIn(u.runtime.Config, u.runtime.Options.SaveDirectory)
 	if err != nil {
@@ -604,6 +617,52 @@ func (u *runtimeQueueUnit) StartOrVerifyGame(ctx context.Context, alreadyActive 
 	}
 	return u.finishVerifiedQueueGame(ctx, false)
 }
+
+// leaveOpenGameForStart beendet ein noch offenes Spiel, bevor die Queue den
+// Charakterbildschirm erwartet. Der Lauf-Exit bleibt dabei unverändert
+// fail-closed: nur ein belegter In-Game-Zustand geht in die Exit-Maschine,
+// Loading und Unknown bleiben beim Selektor, und ein nicht lesbarer Snapshot
+// verlagert die Entscheidung auf dessen begrenzte Wartezeit.
+func (u *runtimeQueueUnit) leaveOpenGameForStart(ctx context.Context) error {
+	probeCtx, cancel := context.WithTimeout(ctx, queuePreStartExitProbeTimeout)
+	defer cancel()
+	state := &runState{}
+	ticker := time.NewTicker(time.Duration(max(1, u.runtime.Config.Runtime.PollIntervalMs)) * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-probeCtx.Done():
+			return nil
+		case <-ticker.C:
+			if err := u.runtime.pollQueueSnapshot(probeCtx, state); err != nil && !errors.Is(err, context.Canceled) {
+				u.runtime.Log.Info("queue start precondition probe unavailable", "error", err)
+				return nil
+			}
+			current := u.runtime.World.Current()
+			if current.Phase != world.GamePhaseInGame || !current.Valid {
+				if current.Phase != world.GamePhaseUnknown {
+					return nil
+				}
+				continue
+			}
+			u.runtime.Log.Info("queue start precondition: leaving open game",
+				"area", current.Area.Name,
+				"area_id", current.Area.ID,
+				"character", current.Identity.CharacterName,
+				"map_seed", current.Identity.MapSeed,
+			)
+			return u.runtime.runOfflineExit(ctx, offlineExitCurrentArea)
+		}
+	}
+}
+
+type preStartExitError struct{ err error }
+
+func (e *preStartExitError) Error() string {
+	return fmt.Sprintf("pre-start exit: %v", e.err)
+}
+
+func (e *preStartExitError) Unwrap() error { return e.err }
 
 func (u *runtimeQueueUnit) normalizeFreshQueueGame(ctx context.Context, fresh sessionGameVerification, emit queueLifecycleTelemetry) error {
 	act, normalize, err := freshGameOriginAct(fresh.AreaID)
@@ -796,6 +855,9 @@ func (u *runtimeQueueUnit) RunToTown(ctx context.Context, request SupervisorRunR
 	if runErr != nil {
 		var readinessErr *runReadinessError
 		if errors.As(runErr, &readinessErr) {
+			// Ein Readiness-Fehler stoppt die Queue. Ohne Log bliebe der Grund für
+			// den Operator unsichtbar und der Bot stünde scheinbar still.
+			u.runtime.Log.Error("queue run readiness failed", "run", request.DefinitionID, "reason", readinessErr.reason)
 			result = SupervisorRunResult{Disposition: QueueRunStop, Reason: readinessErr.reason, ExitAuthorization: ExitAuthorizationNone}
 		} else {
 			result = queueRuntimeTerminal(fmt.Errorf("execute queue run: %w", runErr))
@@ -879,12 +941,27 @@ func verifiedRogueTown(state world.State) bool {
 	return state.Valid && state.Phase == world.GamePhaseInGame && state.Area.ID == world.RogueEncampment
 }
 
+// verifiedTown meldet eine bestätigte Stadt als aktuellen Aufenthaltsort. Der
+// Retry-Rückweg setzt ein Feldareal voraus und bricht in jeder Stadt mit
+// `unexpected_area` ab; wer bereits in einer Stadt steht, braucht kein
+// Stadtportal, sondern nur den memory-gated Save & Exit in dasselbe Queue-Element.
+func verifiedTown(state world.State) bool {
+	return state.Valid && state.Phase == world.GamePhaseInGame && state.Area.ID.IsTown() && offlineExitContextProven(state)
+}
+
 func restartableFailureResult(ctx context.Context, reason string, state world.State, recoverToTown func(context.Context) error) (SupervisorRunResult, error) {
 	// Stash-approach failures already stand in Rogue Encampment. Casting a
 	// recovery Town Portal from town would be the wrong recovery and can fail
 	// closed. Skip straight to the verified-town Save & Exit retry.
 	if verifiedRogueTown(state) {
 		return SupervisorRunResult{Disposition: QueueRunRetryCurrent, Reason: reason, ExitAuthorization: ExitAuthorizationVerifiedRogueTown}, nil
+	}
+	// Dasselbe gilt für jede andere bestätigte Stadt, etwa die fremde Heimatstadt
+	// des Runs: Ein Stadtportal aus der Stadt heraus kann nur scheitern. Der
+	// memory-gated Exit baut das Spiel neu auf, und die Readiness des neuen
+	// Spiels übernimmt Merc-Rettung und Stadtdienste.
+	if verifiedTown(state) {
+		return SupervisorRunResult{Disposition: QueueRunRetryCurrent, Reason: reason, ExitAuthorization: ExitAuthorizationMemoryGatedCurrentArea}, nil
 	}
 	return controlledRetryResult(ctx, reason, recoverToTown)
 }
@@ -1178,6 +1255,10 @@ func queueGameStartDetail(err error) string {
 	if errors.As(err, &normalizationErr) {
 		return "Die Rückkehr nach Akt 1 ist fehlgeschlagen."
 	}
+	var preStartErr *preStartExitError
+	if errors.As(err, &preStartErr) {
+		return "Das noch offene Spiel konnte nicht sicher beendet werden."
+	}
 	if detail, ok := queueUnsupportedResolutionDetail(msg); ok {
 		return detail
 	}
@@ -1194,6 +1275,8 @@ func queueGameStartDetail(err error) string {
 		return "Die Spieleranzahl konnte nach dem Spielstart nicht gesetzt werden."
 	case strings.Contains(msg, "no usable client area"):
 		return fmt.Sprintf("Das D2R-Fenster hat keine nutzbare Fläche. Stelle den Fenster-Modus auf eine unterstützte Auflösung (%s) und lass das Fenster sichtbar, nicht minimiert.", screen.SupportedSizeList())
+	case strings.Contains(msg, "a game is still open"):
+		return "Ein Spiel ist noch geöffnet und konnte nicht sicher beendet werden. Beende es in D2R und starte die Queue erneut."
 	case strings.Contains(msg, "character selection timeout"):
 		return fmt.Sprintf("Der Charakterbildschirm wurde nicht sicher erkannt. D2R muss auf dem Offline-Charakterbildschirm in einer unterstützten Auflösung (%s) stehen.", screen.SupportedSizeList())
 	case strings.Contains(msg, "hotkey"):

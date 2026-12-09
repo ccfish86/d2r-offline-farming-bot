@@ -5,9 +5,11 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/input"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/town"
 	"gopkg.in/yaml.v3"
 )
@@ -73,8 +75,10 @@ type RoutesConfig struct {
 	LifecycleFile   string `yaml:"lifecycle_file"`
 	AssignmentsFile string `yaml:"assignments_file"`
 	RecoveryFile    string `yaml:"recovery_file"`
-	// CampfireFile hält gemerkte Lagerfeuer je Kartenbindung. Die Datei ersetzt
-	// für Lower Kurast die aufgezeichnete Route und enthält keine Routendaten.
+	// CampfireFile hält den Karten-Cache je Charakter, Schwierigkeit, Version,
+	// Seed und Area: Anker (Lagerfeuer, Supertruhen, Stadt-NPCs) und die
+	// gelernte Reihenfolge. Die Datei ersetzt für Lower Kurast die
+	// aufgezeichnete Route und enthält keine Routendaten.
 	CampfireFile string `yaml:"campfire_file"`
 }
 
@@ -116,21 +120,42 @@ type LootPickupConfig struct {
 // (10 columns unchanged). The value is the vertical cell count only.
 const maxConfigInventoryRows = 8
 
-// LootStashConfig holds the personal-inventory UI geometry, the inventory row
-// count (for big-inventory mods), and verification limits. Geometry values are
-// raw client pixels for the running resolution and are not auto-scaled.
+// configInventoryColumns ist die feste Spaltenzahl des persönlichen Inventars.
+// Sie ist auflösungsunabhängig, weil Big-Inventory-Mods nur Zeilen ergänzen.
+const configInventoryColumns = 10
+
+// LootInventoryGeometry bindet Ursprung und Zellgröße des persönlichen
+// Inventars an genau eine Client-Auflösung. Die Werte sind rohe Client-Pixel
+// und werden weder skaliert noch aus einer anderen Auflösung abgeleitet.
+type LootInventoryGeometry struct {
+	Left       int `yaml:"left"`
+	Top        int `yaml:"top"`
+	CellWidth  int `yaml:"cell_width"`
+	CellHeight int `yaml:"cell_height"`
+}
+
+// LootTransmutePoint ist die auflösungsgebundene Koordinate des Transmute-Knopfs.
+type LootTransmutePoint struct {
+	X int `yaml:"x"`
+	Y int `yaml:"y"`
+}
+
+// LootStashConfig holds the resolution-bound personal-inventory UI geometry,
+// the inventory row count (for big-inventory mods), and verification limits.
+// Geometry values are raw client pixels for exactly the declared client size
+// and are never auto-scaled or derived from another resolution.
 type LootStashConfig struct {
 	MaxRetries      int `yaml:"max_retries"`
 	VerifyTimeoutMs int `yaml:"verify_timeout_ms"`
 	CloseTimeoutMs  int `yaml:"close_timeout_ms"`
-	InventoryLeft   int `yaml:"inventory_left"`
-	InventoryTop    int `yaml:"inventory_top"`
-	InventoryCellW  int `yaml:"inventory_cell_width"`
-	InventoryCellH  int `yaml:"inventory_cell_height"`
-	InventoryRows   int `yaml:"inventory_rows"`
+	// InventoryGeometry bildet exakte Client-Größen ("<width>x<height>") auf
+	// die dort kalibrierte Inventargeometrie ab. Eine live gemessene Größe ohne
+	// Eintrag ist nicht kalibriert und wird zur Laufzeit fail-closed abgelehnt.
+	InventoryGeometry map[string]LootInventoryGeometry `yaml:"inventory_geometry"`
+	InventoryRows     int                              `yaml:"inventory_rows"`
 }
 
-// LootCowPortalRecipeConfig holds the finite waits and the single 1280x720
+// LootCowPortalRecipeConfig holds the finite waits and the resolution-bound
 // Transmute button coordinate for the deliberately narrow Cow recipe.
 type LootCowPortalRecipeConfig struct {
 	CubeOpenTimeoutMs int `yaml:"cube_open_timeout_ms"`
@@ -139,8 +164,49 @@ type LootCowPortalRecipeConfig struct {
 	PortalTimeoutMs   int `yaml:"portal_timeout_ms"`
 	CloseTimeoutMs    int `yaml:"close_timeout_ms"`
 	EntryTimeoutMs    int `yaml:"entry_timeout_ms"`
-	TransmuteX        int `yaml:"transmute_x"`
-	TransmuteY        int `yaml:"transmute_y"`
+	// Transmute bildet exakte Client-Größen ("<width>x<height>") auf die dort
+	// kalibrierte Transmute-Koordinate ab. Fehlt der Eintrag für die live
+	// gemessene Größe, wird der einmalige Klick verweigert.
+	Transmute map[string]LootTransmutePoint `yaml:"transmute"`
+}
+
+// GeometryFor liefert die für genau diese Client-Größe kalibrierte Geometrie.
+func (c LootStashConfig) GeometryFor(width, height int) (LootInventoryGeometry, bool) {
+	geometry, ok := c.InventoryGeometry[resolutionKey(width, height)]
+	return geometry, ok
+}
+
+// TransmuteFor liefert die für genau diese Client-Größe kalibrierte
+// Transmute-Koordinate.
+func (c LootCowPortalRecipeConfig) TransmuteFor(width, height int) (LootTransmutePoint, bool) {
+	point, ok := c.Transmute[resolutionKey(width, height)]
+	return point, ok
+}
+
+// resolutionKey formt die kanonische "<width>x<height>"-Schlüsselform.
+func resolutionKey(width, height int) string {
+	return fmt.Sprintf("%dx%d", width, height)
+}
+
+// parseResolutionKey liest einen "<width>x<height>"-Schlüssel und lehnt jede
+// andere Schreibweise ab, damit ein Tippfehler nicht als Kalibrierung gilt.
+func parseResolutionKey(key string) (int, int, error) {
+	width, height, found := strings.Cut(key, "x")
+	if !found || width == "" || height == "" {
+		return 0, 0, fmt.Errorf("%q must use the form <width>x<height>", key)
+	}
+	w, err := strconv.Atoi(width)
+	if err != nil {
+		return 0, 0, fmt.Errorf("%q width is not an integer", key)
+	}
+	h, err := strconv.Atoi(height)
+	if err != nil {
+		return 0, 0, fmt.Errorf("%q height is not an integer", key)
+	}
+	if w <= 0 || h <= 0 {
+		return 0, 0, fmt.Errorf("%q must declare a positive client size", key)
+	}
+	return w, h, nil
 }
 
 // InputConfig holds keyboard timing and safety settings.
@@ -529,12 +595,6 @@ func (c *LootCowPortalRecipeConfig) applyDefaults() {
 	if c.EntryTimeoutMs == 0 {
 		c.EntryTimeoutMs = 15000
 	}
-	if c.TransmuteX == 0 {
-		c.TransmuteX = 270
-	}
-	if c.TransmuteY == 0 {
-		c.TransmuteY = 411
-	}
 }
 
 func (c *LootStashConfig) applyDefaults() {
@@ -546,18 +606,6 @@ func (c *LootStashConfig) applyDefaults() {
 	}
 	if c.CloseTimeoutMs == 0 {
 		c.CloseTimeoutMs = 1500
-	}
-	if c.InventoryLeft == 0 {
-		c.InventoryLeft = 847
-	}
-	if c.InventoryTop == 0 {
-		c.InventoryTop = 369
-	}
-	if c.InventoryCellW == 0 {
-		c.InventoryCellW = 33
-	}
-	if c.InventoryCellH == 0 {
-		c.InventoryCellH = 33
 	}
 	if c.InventoryRows == 0 {
 		c.InventoryRows = 4
@@ -601,18 +649,62 @@ func (c LootConfig) validate() error {
 	if c.Stash.MaxRetries <= 0 || c.Stash.VerifyTimeoutMs <= 0 || c.Stash.CloseTimeoutMs <= 0 {
 		return fmt.Errorf("loot.stash retry and timeout values must be > 0")
 	}
-	if c.Stash.InventoryLeft < 0 || c.Stash.InventoryTop < 0 || c.Stash.InventoryCellW <= 0 || c.Stash.InventoryCellH <= 0 {
-		return fmt.Errorf("loot.stash inventory geometry is invalid")
-	}
 	if c.Stash.InventoryRows < 1 || c.Stash.InventoryRows > maxConfigInventoryRows {
 		return fmt.Errorf("loot.stash.inventory_rows must be between 1 and %d", maxConfigInventoryRows)
+	}
+	if err := c.Stash.validateGeometry(); err != nil {
+		return err
 	}
 	recipe := c.CowPortalRecipe
 	if recipe.CubeOpenTimeoutMs <= 0 || recipe.TransferTimeoutMs <= 0 || recipe.ResultTimeoutMs <= 0 || recipe.PortalTimeoutMs <= 0 || recipe.CloseTimeoutMs <= 0 || recipe.EntryTimeoutMs <= 0 {
 		return fmt.Errorf("loot.cow_portal_recipe timeout values must be > 0")
 	}
-	if recipe.TransmuteX < 0 || recipe.TransmuteX >= 1280 || recipe.TransmuteY < 0 || recipe.TransmuteY >= 720 {
-		return fmt.Errorf("loot.cow_portal_recipe transmute coordinate must be inside 1280x720")
+	if err := recipe.validateTransmute(); err != nil {
+		return err
+	}
+	return nil
+}
+
+// validateGeometry prüft jede auflösungsgebundene Inventargeometrie gegen die
+// deklarierte Client-Größe und die konfigurierte Zeilenzahl. Fehlende
+// Auflösungen sind erlaubt und werden zur Laufzeit fail-closed behandelt.
+func (c LootStashConfig) validateGeometry() error {
+	for key, geometry := range c.InventoryGeometry {
+		width, height, err := parseResolutionKey(key)
+		if err != nil {
+			return fmt.Errorf("loot.stash.inventory_geometry key %w", err)
+		}
+		if !screen.IsSupported(width, height) {
+			return fmt.Errorf("loot.stash.inventory_geometry key %q is not a supported client size (%s)", key, screen.SupportedSizeList())
+		}
+		if geometry.Left < 0 || geometry.Top < 0 || geometry.CellWidth <= 0 || geometry.CellHeight <= 0 {
+			return fmt.Errorf("loot.stash.inventory_geometry[%s] is invalid", key)
+		}
+		if geometry.Left+configInventoryColumns*geometry.CellWidth > width {
+			return fmt.Errorf("loot.stash.inventory_geometry[%s] exceeds the client width", key)
+		}
+		if geometry.Top+c.InventoryRows*geometry.CellHeight > height {
+			return fmt.Errorf("loot.stash.inventory_geometry[%s] exceeds the client height for %d inventory rows", key, c.InventoryRows)
+		}
+	}
+	return nil
+}
+
+// validateTransmute prüft jede auflösungsgebundene Transmute-Koordinate gegen
+// die deklarierte Client-Größe. Fehlende Auflösungen sind erlaubt und werden
+// zur Laufzeit fail-closed behandelt.
+func (c LootCowPortalRecipeConfig) validateTransmute() error {
+	for key, point := range c.Transmute {
+		width, height, err := parseResolutionKey(key)
+		if err != nil {
+			return fmt.Errorf("loot.cow_portal_recipe.transmute key %w", err)
+		}
+		if !screen.IsSupported(width, height) {
+			return fmt.Errorf("loot.cow_portal_recipe.transmute key %q is not a supported client size (%s)", key, screen.SupportedSizeList())
+		}
+		if point.X < 0 || point.X >= width || point.Y < 0 || point.Y >= height {
+			return fmt.Errorf("loot.cow_portal_recipe.transmute[%s] must be inside %dx%d", key, width, height)
+		}
 	}
 	return nil
 }

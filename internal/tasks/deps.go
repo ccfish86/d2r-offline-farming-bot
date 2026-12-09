@@ -35,22 +35,51 @@ type Deps struct {
 	Cow        CowSetupActions
 	CowRecipe  CowPortalRecipeActions
 	Chest      ChestOperateActions
-	Campfires  CampfireLandmarks
+	Anchors    MapAnchors
 	Corpse     CorpseRecoverActions
 	Telemetry  RunTelemetry
 }
 
-// CampfireLandmarks liest die zuletzt beobachteten Lagerfeuer einer Karte und
-// nimmt neue Beobachtungen auf. Lower Kurast nutzt sie als Camp-Anker, damit
-// die Wiedergabe nicht auf aufgezeichnete Pfadpunkte angewiesen bleibt.
-type CampfireLandmarks interface {
-	// Campfires liefert die gemerkten Feuer, die zur aktuellen Kartenbindung
-	// (Charakter, Schwierigkeit, Spielversion, map_seed, Area) passen.
-	Campfires(state world.State) []world.Position
-	// LearnCampfires übernimmt die im Snapshot sichtbaren Feuer. Der Aufruf
-	// läuft in jedem betroffenen Tick; die Implementierung schreibt nur bei
-	// einer geänderten Position auf die Platte.
-	LearnCampfires(state world.State)
+// MapAnchorKind kennzeichnet die Herkunft eines gemerkten Kartenankers.
+type MapAnchorKind string
+
+const (
+	// MapAnchorCampFire ist ein Lagerfeuer der Lower-Kurast-Hütten.
+	MapAnchorCampFire MapAnchorKind = "camp_fire"
+	// MapAnchorSuperChest ist eine Supertruhe; ihr Ort bleibt über Runs hinweg
+	// stabil und liefert damit das eigentliche Sweep-Ziel.
+	MapAnchorSuperChest MapAnchorKind = "super_chest"
+	// MapAnchorNPC ist ein für die Passage notwendiger Stadt-NPC.
+	MapAnchorNPC MapAnchorKind = "npc"
+)
+
+// MapAnchor ist eine gemerkte Weltposition mit Herkunft. Die UnitID fehlt
+// bewusst: Sie wechselt mit jedem Area-Reload, die Kachel nicht.
+type MapAnchor struct {
+	Kind     MapAnchorKind
+	ObjectID uint32
+	Position world.Position
+}
+
+// MapAnchors liest die gemerkten Kartenanker (Lagerfeuer, Supertruhen, NPCs)
+// einer Kartenbindung und nimmt neue Beobachtungen auf. Lower Kurast nutzt sie,
+// damit die Wiedergabe nicht auf aufgezeichnete Pfadpunkte angewiesen bleibt.
+type MapAnchors interface {
+	// Anchors liefert die gemerkten Anker, die zur aktuellen Kartenbindung
+	// (Charakter, Schwierigkeit, Spielversion, map_seed, Area) passen. Eine
+	// Karte mit abweichendem Layout antwortet leer, damit kein Sprung in eine
+	// fremde Karte führt.
+	Anchors(state world.State) []MapAnchor
+	// Tour liefert die gemerkte, günstigste Reihenfolge der Anker. Die Liste
+	// ist leer, sobald sie nicht mehr jeden Anker abdeckt.
+	Tour(state world.State) []world.Position
+	// LearnAnchors übernimmt die im Snapshot sichtbaren Anker. Der Aufruf läuft
+	// in jedem betroffenen Tick; die Implementierung schreibt nur bei einer
+	// Änderung auf die Platte.
+	LearnAnchors(state world.State)
+	// LearnTour übernimmt die in diesem Lauf gelaufene Reihenfolge, wenn sie
+	// alle gemerkten Anker abdeckt und günstiger ist als die gespeicherte.
+	LearnTour(state world.State, order []world.Position)
 }
 
 // ChestOperateActions is the hover-confirmed object click used by chest_sweep.

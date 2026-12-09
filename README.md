@@ -6,7 +6,7 @@ Persönliches Fallbeispiel: Architektur und Abnahme kommen von mir, der Code ist
 
 English: a Windows desktop app (Go core, Electron UI) for repeatable **offline** D2R farming. Personal AI-assisted engineering case study, not an online cheat and not affiliated with Blizzard.
 
-Aktuelle Version: [v0.28.0](https://github.com/Tyniann/d2r-offline-farming-bot/releases/tag/v0.28.0), veröffentlicht am 1. Oktober 2026.
+Aktuelle Version: [v0.29.0](https://github.com/Tyniann/d2r-offline-farming-bot/releases/tag/v0.29.0), veröffentlicht am 9. Dezember 2026.
 
 ## Klassen und Builds
 
@@ -90,10 +90,10 @@ Diablo II: Resurrected ist eine Marke von Blizzard Entertainment, Inc. Dieses Pr
 Windows 10/11 x64, unsignierter NSIS-Installer. SmartScreen kann warnen. Daten: `%LOCALAPPDATA%\D2ROfflineFarmingBot\`.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/build-release.ps1 -Version 0.28.0
+powershell -ExecutionPolicy Bypass -File scripts/build-release.ps1 -Version 0.29.0
 ```
 
-Ergebnis: `dist/release/D2R-Offline-Farming-Bot-0.28.0-Setup.exe` plus SHA-256. Der veröffentlichte Download enthält beide Dateien als `D2R-Offline-Farming-Bot-0.28.0-Windows-x64.zip`. Installer-Hinweise: [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
+Ergebnis: `dist/release/D2R-Offline-Farming-Bot-0.29.0-Setup.exe` plus SHA-256. Der veröffentlichte Download enthält beide Dateien als `D2R-Offline-Farming-Bot-0.29.0-Windows-x64.zip`. Installer-Hinweise: [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
 
 Lokal: Windows, Go 1.26+, Node/pnpm. `Copy-Item configs\config.example.yaml configs\config.yaml`, dann `go test ./...`. UI unter `web/`. Feature-Docs: [`docs/features/README.md`](docs/features/README.md). Changelog: [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
 

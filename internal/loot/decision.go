@@ -102,8 +102,10 @@ func (f *Filter) Decide(state world.State) DecisionReport {
 	groundItems := state.GroundItems()
 	inventoryItems := state.InventoryItems()
 	// Der Bestand wird einmal je Scan gezählt; `max_owned` begrenzt nur
-	// Bodenfunde, nie vorhandene Keep-Items.
-	owned := inventoryOwnedByCode(inventoryItems)
+	// Bodenfunde, nie vorhandene Keep-Items. Stücke in geschützten Zellen
+	// belegen kein Kontingent: der Operator hat sie bewusst gesperrt, sie
+	// dürfen eine Obergrenze nicht erreichen.
+	owned := inventoryOwnedByCode(unprotectedInventoryItems(f.inventoryLock, inventoryItems))
 	grid := NewInventoryGrid(f.inventoryLock, inventoryItems)
 	capacity := grid.Capacity()
 	report := DecisionReport{
@@ -209,6 +211,18 @@ func (f *Filter) InventoryLocked(item world.Item) bool {
 	return itemTouchesLockedSlot(f.inventoryLock, item)
 }
 
+// StashEligible reports whether item may leave the personal inventory through
+// an automated transfer. It is the exported form of the stash gate: an owned
+// page-0 inventory item with a known footprint inside the configured grid that
+// touches no protected cell. Callers outside this package use it to decide
+// whether a carried item is processable at all.
+func (f *Filter) StashEligible(item world.Item) bool {
+	if f == nil {
+		return false
+	}
+	return stashEligible(f.inventoryLock, item)
+}
+
 func newItemDecision(item world.Item, stage DecisionStage, kind DecisionKind, reason DecisionReason, result PickitResult) ItemDecision {
 	return ItemDecision{
 		UnitID:        item.UnitID,
@@ -228,6 +242,23 @@ func newItemDecision(item world.Item, stage DecisionStage, kind DecisionKind, re
 		Width:         item.Width,
 		Height:        item.Height,
 	}
+}
+
+// unprotectedInventoryItems filtert den Inventarbestand auf Stücke, die
+// nachweislich außerhalb der geschützten Gitterzellen liegen. Stücke in
+// gesperrten Zellen belegen kein `max_owned`-Kontingent. Stücke ohne bekannte
+// Größe oder Position bleiben enthalten: sie lassen sich nicht als geschützt
+// nachweisen, und ein unbekannter Bestand darf eine Obergrenze nicht freigeben.
+func unprotectedInventoryItems(lock InventoryLock, items []world.Item) []world.Item {
+	filtered := make([]world.Item, 0, len(items))
+	for _, item := range items {
+		if item.Width > 0 && item.Height > 0 && item.GridX >= 0 && item.GridY >= 0 &&
+			itemTouchesLockedSlot(lock, item) {
+			continue
+		}
+		filtered = append(filtered, item)
+	}
+	return filtered
 }
 
 // inventoryOwnedByCode zählt Inventarstücke je Code. Nicht stapelbare Items

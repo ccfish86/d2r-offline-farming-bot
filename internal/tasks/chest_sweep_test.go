@@ -665,6 +665,105 @@ func TestChestSweepClearsLootHoverBlockerThenRetriesPickup(t *testing.T) {
 	}
 }
 
+func TestChestSweepClearsMonsterBlockedLootDespiteEvadePolicy(t *testing.T) {
+	definition, _ := DefaultRunRegistry().Definition(RunIDLowerKurast)
+	if !definition.EvadeChestBlockers {
+		t.Fatal("delivered lower-kurast run must evade chest blockers")
+	}
+	pipeline := &runPipeline{definition: definition}
+	rack := closedObject(world.ArmorStand1ID, world.ObjectKindRack, 127, 5012, 2983)
+	rack.Mode = world.ObjectModeOpened
+	state := lowerKurastSweepState([]world.Object{
+		closedObject(world.JungleChest2ID, world.ObjectKindSuperChest, 126, 5027, 3012),
+		rack,
+	}, 5)
+	state.Player.Position = world.Position{X: 5027, Y: 3012}
+	rune := LootTarget{
+		UnitID: 798, Code: "r09", Name: "Ort Rune", PickitAction: "keep",
+		Position: world.Position{X: 5028, Y: 3012}, AreaID: world.LowerKurast,
+	}
+	state.Monsters = []world.Monster{{
+		UnitID: 77, NPCID: 1, Position: world.Position{X: 5029, Y: 3012},
+	}}
+	loot := &mockLootActions{
+		skipOnMonsterNearby: true,
+		scans: []LootScanResult{
+			{HasTarget: true, NextTarget: rune},
+			{HasTarget: true, NextTarget: rune},
+		},
+		ticks: []LootPickupResult{
+			{Status: LootPickupMonsterNearby, Done: true, Target: rune},
+			{Status: LootPickupPickedUp, Done: true, Target: rune},
+		},
+	}
+	clear := &chestLocalClear{state: &state}
+	deps := pipelineChestDeps{
+		Chest: &fakeChestOperate{open: true, world: &state}, Combat: &teleportingCombat{state: &state},
+		Loot: loot, RouteClear: clear,
+	}
+	now := time.Now()
+	var terminal stepResult
+	for i := 0; i < 120; i++ {
+		tickAt := now.Add(time.Duration(i) * 100 * time.Millisecond)
+		state.At = tickAt
+		terminal = pipeline.tickChestSweep(context.Background(), deps, state, tickAt)
+		if terminal.failed || terminal.complete {
+			break
+		}
+	}
+	if terminal.failed || !terminal.complete {
+		t.Fatalf("monster-blocked loot = %+v phase=%q start=%d ticks=%d", terminal, pipeline.chest.phase, len(loot.startCalls), loot.tickCalls)
+	}
+	if clear.ticks == 0 {
+		t.Fatal("local clear did not run for the monster guarding the loot")
+	}
+	if len(loot.startCalls) != 2 || loot.tickCalls != 2 {
+		t.Fatalf("pickup start/tick = %d/%d, want 2/2 after the clear", len(loot.startCalls), loot.tickCalls)
+	}
+	if len(loot.clearSkipIDs) != 1 || loot.clearSkipIDs[0] != rune.UnitID {
+		t.Fatalf("ClearSkippedPickup = %v, want one release for the rune", loot.clearSkipIDs)
+	}
+}
+
+func TestChestSweepEmptyChestIgnoresDistantLeftoverLoot(t *testing.T) {
+	definition, _ := DefaultRunRegistry().Definition(RunIDLowerKurast)
+	pipeline := &runPipeline{definition: definition}
+	rack := closedObject(world.ArmorStand1ID, world.ObjectKindRack, 127, 5012, 2983)
+	rack.Mode = world.ObjectModeOpened
+	state := lowerKurastSweepState([]world.Object{
+		closedObject(world.JungleChest2ID, world.ObjectKindSuperChest, 126, 5027, 3012),
+		rack,
+	}, 5)
+	state.Player.Position = world.Position{X: 5027, Y: 3012}
+	// Streubeute eines früheren Kastens: weit außerhalb des Kastenumkreises.
+	stray := LootTarget{
+		UnitID: 411, Code: "gzv", Name: "Flawless Amethyst",
+		Position: world.Position{X: 5200, Y: 3200}, AreaID: world.LowerKurast,
+	}
+	loot := &mockLootActions{}
+	for i := 0; i < 8; i++ {
+		loot.scans = append(loot.scans, LootScanResult{HasTarget: true, NextTarget: stray})
+	}
+	deps := chestSweepDeps(&fakeChestOperate{open: true, world: &state}, &state)
+	deps.Loot = loot
+	now := time.Now()
+	var terminal stepResult
+	for i := 0; i < 40; i++ {
+		tickAt := now.Add(time.Duration(i) * 100 * time.Millisecond)
+		state.At = tickAt
+		terminal = pipeline.tickChestSweep(context.Background(), deps, state, tickAt)
+		if terminal.failed || terminal.complete {
+			break
+		}
+	}
+	if terminal.failed || !terminal.complete {
+		t.Fatalf("empty chest sweep = %+v phase=%q", terminal, pipeline.chest.phase)
+	}
+	if len(loot.startCalls) != 0 {
+		t.Fatalf("pickup started %d times for loot outside the chest radius", len(loot.startCalls))
+	}
+}
+
 func TestChestSweepReoffersMonsterBlockedKeepRuneAfterDelay(t *testing.T) {
 	definition, _ := DefaultRunRegistry().Definition(RunIDLowerKurast)
 	pipeline := &runPipeline{definition: definition}
@@ -1300,6 +1399,57 @@ func TestChestSweepRetriesHoverMissByApproaching(t *testing.T) {
 	}
 	if got := countChestEvents(trace, telemetry.ChestSkipped); got != 0 {
 		t.Fatalf("chest_skipped after hover retry = %d, events=%+v", got, trace.events)
+	}
+}
+
+// clickThenHoverMissChestOperate bestätigt genau einen Klick und verliert
+// danach den Hover, wie ein leerer Kasten, dessen Körper in den geöffneten
+// Zustand wechselt: kein Mode, keine Beute, nichts mehr anzuklicken.
+type clickThenHoverMissChestOperate struct {
+	operates int
+}
+
+func (f *clickThenHoverMissChestOperate) Tick(world.State, world.Object, float64) ChestOperateResult {
+	f.operates++
+	if f.operates == 1 {
+		return ChestOperateResult{Status: ChestOperateClicked, Done: true}
+	}
+	return ChestOperateResult{Status: ChestOperateHoverNotFound, Done: true}
+}
+
+func (f *clickThenHoverMissChestOperate) OperateRangeTiles() float64 { return 18 }
+func (f *clickThenHoverMissChestOperate) Reset()                     {}
+
+// Nach einem bestätigten Klick auf einen leeren Kasten darf der Sweep keinen
+// zweiten vollen Hover-Sweep mit Annäherung starten. Der Zustand ist
+// entschieden: Beute-Fenster öffnen, Kasten als bedient merken, weiterziehen.
+func TestChestSweepStopsAfterHoverMissOnClickedChest(t *testing.T) {
+	definition, _ := DefaultRunRegistry().Definition(RunIDLowerKurast)
+	pipeline := &runPipeline{definition: definition}
+	state := lowerKurastSweepState([]world.Object{
+		closedObject(world.JungleChest2ID, world.ObjectKindSuperChest, 183, 5032, 3010),
+	}, 5)
+	state.Player.Position = world.Position{X: 5032, Y: 2994}
+	chest := &clickThenHoverMissChestOperate{}
+	combat := &recordingTeleportCombat{state: &state}
+	loot := &mockLootActions{}
+	now := time.Now()
+	deps := pipelineChestDeps{Chest: chest, Combat: combat, Loot: loot}
+	for i := 0; i < 40; i++ {
+		tickAt := now.Add(time.Duration(i) * 100 * time.Millisecond)
+		state.At = tickAt
+		if _, res := pipeline.tickChestWork(context.Background(), deps, state, tickAt, chestSelectSweep); res.failed {
+			t.Fatalf("tick %d failed: %+v", i, res)
+		}
+	}
+	if chest.operates != 2 {
+		t.Fatalf("operate calls = %d, want one click and one bounded re-probe", chest.operates)
+	}
+	if len(combat.targets) != 0 {
+		t.Fatalf("approach teleports = %v, want none after a confirmed click", combat.targets)
+	}
+	if loot.scanCalls == 0 {
+		t.Fatal("drop window did not open after the unconfirmed open")
 	}
 }
 

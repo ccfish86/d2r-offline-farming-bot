@@ -52,6 +52,20 @@ session:
 
 Retry-Klassen werden exakt validiert. Unbekannte oder doppelte Einträge sind ungültig; Präfix- und Substring-Matching sind ausgeschlossen. Frische und unveränderte Default-Listen übernehmen neue Retry-Gründe per Migration; umgestellte Listen bleiben unverändert.
 
+### Neue terminale Gründe (nicht retry-fähig)
+
+Die auflösungsgebundene Geometrie und die Vorbedingung vor dem Queue-Start führen neue terminale Gründe ein. Sie sind bewusst **keine** Retry-Klassen, weil ein Retry die Ursache nicht beseitigt:
+
+| Grund | Bedeutung |
+|-------|-----------|
+| `hover_not_found` | Der Klick-Loop hat das Ziel über alle Anker-Phasen und die begrenzte Wegpunkt-Erholung nicht hover-bestätigt. |
+| `unsupported_resolution` | Die laufende Client-Größe wird nicht unterstützt. |
+| `inventory_geometry_unavailable` | Für die laufende Client-Größe fehlt der Eintrag in `loot.stash.inventory_geometry`. |
+| `cow_transmute_geometry_unavailable` | Für die laufende Client-Größe fehlt der Eintrag in `loot.cow_portal_recipe.transmute`. |
+| `pre_start_exit_failed` | Das noch offene Spiel konnte vor dem Queue-Start nicht sicher beendet werden. |
+
+Alle fünf enden vor der ersten Eingabe bzw. ohne blinden Klick. Die Oberfläche übersetzt sie in `historyReasons.*`; ohne Eintrag fällt sie auf den Roh-Code zurück.
+
 ## Inspect-Preflight
 
 ```powershell

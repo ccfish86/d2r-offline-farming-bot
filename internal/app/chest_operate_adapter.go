@@ -8,15 +8,25 @@ import (
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
+// chestRetryProbeBudget begrenzt den Hover-Suchlauf, wenn derselbe Behälter
+// erneut bedient wird. Ein leerer Kasten ist nach dem ersten Klick geöffnet
+// und nicht mehr anhoverbar; der volle Anker-Sweep (3 × 15 Probes) kostet
+// dann nur Sekunden, bevor der Sweep aufgibt.
+const chestRetryProbeBudget = 3
+
 // chestOperateAdapter wraps the shared hover-confirmed entity clicker for hut
 // Supertruhen and nearby racks. Approach and Mode settle stay in the task
 // pipeline. Sorceress profiles open from Telekinesis range instead of walking
 // into left-click range.
 type chestOperateAdapter struct {
-	log           *slog.Logger
-	clicker       *pathing.EntityClicker
-	telekinesis   *remoteTelekinesis
-	targetUnitID  uint32
+	log          *slog.Logger
+	clicker      *pathing.EntityClicker
+	telekinesis  *remoteTelekinesis
+	targetUnitID uint32
+	// clickedUnitID hält fest, für welches Objekt bereits ein bestätigter
+	// Klick abgesetzt wurde. Er überlebt Reset, damit ein erneuter Tick auf
+	// dasselbe Objekt als Nachprobe mit kleinem Budget läuft.
+	clickedUnitID uint32
 	probeActive   bool
 	blockerUnitID uint32
 }
@@ -68,6 +78,7 @@ func (a *chestOperateAdapter) Tick(state world.State, target world.Object, maxDi
 	switch result.Status {
 	case pathing.ClickHit:
 		status = tasks.ChestOperateClicked
+		a.clickedUnitID = target.UnitID
 	case pathing.ClickTooFar:
 		status = tasks.ChestOperateTooFar
 	case pathing.ClickHoverNotFound:
@@ -96,6 +107,9 @@ func (a *chestOperateAdapter) clickTarget(state world.State, target world.Object
 	}
 	if a.telekinesis != nil {
 		click.Confirm = func() (bool, error) { return a.telekinesis.confirm(state) }
+	}
+	if a.clickedUnitID == target.UnitID {
+		click.ProbeBudget = chestRetryProbeBudget
 	}
 	return click
 }

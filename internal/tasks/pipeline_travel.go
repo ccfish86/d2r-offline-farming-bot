@@ -80,6 +80,11 @@ func (c *runPipeline) tickTravel(ctx context.Context, deps pipelineTravelDeps, s
 		if !deps.TownIntake.Tick(w).Done {
 			return stepResult{}
 		}
+		// Die Passage kann Keep-Kandidaten identifiziert und Verkaufsware
+		// entfernt haben. Der Stash-Entscheid aus dem Precheck wurde gegen den
+		// noch unidentifizierten Bestand getroffen und wird deshalb hier gegen
+		// den aktuellen Bestand neu bewertet.
+		c.refreshStashBacklog(deps, w)
 		return stepResult{complete: true}
 	case pipelineStepOpenWaypoint:
 		if deps.Waypoint == nil {
@@ -129,12 +134,13 @@ func (c *runPipeline) tickTravel(ctx context.Context, deps pipelineTravelDeps, s
 				return stepResult{}
 			}
 		}
-		// Lower Kurast kennt kein Boss-Ziel: Sobald ein Lagerfeuer aus der
-		// Kartenerinnerung bekannt ist, fliegt der Charakter direkt zum Camp,
-		// statt die aufgezeichnete Route abzuspielen. Die Route bleibt der
-		// Rückfall für die erste Fahrt, die die Feuer überhaupt sichtbar macht.
+		// Lower Kurast kennt kein Boss-Ziel: Sobald ein Kartenanker (Feuer
+		// oder Supertruhe) aus der Kartenerinnerung bekannt ist, fliegt der
+		// Charakter direkt dorthin, statt die aufgezeichnete Route
+		// abzuspielen. Die Route bleibt der Rückfall für die erste Fahrt, die
+		// die Anker überhaupt sichtbar macht.
 		if c.definition.HasCapability(RunCapabilityChestSweep) {
-			if res, handled := c.tickCampfireTravel(deps, w, now); handled {
+			if res, handled := c.tickAnchorTravel(deps, w, now); handled {
 				return res
 			}
 		}
@@ -405,6 +411,18 @@ func (c *runPipeline) armTownIntake(deps pipelineTravelDeps, w world.State, resu
 		c.travel.intakePending = deps.TownIntake.Pending(w)
 	}
 	return result
+}
+
+// refreshStashBacklog bewertet den Stash-Entscheid gegen den aktuellen Bestand.
+// Vor dem Stadt-Wegpunkt war der Bestand noch nicht identifiziert; erst nach der
+// Passage stehen die einlagerbaren Keep-Ziele fest.
+func (c *runPipeline) refreshStashBacklog(deps pipelineTravelDeps, w world.State) {
+	reporter, ok := deps.Loot.(stashBacklogReporter)
+	if !ok {
+		return
+	}
+	c.travel.stashBeforeTravel = reporter.StashBacklog(w)
+	c.travel.stashAfterAcquire = c.travel.stashBeforeTravel && w.Area.ID != world.RogueEncampment
 }
 
 // tickCowNoProgressRecovery stages retarget → approach → soft exit when the Cow

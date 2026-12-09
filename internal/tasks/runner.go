@@ -447,6 +447,12 @@ func (r *Runner) beginStep(name string, now time.Time) error {
 	if name == pipelineStepPickLoot && r.deps.Loot != nil {
 		r.deps.Loot.Reset()
 	}
+	// Die Startidentifikation ist pro Passage zustandsbehaftet und endet in
+	// einem terminalen Stadium. Ohne Reset würde nur der erste Lauf einer
+	// Core-Sitzung sie versuchen; alle folgenden überspringen sie still.
+	if name == pipelineStepTownIntake && r.deps.TownIntake != nil {
+		r.deps.TownIntake.Reset()
+	}
 	if r.run != nil {
 		r.run.onStepEnter(name)
 	}

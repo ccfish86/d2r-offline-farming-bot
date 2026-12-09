@@ -24,6 +24,22 @@ func (e *runReadinessError) Error() string { return e.reason }
 
 func failRunReadiness(reason string) error { return &runReadinessError{reason: reason} }
 
+// failRunReadinessLogged beendet die Readiness mit einem sichtbaren Fehler. Der
+// Supervisor stoppt bei einem Readiness-Fehler die Queue; ohne Log bliebe der
+// Abbruch für den Operator unsichtbar und der Bot stünde scheinbar still.
+func (rt *Runtime) failRunReadinessLogged(reason string, state world.State) error {
+	if rt != nil && rt.Log != nil {
+		rt.Log.Error("run readiness failed",
+			"reason", reason,
+			"run", rt.Config.Session.Run,
+			"area_id", state.Area.ID,
+			"gold_known", state.Player.GoldKnown,
+			"carried_gold", state.Player.Gold,
+		)
+	}
+	return failRunReadiness(reason)
+}
+
 // consumeRunReadiness runs once per queue runtime before the first productive
 // task tick. It owns Merc recovery and Cow Town restock without duplicating
 // either Town service implementation. An unreadable hireling is retried within
@@ -64,7 +80,7 @@ func (rt *Runtime) consumeRunReadiness(ctx context.Context, state world.State) (
 			return false, nil
 		}
 		if needsTownPreparation {
-			return false, failRunReadiness("run_readiness_requires_act1")
+			return false, rt.failRunReadinessLogged("run_readiness_requires_act1", state)
 		}
 	}
 	if reason == town.ReasonMercenaryStateInvalid {
@@ -76,7 +92,7 @@ func (rt *Runtime) consumeRunReadiness(ctx context.Context, state world.State) (
 	}
 	if reason != "" && reason != town.ReasonMercenaryDeadAtStart {
 		rt.runReadinessPending = false
-		return false, failRunReadiness(string(reason))
+		return false, rt.failRunReadinessLogged(string(reason), state)
 	}
 	if needsTownPreparation {
 		if rt.taskDeps.Town == nil {
@@ -89,7 +105,7 @@ func (rt *Runtime) consumeRunReadiness(ctx context.Context, state world.State) (
 		}
 		rt.taskDeps.Town.Reset()
 		if result.Status != "complete" {
-			return false, failRunReadiness(result.Reason)
+			return false, rt.failRunReadinessLogged(result.Reason, state)
 		}
 		rt.runReadinessPending = false
 		return true, nil

@@ -136,12 +136,12 @@ func resolveRunAvailabilities(cfg *config.Config, context RunAvailabilityContext
 
 		var route pathing.Route
 		routeID := assignments.Assignments[strings.ToLower(strings.TrimSpace(context.Character))][definition.ID]
-		// Lower Kurast ist ohne Route spielbar, sobald die Lagerfeuer dieser
-		// Karte gemerkt sind: Der Anker stammt dann aus der Landmark-Datei, nicht
+		// Lower Kurast ist ohne Route spielbar, sobald die Kartenanker dieser
+		// Karte gemerkt sind: Die Ziele stammen dann aus der Cache-Datei, nicht
 		// aus aufgezeichneten Pfadpunkten. Alle anderen Runs brauchen ihre Route.
-		campfireAnchored := strings.TrimSpace(routeID) == "" && campfireAnchoredRun(cfg, definition.ID, context.Character, context.Difficulty, context.GameVersion, context.MapSeed)
+		cacheAnchored := strings.TrimSpace(routeID) == "" && mapCacheAnchoredRun(cfg, definition.ID, context.Character, context.Difficulty, context.GameVersion, context.MapSeed)
 		if strings.TrimSpace(routeID) == "" {
-			if !campfireAnchored {
+			if !cacheAnchored {
 				availability.Route.Reason = tasks.RunReasonRouteMissing
 				availability.Reasons = append(availability.Reasons, tasks.RunReasonRouteAssignmentMissing)
 			}
@@ -186,7 +186,7 @@ func resolveRunAvailabilities(cfg *config.Config, context RunAvailabilityContext
 
 		availability.Reasons = uniqueSortedRunReasons(availability.Reasons)
 		if len(availability.Reasons) == 0 {
-			if campfireAnchored {
+			if cacheAnchored {
 				availability.Status = tasks.RunAvailabilityAvailable
 			} else if route.Binding.LayoutFingerprint.Hash != "" && context.LayoutFingerprint == "" {
 				availability.Status = tasks.RunAvailabilityRuntimeValidationRequired

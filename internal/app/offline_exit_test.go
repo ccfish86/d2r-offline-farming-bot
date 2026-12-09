@@ -1,6 +1,8 @@
 package app
 
 import (
+	"io"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -277,6 +279,120 @@ func TestOfflineExitMachineDirectModeRequiresFreshStableGameContext(t *testing.T
 			}
 		})
 	}
+}
+
+// TestOfflineExitMachineGracesIncompleteContext deckt die begrenzte Kulanz ab:
+// Ein kurz unvollständiger Kontext (z. B. MapSeed==0 direkt nach einem
+// Übergang) darf den Handoff nicht sofort abbrechen, aber auch keine Eingabe
+// senden. Nach der Kulanz bleibt er unverändert fail-closed.
+func TestOfflineExitMachineGracesIncompleteContext(t *testing.T) {
+	base := time.Unix(100, 0)
+	incomplete := func() world.State {
+		state := safeOfflineExitState()
+		state.Area = world.LookupArea(world.BlackMarsh)
+		state.Identity.MapSeed = 0
+		return state
+	}
+
+	t.Run("recovers inside the grace window", func(t *testing.T) {
+		machine := &offlineExitMachine{mode: offlineExitCurrentArea}
+		state := incomplete()
+		for tick := 0; tick < 3; tick++ {
+			state.At = base.Add(time.Duration(tick) * time.Millisecond)
+			action, done, err := machine.tick(state.At, state)
+			if err != nil || done || action != offlineExitNoAction {
+				t.Fatalf("grace tick %d action=%d done=%v err=%v", tick, action, done, err)
+			}
+		}
+		recovered := state
+		recovered.Identity.MapSeed = 42
+		for tick := 0; tick < offlineExitStableTicks; tick++ {
+			recovered.At = base.Add(time.Duration(10+tick) * time.Millisecond)
+			action, done, err := machine.tick(recovered.At, recovered)
+			if err != nil || done || action != offlineExitNoAction {
+				t.Fatalf("recovered tick %d action=%d done=%v err=%v", tick, action, done, err)
+			}
+		}
+		recovered.At = base.Add(time.Duration(10+offlineExitStableTicks)*time.Millisecond + offlineExitTownSettle)
+		action, _, err := machine.tick(recovered.At, recovered)
+		if err != nil || action != offlineExitPressEscape {
+			t.Fatalf("escape action=%d err=%v", action, err)
+		}
+	})
+
+	t.Run("pinned context survives a single seed read failure", func(t *testing.T) {
+		// Ein einzelner MapSeed==0-Snapshot nach dem Pinning ist ein Read-Aussetzer
+		// und kein Kontextwechsel. Er darf die Sitzung nicht beenden.
+		machine := &offlineExitMachine{mode: offlineExitCurrentArea}
+		pinned := safeOfflineExitState()
+		pinned.Area = world.LookupArea(world.BlackMarsh)
+		pinned.Identity.MapSeed = 42
+		pinned.At = base
+		if _, _, err := machine.tick(base, pinned); err != nil {
+			t.Fatalf("pin tick err=%v", err)
+		}
+		glitched := pinned
+		glitched.Identity.MapSeed = 0
+		glitched.At = base.Add(200 * time.Millisecond)
+		if _, _, err := machine.tick(glitched.At, glitched); err != nil {
+			t.Fatalf("pinned grace tick err=%v", err)
+		}
+		recovered := pinned
+		recovered.At = base.Add(400 * time.Millisecond)
+		if _, _, err := machine.tick(recovered.At, recovered); err != nil {
+			t.Fatalf("recovered tick err=%v", err)
+		}
+	})
+
+	t.Run("pinned context still fails closed on a readable foreign area", func(t *testing.T) {
+		machine := &offlineExitMachine{mode: offlineExitCurrentArea}
+		pinned := safeOfflineExitState()
+		pinned.Area = world.LookupArea(world.BlackMarsh)
+		pinned.Identity.MapSeed = 42
+		pinned.At = base
+		if _, _, err := machine.tick(base, pinned); err != nil {
+			t.Fatalf("pin tick err=%v", err)
+		}
+		moved := pinned
+		moved.Area = world.LookupArea(world.StonyField)
+		moved.Identity.MapSeed = 0
+		moved.At = base.Add(200 * time.Millisecond)
+		_, _, err := machine.tick(moved.At, moved)
+		if err == nil || !strings.Contains(err.Error(), "context changed") {
+			t.Fatalf("err = %v", err)
+		}
+	})
+
+	t.Run("fails closed after the grace window", func(t *testing.T) {
+		machine := &offlineExitMachine{mode: offlineExitCurrentArea}
+		state := incomplete()
+		state.At = base
+		if _, _, err := machine.tick(base, state); err != nil {
+			t.Fatalf("first grace tick err=%v", err)
+		}
+		_, _, err := machine.tick(base.Add(offlineExitContextGrace), state)
+		if err == nil || !strings.Contains(err.Error(), "context is incomplete") {
+			t.Fatalf("err = %v", err)
+		}
+	})
+
+	t.Run("sends no input during the grace window", func(t *testing.T) {
+		machine := &offlineExitMachine{
+			mode: offlineExitCurrentArea,
+			log:  slog.New(slog.NewTextHandler(io.Discard, nil)),
+		}
+		state := incomplete()
+		for tick := 0; tick < 8; tick++ {
+			state.At = base.Add(time.Duration(tick) * 100 * time.Millisecond)
+			action, done, err := machine.tick(state.At, state)
+			if err != nil || done || action != offlineExitNoAction {
+				t.Fatalf("tick %d action=%d done=%v err=%v", tick, action, done, err)
+			}
+		}
+		if machine.contextArea != world.None || machine.quitMenuRequests != 0 || machine.stage != offlineExitAwaitSafeTown {
+			t.Fatalf("context=%d requests=%d stage=%s", machine.contextArea, machine.quitMenuRequests, machine.stage)
+		}
+	})
 }
 
 func TestOfflineExitMachineStopsEscapeRetriesAtBudget(t *testing.T) {

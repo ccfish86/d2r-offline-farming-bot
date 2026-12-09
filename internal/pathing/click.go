@@ -1,12 +1,17 @@
 package pathing
 
 import (
+	"fmt"
 	"log/slog"
 	"math"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/input"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
+
+// maxProbeTrajectory begrenzt die für die Fehlerdiagnose gespeicherten
+// Mauspositionen. Mehr Punkte wären in einer Logzeile nicht mehr lesbar.
+const maxProbeTrajectory = 16
 
 // ClickStatus is the per-tick outcome of the entity click loop.
 type ClickStatus string
@@ -43,6 +48,12 @@ type ClickTarget struct {
 	// Telekinesis chest open on the right mouse slot. A nil Confirm keeps the
 	// plain left click.
 	Confirm ClickConfirm
+	// ProbeBudget begrenzt die Suche auf wenige Mauspositionen und schaltet
+	// die zusätzlichen Anker-Phasen ab. Er gilt für einen erneuten Klick auf
+	// ein bereits bedientes Objekt: Dessen Körper ist meist schon geöffnet und
+	// damit nicht mehr anhoverbar, ein voller Sweep kostet nur Sekunden. Null
+	// behält das konfigurierte Probe-Budget.
+	ProbeBudget int
 }
 
 // ClickConfirm performs the terminal action for a hovered target.
@@ -57,7 +68,7 @@ type ClickConfirm func() (sent bool, err error)
 // ClickTickResult reports the click-loop state after one Tick.
 type ClickTickResult struct {
 	Status  ClickStatus
-	Attempt int // Mouse positions tried so far for the current target.
+	Attempt int // Mouse positions tried so far for the current target, all anchor phases.
 	Done    bool
 	// TargetUnitID identifies the entity pinned for this bounded click search.
 	TargetUnitID uint32
@@ -82,6 +93,12 @@ type EntityClicker struct {
 	target  ClickTarget
 	active  bool
 	attempt int
+	// phase ist der aktuelle Anker-Index: 0 nutzt AnchorOffsetTiles, jeder
+	// weitere Eintrag nutzt AnchorOffsetTilesSweep[phase-1]. totalProbes zählt
+	// alle Mauspositionen über alle Phasen, damit die Abschlussdiagnose die
+	// tatsächlich abgedeckte Fläche zeigt.
+	phase       int
+	totalProbes int
 	// probeX/probeY keep the reference-pixel offset of the last mouse move so
 	// a hover confirmation can log the offset that actually worked. probeScale
 	// and the client size record the resolution that measurement was taken at.
@@ -90,7 +107,18 @@ type EntityClicker struct {
 	probeScale        float64
 	probeClientW      int
 	probeClientH      int
+	baseClientX       int
+	baseClientY       int
+	trajectory        []string
 	lastBlockerUnitID uint32
+	// hitKnown/hitUnitID/hitOffsetX/hitOffsetY/hitAnchorTiles halten den
+	// bestätigten Klickpunkt fest. Reset() lässt sie stehen, damit der nächste
+	// Suchlauf auf demselben Objekt genau dort beginnt, wo der Klick saß.
+	hitKnown       bool
+	hitUnitID      uint32
+	hitOffsetX     int
+	hitOffsetY     int
+	hitAnchorTiles float64
 }
 
 // NewEntityClicker wires the click loop to input, a projector, and click tuning.
@@ -107,13 +135,63 @@ func NewEntityClicker(log *slog.Logger, in InputDriver, projector Projector, cfg
 func (c *EntityClicker) Reset() {
 	c.active = false
 	c.attempt = 0
+	c.phase = 0
+	c.totalProbes = 0
 	c.target = ClickTarget{}
 	c.probeX = 0
 	c.probeY = 0
 	c.probeScale = 0
 	c.probeClientW = 0
 	c.probeClientH = 0
+	c.baseClientX = 0
+	c.baseClientY = 0
+	c.trajectory = nil
 	c.lastBlockerUnitID = 0
+}
+
+// totalPhases zählt die Anker-Phasen für dieses Ziel. Nur object-Ziele
+// erhalten die zusätzlichen Sweep-Anker; alle anderen Ziele verhalten sich
+// unverändert.
+func (c *EntityClicker) totalPhases(target ClickTarget) int {
+	if target.UnitType != world.HoverUnitTypeObject {
+		return 1
+	}
+	return 1 + len(c.cfg.AnchorOffsetTilesSweep)
+}
+
+// currentAnchorOffset liefert den Anker-Versatz der aktuellen Phase.
+func (c *EntityClicker) currentAnchorOffset() float64 {
+	if c.phase <= 0 || c.phase > len(c.cfg.AnchorOffsetTilesSweep) {
+		return c.cfg.AnchorOffsetTiles
+	}
+	return c.cfg.AnchorOffsetTilesSweep[c.phase-1]
+}
+
+// advancePhase wechselt auf den nächsten Sweep-Anker und meldet false, wenn
+// alle Phasen verbraucht sind. Jede Phase erhält ein eigenes Probe-Budget.
+func (c *EntityClicker) advancePhase(target ClickTarget) bool {
+	if c.phase >= c.totalPhases(target)-1 {
+		return false
+	}
+	c.phase++
+	c.attempt = 0
+	c.log.Info("entity click anchor sweep",
+		"target", target.Name,
+		"unit_id", target.UnitID,
+		"unit_type", target.UnitType.String(),
+		"phase", c.phase,
+		"anchor_offset_tiles", c.currentAnchorOffset(),
+		"total_probes", c.totalProbes,
+	)
+	return true
+}
+
+// noteTrajectory hält die letzten Mauspositionen für die Fehlerdiagnose fest.
+func (c *EntityClicker) noteTrajectory(clientX, clientY int) {
+	c.trajectory = append(c.trajectory, fmt.Sprintf("%d,%d", clientX, clientY))
+	if len(c.trajectory) > maxProbeTrajectory {
+		c.trajectory = c.trajectory[len(c.trajectory)-maxProbeTrajectory:]
+	}
 }
 
 // Tick advances the hover-feedback loop by one step. maxDistance gates how far
@@ -148,15 +226,15 @@ func (c *EntityClicker) Tick(state world.State, target ClickTarget, maxDistance 
 			// the confirmed hover alive instead of moving on to the next probe.
 			sent, confirmErr := target.Confirm()
 			if confirmErr != nil {
-				return ClickTickResult{Status: ClickPending, Attempt: c.attempt, TargetUnitID: target.UnitID, BlockerUnitID: c.lastBlockerUnitID}, confirmErr
+				return ClickTickResult{Status: ClickPending, Attempt: c.totalProbes, TargetUnitID: target.UnitID, BlockerUnitID: c.lastBlockerUnitID}, confirmErr
 			}
 			if !sent {
-				return ClickTickResult{Status: ClickPending, Attempt: c.attempt, TargetUnitID: target.UnitID, BlockerUnitID: c.lastBlockerUnitID}, nil
+				return ClickTickResult{Status: ClickPending, Attempt: c.totalProbes, TargetUnitID: target.UnitID, BlockerUnitID: c.lastBlockerUnitID}, nil
 			}
 		} else if err := c.input.Click(input.MouseLeft); err != nil {
-			return ClickTickResult{Status: ClickPending, Attempt: c.attempt, TargetUnitID: target.UnitID, BlockerUnitID: c.lastBlockerUnitID}, err
+			return ClickTickResult{Status: ClickPending, Attempt: c.totalProbes, TargetUnitID: target.UnitID, BlockerUnitID: c.lastBlockerUnitID}, err
 		}
-		attempts := c.attempt
+		attempts := c.totalProbes
 		blockerUnitID := c.lastBlockerUnitID
 		clickKind := "left_click"
 		if target.Confirm != nil {
@@ -165,11 +243,21 @@ func (c *EntityClicker) Tick(state world.State, target ClickTarget, maxDistance 
 		// The confirmed offset is the calibration measurement: it is logged in
 		// reference pixels so 1280×720 and 1920×1080 runs can be compared and
 		// fed back into `pathing.click.preferred_offsets`.
+		// Der bestätigte Versatz ist der Anker für einen erneuten Klick auf
+		// dasselbe Objekt. Er überlebt das folgende Reset.
+		c.hitKnown = true
+		c.hitUnitID = target.UnitID
+		c.hitOffsetX = c.probeX
+		c.hitOffsetY = c.probeY
+		c.hitAnchorTiles = c.currentAnchorOffset()
 		c.log.Info("entity click confirmed",
 			"target", target.Name,
 			"unit_id", target.UnitID,
 			"unit_type", target.UnitType.String(),
-			"hover_attempt", attempts,
+			"hover_attempt", c.attempt,
+			"phase", c.phase,
+			"total_probes", attempts,
+			"anchor_offset_tiles", c.currentAnchorOffset(),
 			"click", clickKind,
 			"offset_ref_x", c.probeX,
 			"offset_ref_y", c.probeY,
@@ -181,16 +269,27 @@ func (c *EntityClicker) Tick(state world.State, target ClickTarget, maxDistance 
 		return ClickTickResult{Status: ClickHit, Attempt: attempts, Done: true, TargetUnitID: target.UnitID, BlockerUnitID: blockerUnitID}, nil
 	}
 
-	if c.active && c.attempt >= c.cfg.MaxHoverAttempts {
-		attempts := c.attempt
+	limit := c.cfg.MaxHoverAttempts
+	budgeted := target.ProbeBudget > 0 && target.ProbeBudget < limit
+	if budgeted {
+		limit = target.ProbeBudget
+	}
+	if c.active && c.attempt >= limit && (budgeted || !c.advancePhase(target)) {
+		attempts := c.totalProbes
 		blockerUnitID := c.lastBlockerUnitID
 		c.log.Warn("entity click hover not found",
 			"target", target.Name,
 			"unit_id", target.UnitID,
 			"unit_type", target.UnitType.String(),
-			"attempts", attempts,
+			"attempts", c.attempt,
+			"total_probes", attempts,
+			"sweep_phases", c.totalPhases(target),
+			"anchor_offset_tiles", c.currentAnchorOffset(),
 			"last_offset_ref_x", c.probeX,
 			"last_offset_ref_y", c.probeY,
+			"base_client_x", c.baseClientX,
+			"base_client_y", c.baseClientY,
+			"probe_trajectory", c.trajectory,
 			"client_width", c.probeClientW,
 			"client_height", c.probeClientH,
 			"hovered", state.Hover.IsHovered,
@@ -207,34 +306,48 @@ func (c *EntityClicker) Tick(state world.State, target ClickTarget, maxDistance 
 		return ClickTickResult{Status: ClickProjectionFailed, Done: true, TargetUnitID: target.UnitID}, nil
 	}
 
-	clientX, clientY, offsetX, offsetY, ok := projectHoverProbe(c.projector, state.Player.Position, target.Position, win, c.cfg, c.attempt)
+	anchorTiles := c.currentAnchorOffset()
+	var probe hoverProbe
+	if c.hitKnown && c.hitUnitID == target.UnitID && c.phase == 0 && c.attempt == 0 {
+		anchorTiles = c.hitAnchorTiles
+		probe, ok = projectHoverProbeOffset(c.projector, state.Player.Position, target.Position, win, anchorTiles, c.hitOffsetX, c.hitOffsetY)
+	} else {
+		probe, ok = projectHoverProbeAt(c.projector, state.Player.Position, target.Position, win, c.cfg, c.attempt, anchorTiles)
+	}
 	if !ok {
 		c.Reset()
 		return ClickTickResult{Status: ClickProjectionFailed, Done: true, TargetUnitID: target.UnitID}, nil
 	}
 
-	if err := c.input.MoveTo(clientX, clientY); err != nil {
-		return ClickTickResult{Status: ClickPending, Attempt: c.attempt, TargetUnitID: target.UnitID, BlockerUnitID: c.lastBlockerUnitID}, err
+	if err := c.input.MoveTo(probe.ClientX, probe.ClientY); err != nil {
+		return ClickTickResult{Status: ClickPending, Attempt: c.totalProbes, TargetUnitID: target.UnitID, BlockerUnitID: c.lastBlockerUnitID}, err
 	}
 
 	c.target = target
 	c.active = true
 	c.attempt++
-	c.probeX = offsetX
-	c.probeY = offsetY
+	c.totalProbes++
+	c.probeX = probe.OffsetX
+	c.probeY = probe.OffsetY
 	c.probeScale = probeScale(win)
 	c.probeClientW = win.ClientWidth
 	c.probeClientH = win.ClientHeight
+	c.baseClientX = probe.BaseX
+	c.baseClientY = probe.BaseY
+	c.noteTrajectory(probe.ClientX, probe.ClientY)
 	c.log.Debug("entity click probe",
 		"target", target.Name,
 		"unit_id", target.UnitID,
 		"hover_attempt", c.attempt,
-		"offset_ref_x", offsetX,
-		"offset_ref_y", offsetY,
-		"client_x", clientX,
-		"client_y", clientY,
+		"phase", c.phase,
+		"anchor_offset_tiles", anchorTiles,
+		"total_probes", c.totalProbes,
+		"offset_ref_x", probe.OffsetX,
+		"offset_ref_y", probe.OffsetY,
+		"client_x", probe.ClientX,
+		"client_y", probe.ClientY,
 	)
-	return ClickTickResult{Status: ClickPending, Attempt: c.attempt, TargetUnitID: target.UnitID, BlockerUnitID: c.lastBlockerUnitID}, nil
+	return ClickTickResult{Status: ClickPending, Attempt: c.totalProbes, TargetUnitID: target.UnitID, BlockerUnitID: c.lastBlockerUnitID}, nil
 }
 
 // ProjectHoverProbe projects an entity's visible-body anchor and applies one
@@ -255,19 +368,48 @@ func ProjectHoverProbe(projector Projector, player, target world.Position, win i
 // projectHoverProbe additionally reports the applied reference-pixel offset so
 // the click loop can log the measurement that fed [ClickConfig.PreferredOffsets].
 func projectHoverProbe(projector Projector, player, target world.Position, win input.WindowInfo, cfg ClickConfig, attempt int) (clientX, clientY, offsetX, offsetY int, ok bool) {
+	probe, ok := projectHoverProbeAt(projector, player, target, win, cfg, attempt, cfg.AnchorOffsetTiles)
+	return probe.ClientX, probe.ClientY, probe.OffsetX, probe.OffsetY, ok
+}
+
+// hoverProbe ist eine projizierte Mausposition samt Diagnosedaten.
+type hoverProbe struct {
+	ClientX int
+	ClientY int
+	OffsetX int
+	OffsetY int
+	BaseX   int
+	BaseY   int
+}
+
+// projectHoverProbeAt projiziert einen Anker und wendet einen Probe-Versatz an.
+// Der Anker-Versatz ist Parameter, damit der Klick-Loop seine Sweep-Phasen
+// durchlaufen kann, ohne die Konfiguration zu verändern.
+func projectHoverProbeAt(projector Projector, player, target world.Position, win input.WindowInfo, cfg ClickConfig, attempt int, anchorOffsetTiles float64) (hoverProbe, bool) {
 	if projector == nil || attempt < 0 {
-		return 0, 0, 0, 0, false
-	}
-	anchor := anchoredPosition(target, cfg.AnchorOffsetTiles)
-	baseX, baseY, projected := projector.Project(player, anchor, win)
-	if !projected {
-		return 0, 0, 0, 0, false
+		return hoverProbe{}, false
 	}
 	dx, dy := probeOffset(cfg, attempt)
+	return projectHoverProbeOffset(projector, player, target, win, anchorOffsetTiles, dx, dy)
+}
+
+// projectHoverProbeOffset projiziert den Anker mit einem bereits bekannten
+// Referenzpixel-Versatz, etwa dem bestätigten Klickpunkt eines früheren
+// Versuchs. Anker-Versatz und Versatz werden wie im Spirallauf skaliert.
+func projectHoverProbeOffset(projector Projector, player, target world.Position, win input.WindowInfo, anchorOffsetTiles float64, dx, dy int) (hoverProbe, bool) {
+	if projector == nil {
+		return hoverProbe{}, false
+	}
+	anchor := anchoredPosition(target, anchorOffsetTiles)
+	baseX, baseY, projected := projector.Project(player, anchor, win)
+	if !projected {
+		return hoverProbe{}, false
+	}
 	scale := probeScale(win)
-	clientX = baseX + int(math.Round(float64(dx)*scale))
-	clientY = baseY + int(math.Round(float64(dy)*scale))
-	return clientX, clientY, dx, dy, isPlayableClientPoint(clientX, clientY, win)
+	clientX := baseX + int(math.Round(float64(dx)*scale))
+	clientY := baseY + int(math.Round(float64(dy)*scale))
+	probe := hoverProbe{ClientX: clientX, ClientY: clientY, OffsetX: dx, OffsetY: dy, BaseX: baseX, BaseY: baseY}
+	return probe, isPlayableClientPoint(clientX, clientY, win)
 }
 
 // probeOffset returns calibrated offsets before falling back to the spiral.

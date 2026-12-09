@@ -86,13 +86,20 @@ func TestTownPortalActionsFailsClosed(t *testing.T) {
 		now := time.Now()
 		_ = actions.Tick(context.Background(), townPortalState(), now)
 		_ = actions.Tick(context.Background(), townPortalState(), now.Add(townPortalActivationSettle))
+		// Das Portal ist ein object-Ziel: jede Anker-Phase erhält das volle,
+		// um den Portal-Faktor erweiterte Probe-Budget.
+		wantProbes := cfg.Click.MaxHoverAttempts * townPortalHoverAttemptMultiplier *
+			(1 + len(cfg.Click.AnchorOffsetTilesSweep))
 		var res TownPortalActionResult
-		for attempt := 0; attempt < townPortalHoverAttemptMultiplier; attempt++ {
+		for attempt := 0; attempt <= wantProbes; attempt++ {
 			state := townPortalState()
 			if attempt == 1 {
 				state.Hover = world.HoverInfo{IsHovered: true, UnitType: world.HoverUnitTypeMonster, UnitID: 99}
 			}
 			res = actions.Tick(context.Background(), state, now.Add(townPortalActivationSettle+time.Duration(attempt+1)*time.Millisecond))
+			if res.Done {
+				break
+			}
 		}
 		if res.Status != TownPortalActionHoverNotFound || !res.Done {
 			t.Fatalf("tick = %+v, want hover_not_found", res)

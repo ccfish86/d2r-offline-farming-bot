@@ -13,6 +13,11 @@ import (
 const (
 	blockedPointMaxInputs        = 2
 	blockedPointMinProgressTiles = 1.0
+	// blockedPointStallTimeout deckelt den Stillstand an einem Punkt. Zwei
+	// Eingaben ohne Fortschritt allein reichen nicht: die Quittung eines
+	// Teleports kann ausbleiben, während der Charakter sichtbar vor einer
+	// blockierten Kachel steht. Ohne Zeitdeckel blieb er mehrere Sekunden dort.
+	blockedPointStallTimeout = 2500 * time.Millisecond
 )
 
 var (
@@ -108,7 +113,10 @@ type routePointWatchdog struct {
 	bestDistance       float64
 	inputsWithoutGain  int
 	latestInputOutcome time.Time
-	active             bool
+	// stallSince startet das Stillstandsfenster ab der ersten Eingabe ohne
+	// Fortschritt und wird bei jedem Tiles-Gewinn zurückgesetzt.
+	stallSince time.Time
+	active     bool
 }
 
 // NewRouteSegmentPlayer builds an isolated player for one segment index.
@@ -474,14 +482,19 @@ func (p *RouteSegmentPlayer) tickPointWatchdog(state world.State, target world.P
 		p.pointWatchdog.bestDistance = distance
 		p.pointWatchdog.inputsWithoutGain = 0
 		p.pointWatchdog.latestInputOutcome = time.Time{}
-		return false
-	}
-	if p.pointWatchdog.inputsWithoutGain < blockedPointMaxInputs {
+		p.pointWatchdog.stallSince = time.Time{}
 		return false
 	}
 	now := state.At
 	if now.IsZero() {
 		now = time.Now()
+	}
+	if p.pointWatchdog.stallSince.IsZero() {
+		p.pointWatchdog.stallSince = now
+	}
+	if p.pointWatchdog.inputsWithoutGain < blockedPointMaxInputs &&
+		now.Sub(p.pointWatchdog.stallSince) < blockedPointStallTimeout {
+		return false
 	}
 	if !p.pointWatchdog.latestInputOutcome.IsZero() && now.Before(p.pointWatchdog.latestInputOutcome) {
 		return true

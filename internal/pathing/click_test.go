@@ -104,9 +104,11 @@ func TestEntityClickerHoverNotFound(t *testing.T) {
 	cfg.MaxHoverAttempts = 3
 	clicker := NewEntityClicker(testLogger(), in, DefaultRelativeProjector(), cfg)
 	target := testClickTarget()
+	// object-Ziele durchlaufen jede Anker-Phase mit eigenem Probe-Budget.
+	wantProbes := cfg.MaxHoverAttempts * (1 + len(cfg.AnchorOffsetTilesSweep))
 
 	var last ClickTickResult
-	for i := 0; i < 10; i++ {
+	for i := 0; i <= wantProbes; i++ {
 		hover := world.HoverInfo{}
 		if i == 2 {
 			hover = world.HoverInfo{IsHovered: true, UnitType: world.HoverUnitTypeMonster, UnitID: 99}
@@ -129,8 +131,82 @@ func TestEntityClickerHoverNotFound(t *testing.T) {
 	if len(in.clicks) != 0 {
 		t.Fatalf("clicks=%d, want 0 (no blind click)", len(in.clicks))
 	}
-	if len(in.moves) != 3 {
-		t.Fatalf("moves=%d, want 3 (max attempts)", len(in.moves))
+	if len(in.moves) != wantProbes {
+		t.Fatalf("moves=%d, want %d (every anchor phase)", len(in.moves), wantProbes)
+	}
+	// Die Sweep-Anker verschieben die Basis: Phase 2 beginnt nicht auf dem
+	// Punkt, den Phase 1 mit demselben Spiral-Index probt hat.
+	if in.moves[0] == in.moves[cfg.MaxHoverAttempts] {
+		t.Fatalf("sweep phase reused probe point %v, want a shifted anchor", in.moves[0])
+	}
+}
+
+// Die zusätzlichen Anker-Phasen gelten nur für object-Ziele. Alle anderen
+// Ziele behalten das bisherige Probe-Budget, damit ein fehlender Hover bei
+// Monstern oder Items nicht länger dauert als zuvor.
+func TestEntityClickerSweepOnlyForObjectTargets(t *testing.T) {
+	in := newMockInput()
+	cfg := DefaultConfig().Click
+	cfg.MaxHoverAttempts = 3
+	clicker := NewEntityClicker(testLogger(), in, DefaultRelativeProjector(), cfg)
+	target := testClickTarget()
+	target.UnitType = world.HoverUnitTypeMonster
+
+	var last ClickTickResult
+	for i := 0; i <= cfg.MaxHoverAttempts; i++ {
+		res, err := clicker.Tick(testClickState(world.HoverInfo{}), target, 0)
+		if err != nil {
+			t.Fatalf("Tick() error = %v", err)
+		}
+		last = res
+		if res.Done {
+			break
+		}
+	}
+	if last.Status != ClickHoverNotFound || !last.Done {
+		t.Fatalf("final result = %+v, want hover_not_found", last)
+	}
+	if len(in.moves) != cfg.MaxHoverAttempts {
+		t.Fatalf("moves=%d, want %d (no anchor sweep)", len(in.moves), cfg.MaxHoverAttempts)
+	}
+}
+
+// Ein erneuter Suchlauf auf demselben Objekt beginnt auf dem bestätigten
+// Klickpunkt und endet mit dem gesetzten Budget ohne Anker-Sweep. So kostet
+// eine bereits geöffnete Truhe wenige Probes statt der vollen 45.
+func TestEntityClickerRepeatsConfirmedOffsetWithProbeBudget(t *testing.T) {
+	in := newMockInput()
+	clicker := NewEntityClicker(testLogger(), in, DefaultRelativeProjector(), DefaultConfig().Click)
+	target := testClickTarget()
+	if _, err := clicker.Tick(testClickState(world.HoverInfo{}), target, 0); err != nil {
+		t.Fatalf("probe tick error = %v", err)
+	}
+	hover := world.HoverInfo{IsHovered: true, UnitType: world.HoverUnitTypeObject, UnitID: target.UnitID}
+	if res, err := clicker.Tick(testClickState(hover), target, 0); err != nil || res.Status != ClickHit {
+		t.Fatalf("hit tick = %+v err=%v", res, err)
+	}
+	hitProbe := in.moves[0]
+
+	target.ProbeBudget = 3
+	var last ClickTickResult
+	for i := 0; i < 10; i++ {
+		res, err := clicker.Tick(testClickState(world.HoverInfo{}), target, 0)
+		if err != nil {
+			t.Fatalf("re-probe tick error = %v", err)
+		}
+		last = res
+		if res.Done {
+			break
+		}
+	}
+	if last.Status != ClickHoverNotFound || !last.Done {
+		t.Fatalf("re-probe result = %+v, want hover_not_found", last)
+	}
+	if got := len(in.moves) - 1; got != target.ProbeBudget {
+		t.Fatalf("re-probe moves = %d, want %d without anchor sweep", got, target.ProbeBudget)
+	}
+	if in.moves[1] != hitProbe {
+		t.Fatalf("first re-probe = %v, want the confirmed point %v", in.moves[1], hitProbe)
 	}
 }
 

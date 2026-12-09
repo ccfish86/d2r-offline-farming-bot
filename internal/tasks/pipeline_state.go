@@ -154,6 +154,11 @@ type pipelineChestState struct {
 	settleTicks        int
 	dropWaitTicks      int
 	lootNoTargetTicks  int
+	// lootAnchor/lootAnchorSet halten die Position des zuletzt geöffneten
+	// Objekts. Nur Beute in diesem Umkreis gehört zum gerade geöffneten Kasten
+	// und wird eingesammelt; Streubeute erledigen die übrigen Schritte.
+	lootAnchor    world.Position
+	lootAnchorSet bool
 	// lootThreatRetries zählt, wie oft ein vom Monster-Guard abgelehnter
 	// Keep-Gegenstand im selben Sweep wieder freigegeben wurde;
 	// lootThreatReleaseAt merkt sich den frühesten Freigabezeitpunkt. Beide
@@ -181,14 +186,25 @@ type pipelineChestState struct {
 	evadeAttempts int
 	evadeAt       time.Time
 	evadeSnapshot time.Time
-	// fireVisited hält Lagerfeuer, die der Sweep erreicht oder erfolglos
-	// angeflogen hat. Der Schlüssel ist die Kachelposition, weil eine UnitID
-	// über einen Area-Reload hinweg wechselt.
-	fireVisited          map[string]bool
-	campfireTarget       world.Position
-	campfireTargetSet    bool
-	campfireBestDistance float64
-	campfireStalls       int
+	// anchorVisited hält Kartenanker (Lagerfeuer, Supertruhen), die der Sweep
+	// erreicht oder erfolglos angeflogen hat. Der Schlüssel ist die
+	// Kachelposition, weil eine UnitID über einen Area-Reload hinweg wechselt.
+	anchorVisited      map[string]bool
+	anchorTarget       world.Position
+	anchorTargetSet    bool
+	anchorBestDistance float64
+	// anchorBestAt/ anchorSettle begrenzen einen Anflug: Beste Distanz seit
+	// dem letzten Fortschritt und die ruhigen Sweep-Ticks am angeflogenen Anker,
+	// bevor er als besucht gilt.
+	anchorBestAt time.Time
+	anchorSettle int
+	// anchorOrder hält die in diesem Lauf tatsächlich angelaufene Reihenfolge.
+	// Sie ersetzt die gemerkte Route nur, wenn sie alle Anker abdeckt.
+	anchorOrder []world.Position
+	// anchorTour/anchorTourLoaded cachen die gemerkte Reihenfolge für die Dauer
+	// eines Schritts; der Reset des Schritts lädt sie erneut.
+	anchorTour       []world.Position
+	anchorTourLoaded bool
 }
 
 // pipelineCorpseState owns the town body recovery that runs before a rebuilt

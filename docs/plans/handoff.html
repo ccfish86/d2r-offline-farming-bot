@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="de">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -53,7 +54,9 @@
       padding: 40px 24px 72px;
     }
 
-    h1, h2, h3 {
+    h1,
+    h2,
+    h3 {
       line-height: 1.2;
       margin: 0;
     }
@@ -93,12 +96,13 @@
       font-size: 0.92em;
     }
 
-    ul, ol {
+    ul,
+    ol {
       margin: 12px 0 0;
       padding-left: 1.35rem;
     }
 
-    li + li {
+    li+li {
       margin-top: 6px;
     }
 
@@ -112,7 +116,8 @@
       background: var(--panel);
     }
 
-    th, td {
+    th,
+    td {
       padding: 11px 12px;
       border-bottom: 1px solid var(--line);
       text-align: left;
@@ -225,12 +230,16 @@
     }
 
     @media (max-width: 820px) {
-      .hero, .grid, .phase {
+
+      .hero,
+      .grid,
+      .phase {
         grid-template-columns: 1fr;
       }
     }
   </style>
 </head>
+
 <body>
   <main>
     <section class="hero">
@@ -247,7 +256,9 @@
           <span class="pill">Memory Bot Core</span>
           <span class="pill">Go 1.26</span>
           <span class="pill">Countess MVP</span>
-          <span class="pill good">Stand: v0.28.0 · 1. Oktober 2026 · Storage Compaction abgenommen · Blizzard-Zauberin für alle sechs Routen unterstützt · Necromancer, Hammerdin, Pickit-Workspace und Deutsch/Englisch-Umschaltung</span>
+          <span class="pill good">Stand: v0.29.0 · 9. Dezember 2026 · Storage Compaction abgenommen · Blizzard-Zauberin
+            für alle sechs Routen unterstützt · Necromancer, Hammerdin, Pickit-Workspace und
+            Deutsch/Englisch-Umschaltung</span>
           <span class="pill good">Phase 20 Cow Level abgenommen</span>
           <span class="pill good">Mercenary-Support abgenommen</span>
           <span class="pill good">Phase 24 Run-Recovery abgenommen</span>
@@ -379,7 +390,9 @@
         <tr>
           <td>Spätere UI</td>
           <td>TypeScript/React in Electron</td>
-          <td>Phase 11 baut die React-Anwendung und lokale Core-API. Phase 15 liefert exakt diese eine Anwendung ausschließlich in Electron für Fenster, Tray und Packaging aus; Browser-Produktmodus und Overlay entfallen, der Memory-Core bleibt Go.</td>
+          <td>Phase 11 baut die React-Anwendung und lokale Core-API. Phase 15 liefert exakt diese eine Anwendung
+            ausschließlich in Electron für Fenster, Tray und Packaging aus; Browser-Produktmodus und Overlay entfallen,
+            der Memory-Core bleibt Go.</td>
         </tr>
       </tbody>
     </table>
@@ -526,10 +539,14 @@
           Kill-Versuch, Run beenden. Noch keine perfekte Loot-Logik.
         </p>
         <ul>
-          <li><span class="good">4.1 Task-Runner-Framework</span> — Run-State-Machine, Step-Timeouts, Countess-Stub. Abgeschlossen.</li>
-          <li><span class="good">4.2 World-Erweiterung</span> — Unit-Enumeration (Objects, Entrances, Monster inkl. UnitID), GamePhase, Entity-Logging. Abgeschlossen.</li>
-          <li><span class="good">4.3 Pathing-Grundlagen</span> — Teleport-Navigation, Bearing-Explore und Hover-bestätigte Entity-Klicks.</li>
-          <li><span class="good">4.4–4.7 Countess-Run</span> — Travel-Steps, best-effort Tower-Traversierung, Countess-Kill und vollständige Orchestrierung.</li>
+          <li><span class="good">4.1 Task-Runner-Framework</span> — Run-State-Machine, Step-Timeouts, Countess-Stub.
+            Abgeschlossen.</li>
+          <li><span class="good">4.2 World-Erweiterung</span> — Unit-Enumeration (Objects, Entrances, Monster inkl.
+            UnitID), GamePhase, Entity-Logging. Abgeschlossen.</li>
+          <li><span class="good">4.3 Pathing-Grundlagen</span> — Teleport-Navigation, Bearing-Explore und
+            Hover-bestätigte Entity-Klicks.</li>
+          <li><span class="good">4.4–4.7 Countess-Run</span> — Travel-Steps, best-effort Tower-Traversierung,
+            Countess-Kill und vollständige Orchestrierung.</li>
         </ul>
       </div>
     </div>
@@ -555,16 +572,31 @@
           vollständig integrierte Use Case: Der Spieler zeichnet Black Marsh → Forgotten Tower → Tower
           Cellar Level 5 einmal auf und der Bot spielt die Route Memory-verifiziert wieder ab.
         </p>
-        <p>Stabile Route-IDs und GUI-taugliche Metadaten bereiten die spätere Verwaltung, Auswahl und Zuordnung aufgezeichneter Routen zu Run-Definitionen vor.</p>
+        <p>Stabile Route-IDs und GUI-taugliche Metadaten bereiten die spätere Verwaltung, Auswahl und Zuordnung
+          aufgezeichneter Routen zu Run-Definitionen vor.</p>
         <ul>
-          <li><span class="good">6.0 Route Contract v1</span> — generisches Schema, stabile IDs, Registry-Metadaten, Identity-Bindung, Sampling, Fehlerklassen und CLI-Vertrag. Abgeschlossen.</li>
-          <li><span class="good">6.1a–d Game Identity und Layout-Sicherheit</span> — abgeschlossen. Name/Klasse werden über drei Snapshots stabilisiert; Hell und Nightmare wurden kontrolliert gestartet; Nightmare reproduzierte denselben Layout-Fingerprint über zwei neue Spiele und unterschied sich von Hell. Kein persistenter Auswahl-Cache.</li>
-          <li><span class="good">6.2 Routenmodell und Registry</span> — Route Contract v1, YAML-Storage, Validator, Duplikatsperre, Compatibility-Precheck und read-only CLI abgeschlossen.</li>
-          <li><span class="good">6.3 Read-only Recorder</span> — abgeschlossen. Die Nightmare-Route für `MrBones` wurde mit sechs bestätigten Segmenten von Black Marsh bis Cellar 5 aufgezeichnet und erneut validiert.</li>
-          <li><span class="good">6.4 Segment-Playback</span> — abgeschlossen. Alle sechs Nightmare-Segmente wurden isoliert bis zum bestätigten Area-Wechsel wiedergegeben; falsche Start-Area blockiert vor Input.</li>
-          <li><span class="good">6.5 Memory-verifizierte Transitions</span> — abgeschlossen. Semantische Entrance-Auswahl, Unit-Pinning, begrenzte lokale Recovery und Click-Settle verhindern falsche oder wiederholte Klicks.</li>
-          <li><span class="good">6.6 Vollständiges Playback</span> — abgeschlossen. Zehn vollständige Wiedergaben im stabilen Nightmare-Layout (neun direkte Replays, ein Countess-Adapter-Lauf) erreichten Cellar 5; JSONL bestätigt jeweils sechs Segmente. Begrenzte Drift-Recovery nutzt nur bestätigte Routenpunkte; drei Driftfehler brachen fail-closed ab.</li>
-          <li><span class="good">6.7 Countess-Integration</span> — abgeschlossen. Stabile Route-ID, dünner App-Adapter und Task-Schritt ersetzen Explorer im regulären Erfolgspfad; die Live-Abnahme erreichte über sechs bestätigte Segmente Cellar 5.</li>
+          <li><span class="good">6.0 Route Contract v1</span> — generisches Schema, stabile IDs, Registry-Metadaten,
+            Identity-Bindung, Sampling, Fehlerklassen und CLI-Vertrag. Abgeschlossen.</li>
+          <li><span class="good">6.1a–d Game Identity und Layout-Sicherheit</span> — abgeschlossen. Name/Klasse werden
+            über drei Snapshots stabilisiert; Hell und Nightmare wurden kontrolliert gestartet; Nightmare reproduzierte
+            denselben Layout-Fingerprint über zwei neue Spiele und unterschied sich von Hell. Kein persistenter
+            Auswahl-Cache.</li>
+          <li><span class="good">6.2 Routenmodell und Registry</span> — Route Contract v1, YAML-Storage, Validator,
+            Duplikatsperre, Compatibility-Precheck und read-only CLI abgeschlossen.</li>
+          <li><span class="good">6.3 Read-only Recorder</span> — abgeschlossen. Die Nightmare-Route für `MrBones` wurde
+            mit sechs bestätigten Segmenten von Black Marsh bis Cellar 5 aufgezeichnet und erneut validiert.</li>
+          <li><span class="good">6.4 Segment-Playback</span> — abgeschlossen. Alle sechs Nightmare-Segmente wurden
+            isoliert bis zum bestätigten Area-Wechsel wiedergegeben; falsche Start-Area blockiert vor Input.</li>
+          <li><span class="good">6.5 Memory-verifizierte Transitions</span> — abgeschlossen. Semantische
+            Entrance-Auswahl, Unit-Pinning, begrenzte lokale Recovery und Click-Settle verhindern falsche oder
+            wiederholte Klicks.</li>
+          <li><span class="good">6.6 Vollständiges Playback</span> — abgeschlossen. Zehn vollständige Wiedergaben im
+            stabilen Nightmare-Layout (neun direkte Replays, ein Countess-Adapter-Lauf) erreichten Cellar 5; JSONL
+            bestätigt jeweils sechs Segmente. Begrenzte Drift-Recovery nutzt nur bestätigte Routenpunkte; drei
+            Driftfehler brachen fail-closed ab.</li>
+          <li><span class="good">6.7 Countess-Integration</span> — abgeschlossen. Stabile Route-ID, dünner App-Adapter
+            und Task-Schritt ersetzen Explorer im regulären Erfolgspfad; die Live-Abnahme erreichte über sechs
+            bestätigte Segmente Cellar 5.</li>
         </ul>
         <p>Detailplan und Abnahme: <a href="phase-6-implementation-plan.html">Phase-6-Umsetzungsplan</a>.</p>
       </div>
@@ -584,7 +616,8 @@
           <li>Frische Game-/Run-IDs, vollständige Reset-Barriere, Cooldown sowie Run-, Zeit- und Restart-Limits.</li>
           <li>Hard-Stuck-Abbruch und exakte, fail-closed Recovery-Klassifikation.</li>
           <li>Terminaler Keller-5-Routenabschnitt bis in den Countess-Raum.</li>
-          <li>Drei autonome Nightmare-Countess-Zyklen einschließlich Kill, Loot, Town Portal, Stash und Save &amp; Exit erfolgreich.</li>
+          <li>Drei autonome Nightmare-Countess-Zyklen einschließlich Kill, Loot, Town Portal, Stash und Save &amp; Exit
+            erfolgreich.</li>
         </ul>
         <p>Detailplan und Live-Evidenz: <a href="phase-7-implementation-plan.html">Phase-7-Umsetzungsplan</a>.</p>
       </div>
@@ -600,16 +633,23 @@
       <strong>Phase 8</strong>
       <div>
         <h3>Generische Character- und Encounter-Profile <span class="good">— abgeschlossen</span></h3>
-        <p><strong>Ziel:</strong> Klassen- und kampfspezifisches Verhalten ergänzen, ohne Necromancer-Sonderlogik in einzelne Runs einzubauen.</p>
+        <p><strong>Ziel:</strong> Klassen- und kampfspezifisches Verhalten ergänzen, ohne Necromancer-Sonderlogik in
+          einzelne Runs einzubauen.</p>
         <p><strong>Umfang:</strong></p>
         <ul>
-          <li>Generische Hooks wie <code>town_ready</code>, <code>boss_engage</code> und später weitere klar begrenzte Encounter-Ereignisse.</li>
-          <li>Konfigurierbare Aktionen mit Zieltyp <code>self</code>, <code>boss</code> oder World-Position sowie <code>once_per_game</code>/<code>once_per_encounter</code>.</li>
+          <li>Generische Hooks wie <code>town_ready</code>, <code>boss_engage</code> und später weitere klar begrenzte
+            Encounter-Ereignisse.</li>
+          <li>Konfigurierbare Aktionen mit Zieltyp <code>self</code>, <code>boss</code> oder World-Position sowie
+            <code>once_per_game</code>/<code>once_per_encounter</code>.</li>
           <li>Necromancer-Profil: Bone Armor einmal in Town und Bone Prison einmal auf die bestätigte Boss-Unit.</li>
-          <li>Profilkonfigurierbare Resource Policy für Healing, Mana und Rejuvenation; höchstens eine bestätigte Potion-Aktion pro Tick.</li>
-          <li>Klassen-, Binding-, Reset-, Timeout- und Telemetrie-Gates als wiederverwendbarer Vertrag für Paladin und Sorceress.</li>
+          <li>Profilkonfigurierbare Resource Policy für Healing, Mana und Rejuvenation; höchstens eine bestätigte
+            Potion-Aktion pro Tick.</li>
+          <li>Klassen-, Binding-, Reset-, Timeout- und Telemetrie-Gates als wiederverwendbarer Vertrag für Paladin und
+            Sorceress.</li>
         </ul>
-        <p><strong>Abnahme:</strong> Drei gezielte manuelle Live-Durchläufe insgesamt: Bone Armor isoliert, kontrolliert niedriges Mana plus Bone Prison isoliert und ein vollständiger Countess-E2E-Zyklus; falsche Klasse, fehlendes Binding oder ungeeigneter Belt-Slot blockiert den betreffenden Input.</p>
+        <p><strong>Abnahme:</strong> Drei gezielte manuelle Live-Durchläufe insgesamt: Bone Armor isoliert, kontrolliert
+          niedriges Mana plus Bone Prison isoliert und ein vollständiger Countess-E2E-Zyklus; falsche Klasse, fehlendes
+          Binding oder ungeeigneter Belt-Slot blockiert den betreffenden Input.</p>
         <p>Detailplan: <a href="phase-8-implementation-plan.html">Phase-8-Umsetzungsplan</a>.</p>
       </div>
     </div>
@@ -618,23 +658,51 @@
       <strong>Phase 9</strong>
       <div>
         <h3>Aktbewusste Town Services und Run-Vorbereitung <span class="good">— abgeschlossen</span></h3>
-        <p><strong>Ergebnis:</strong> Vor einem Run werden nur tatsächlich notwendige Stadtaktionen sicher ausgeführt; Planung, Navigation, Interaktion und Verifikation bleiben getrennte fail-closed Gates.</p>
+        <p><strong>Ergebnis:</strong> Vor einem Run werden nur tatsächlich notwendige Stadtaktionen sicher ausgeführt;
+          Planung, Navigation, Interaktion und Verifikation bleiben getrennte fail-closed Gates.</p>
         <p><strong>Architektur:</strong></p>
         <ul>
           <li>Rogue Encampment ist der zentrale Stash- und Service-Hub mit dem einzigen vollständigen Town-Graphen.</li>
-          <li>Ein Service-Registry-Modell ordnet Bedarfe wie Potions, Scrolls, Identify, Sell, Repair und später Mercenary-Revive einem lokalen Anbieter zu.</li>
-          <li>Andere Akte erhalten pro unterstütztem Farmziel nur einen minimalen Egress von Portal-/Startanker zum lokalen Waypoint; Stash- und NPC-Graphen werden dort nicht dupliziert.</li>
-          <li>Die Route bringt den Charakter nur in Interaktionsnähe; ein NPC-Klick benötigt nach Möglichkeit Memory-Entity und Hover-bestätigte UnitID sowie einen bestätigten Shop-/Dialogzustand.</li>
-          <li>Nach Fremdakt-Egress wechselt der Bot über den Waypoint nach Act 1, verstaut Loot zentral und erledigt dort alle benötigten Dienste.</li>
-          <li>Nach Abschluss endet Town Preparation am Act-1-Waypoint und übergibt von dort direkt an das Ziel des nächsten Runs.</li>
-          <li>Der endliche Waypoint-Transfervertrag bestätigt Quellakt, Zielgebiet und Ankunft vor einem weiteren Input; Phase 9 registriert bewusst nur Act 3 → Rogue Encampment und Rogue Encampment → Black Marsh.</li>
+          <li>Ein Service-Registry-Modell ordnet Bedarfe wie Potions, Scrolls, Identify, Sell, Repair und später
+            Mercenary-Revive einem lokalen Anbieter zu.</li>
+          <li>Andere Akte erhalten pro unterstütztem Farmziel nur einen minimalen Egress von Portal-/Startanker zum
+            lokalen Waypoint; Stash- und NPC-Graphen werden dort nicht dupliziert.</li>
+          <li>Die Route bringt den Charakter nur in Interaktionsnähe; ein NPC-Klick benötigt nach Möglichkeit
+            Memory-Entity und Hover-bestätigte UnitID sowie einen bestätigten Shop-/Dialogzustand.</li>
+          <li>Nach Fremdakt-Egress wechselt der Bot über den Waypoint nach Act 1, verstaut Loot zentral und erledigt
+            dort alle benötigten Dienste.</li>
+          <li>Nach Abschluss endet Town Preparation am Act-1-Waypoint und übergibt von dort direkt an das Ziel des
+            nächsten Runs.</li>
+          <li>Der endliche Waypoint-Transfervertrag bestätigt Quellakt, Zielgebiet und Ankunft vor einem weiteren Input;
+            Phase 9 registriert bewusst nur Act 3 → Rogue Encampment und Rogue Encampment → Black Marsh.</li>
         </ul>
-        <p><strong>Bedarfsmodell:</strong> Belt- und Inventarbestand, kaufbare HP-/Mana-Potion-Zielbelegung, Town-Portal-/Identify-Vorrat, nicht identifizierte Items, explizite Vendor-Kandidaten, Reparaturzustand und verfügbare Goldkosten werden zuerst read-only bewertet. Rejuvenation ist ausdrücklich kein Town-Kaufbedarf; vorhandene Bestände werden geschützt und Nachschub kommt vorerst nur über Pickit-Loot.</p>
-        <p><strong>Restock-Strategie:</strong> Belt-Spalten stammen aus dem aktiven Combat-Profil bzw. der gespeicherten Charakter-Gürtelbelegung. Erst beim Unterschreiten einer konfigurierten Mindestmenge (`potion_restock` oder `town.thresholds`) entsteht ein Restock-Bedarf. Ein vollständig typisierter Belt erlaubt genau einen Shift+RMB-Sammelkauf; unzugewiesene Belt-Spalten erzwingen einen begrenzten Einzelkaufpfad. D2R kodiert Belt-Reihen flach über 16 Positionen; die Bedarfsermittlung dekodiert daraus jede Spalte und jede belegte Reihe. Leere kaufbare Spalten werden auf das Spaltenziel aufgefüllt. Nicht verlässlich lesbare Tome-Zähler bleiben ein dokumentierter <code>unavailable_skip</code>.</p>
-        <p><strong>Sicherheitsgrenzen:</strong> Unbekannter Akt, fehlendes Town-Profil, unbekannter Startanker, fehlende Route, nicht bestätigter NPC, unbestätigte Shop-UI oder nicht unterstützter Aktwechsel enden fail-closed ohne Blindlauf oder Blindklick.</p>
-        <p><strong>Reihenfolge:</strong> Hub-/Egress-Vertrag → Herkunftserkennung → Hub Planner → Act-1-Servicegraph → Waypoint-Hubtransfer → zentraler Stash → Einkaufen → Identifizieren/Verkaufen/Reparieren → Handoff zum nächsten Run.</p>
-        <p><strong>Umgesetzter Scope:</strong> Rogue Encampment ist der einzige vollständige Service-Hub. Nord-, Ost-, Süd- und West-Preset besitzen jeweils einen vollständigen layoutgebundenen Kantensatz; Character und Difficulty sind keine Town-Route-Bindings. Weitere Farmziele ergänzen später nur Ziel-Waypoints und minimale Town-Egress-Routen.</p>
-        <p><strong>Abnahme:</strong> Alle drei manuellen Gates sind erfüllt. Der finale autonome Nightmare-Lauf betrat das Portal nach dem 500-ms-Aktivierungsgate, verstaute acht Items, erzeugte ausschließlich den notwendigen Akara-Bedarf, erhöhte Mana mit genau einer Bulk-Aktion von 2 auf 12, bestätigte Shop-Close und Waypoint-Handoff und endete mit Save &amp; Exit sowie <code>runs_successful=1/1</code>. Negative Tests decken unbekannte Herkunft, fehlende Egress-/Layout-Routen, unbestätigte UI, unzureichendes Gold sowie endliche Input-/Verify-Budgets ab.</p>
+        <p><strong>Bedarfsmodell:</strong> Belt- und Inventarbestand, kaufbare HP-/Mana-Potion-Zielbelegung,
+          Town-Portal-/Identify-Vorrat, nicht identifizierte Items, explizite Vendor-Kandidaten, Reparaturzustand und
+          verfügbare Goldkosten werden zuerst read-only bewertet. Rejuvenation ist ausdrücklich kein Town-Kaufbedarf;
+          vorhandene Bestände werden geschützt und Nachschub kommt vorerst nur über Pickit-Loot.</p>
+        <p><strong>Restock-Strategie:</strong> Belt-Spalten stammen aus dem aktiven Combat-Profil bzw. der gespeicherten
+          Charakter-Gürtelbelegung. Erst beim Unterschreiten einer konfigurierten Mindestmenge (`potion_restock` oder
+          `town.thresholds`) entsteht ein Restock-Bedarf. Ein vollständig typisierter Belt erlaubt genau einen
+          Shift+RMB-Sammelkauf; unzugewiesene Belt-Spalten erzwingen einen begrenzten Einzelkaufpfad. D2R kodiert
+          Belt-Reihen flach über 16 Positionen; die Bedarfsermittlung dekodiert daraus jede Spalte und jede belegte
+          Reihe. Leere kaufbare Spalten werden auf das Spaltenziel aufgefüllt. Nicht verlässlich lesbare Tome-Zähler
+          bleiben ein dokumentierter <code>unavailable_skip</code>.</p>
+        <p><strong>Sicherheitsgrenzen:</strong> Unbekannter Akt, fehlendes Town-Profil, unbekannter Startanker, fehlende
+          Route, nicht bestätigter NPC, unbestätigte Shop-UI oder nicht unterstützter Aktwechsel enden fail-closed ohne
+          Blindlauf oder Blindklick.</p>
+        <p><strong>Reihenfolge:</strong> Hub-/Egress-Vertrag → Herkunftserkennung → Hub Planner → Act-1-Servicegraph →
+          Waypoint-Hubtransfer → zentraler Stash → Einkaufen → Identifizieren/Verkaufen/Reparieren → Handoff zum
+          nächsten Run.</p>
+        <p><strong>Umgesetzter Scope:</strong> Rogue Encampment ist der einzige vollständige Service-Hub. Nord-, Ost-,
+          Süd- und West-Preset besitzen jeweils einen vollständigen layoutgebundenen Kantensatz; Character und
+          Difficulty sind keine Town-Route-Bindings. Weitere Farmziele ergänzen später nur Ziel-Waypoints und minimale
+          Town-Egress-Routen.</p>
+        <p><strong>Abnahme:</strong> Alle drei manuellen Gates sind erfüllt. Der finale autonome Nightmare-Lauf betrat
+          das Portal nach dem 500-ms-Aktivierungsgate, verstaute acht Items, erzeugte ausschließlich den notwendigen
+          Akara-Bedarf, erhöhte Mana mit genau einer Bulk-Aktion von 2 auf 12, bestätigte Shop-Close und
+          Waypoint-Handoff und endete mit Save &amp; Exit sowie <code>runs_successful=1/1</code>. Negative Tests decken
+          unbekannte Herkunft, fehlende Egress-/Layout-Routen, unbestätigte UI, unzureichendes Gold sowie endliche
+          Input-/Verify-Budgets ab.</p>
         <p>Detailplan: <a href="phase-9-implementation-plan.html">Phase-9-Umsetzungsplan</a>.</p>
       </div>
     </div>
@@ -643,12 +711,29 @@
       <strong>Phase 10</strong>
       <div>
         <h3>Erweiterbare Run-Definitionen und Mephisto <span class="good">— abgeschlossen</span></h3>
-        <p><strong>Ziel:</strong> Mit Act-3-Mephisto als zweitem echten Farmziel beweisen, dass Session, Profile, Route, Loot, Stash und Recovery nicht Countess-spezifisch sind.</p>
-        <p><strong>Festgelegter Scope:</strong> Eine typisierte, GUI-neutrale Run Registry ersetzt Countess-spezifische Config-, Preflight- und State-Machine-Kopplung. Pro Session wird genau ein Run ausgewählt. Der erste Mephisto-Run gilt für MrBones auf Nightmare, verlangt eine passende aufgezeichnete Durance-Route, castet zweimal Bone Prison vor Bone Spear und kehrt über Kurast-Docks sowie den Act-3-Egress in den Act-1-Hub zurück. Automatische Kartenerkundung und Söldnerlogik bleiben ausgeschlossen.</p>
-        <p><strong>Loot-Test:</strong> Makellose und perfekte Gems bleiben Stash-Loot. Exceptional-/Elite-Set- und Unique-Items werden aufgenommen, bei Cain identifiziert und anschließend bei Akara verkauft. Verbleibender Bodenloot darf bei vollem Inventar aufgegeben werden.</p>
-        <p><strong>GUI-Vorbereitung:</strong> Phase 10 liefert eine read-only CLI-/JSON-Abfrage für Run-Metadaten und Routenverfügbarkeit. Die lokale Core-API, GUI-Anbindung und frei zusammenstellbare Farm-Reihenfolgen wie Mephisto → Countess → Baal fehlen weiterhin und werden erst ab Phase 11 umgesetzt.</p>
-        <p><strong>Umgesetzt:</strong> Countess und Mephisto sind typisierte Definitionen derselben Registry und verwenden denselben Session-, Waypoint-, Route-, Encounter-, Loot-, Portal-, Town- und Exit-Lifecycle. Run-Availability ist read-only über CLI/JSON verfügbar. Mephisto bindet die aufgezeichnete Durance-Route und den Act-3-Egress, zwei indexierte Bone Prisons, run-spezifische Pickup-/Sell-Policies sowie Memory-bestätigten RMB-Bone-Spear-Combat. Die lokale Core-API, GUI-Anbindung und Farm-Reihenfolgen bleiben ausdrücklich Phase 11.</p>
-        <p><strong>Abnahme:</strong> Alle vier manuellen Gates sind erfüllt. Countess und Mephisto bestanden jeweils einen vollständigen autonomen E2E-Zyklus. Die nachgelagerte Combat-Optimierung wurde zusätzlich live bestätigt: F8 selektiert Bone Spear auf der rechten Skillseite, Memory bestätigt <code>RightSkillID=84</code> vor dem ersten RMB-Cast, und Mephisto wird ohne LMB-Laufsemantik bekämpft.</p>
+        <p><strong>Ziel:</strong> Mit Act-3-Mephisto als zweitem echten Farmziel beweisen, dass Session, Profile, Route,
+          Loot, Stash und Recovery nicht Countess-spezifisch sind.</p>
+        <p><strong>Festgelegter Scope:</strong> Eine typisierte, GUI-neutrale Run Registry ersetzt Countess-spezifische
+          Config-, Preflight- und State-Machine-Kopplung. Pro Session wird genau ein Run ausgewählt. Der erste
+          Mephisto-Run gilt für MrBones auf Nightmare, verlangt eine passende aufgezeichnete Durance-Route, castet
+          zweimal Bone Prison vor Bone Spear und kehrt über Kurast-Docks sowie den Act-3-Egress in den Act-1-Hub zurück.
+          Automatische Kartenerkundung und Söldnerlogik bleiben ausgeschlossen.</p>
+        <p><strong>Loot-Test:</strong> Makellose und perfekte Gems bleiben Stash-Loot. Exceptional-/Elite-Set- und
+          Unique-Items werden aufgenommen, bei Cain identifiziert und anschließend bei Akara verkauft. Verbleibender
+          Bodenloot darf bei vollem Inventar aufgegeben werden.</p>
+        <p><strong>GUI-Vorbereitung:</strong> Phase 10 liefert eine read-only CLI-/JSON-Abfrage für Run-Metadaten und
+          Routenverfügbarkeit. Die lokale Core-API, GUI-Anbindung und frei zusammenstellbare Farm-Reihenfolgen wie
+          Mephisto → Countess → Baal fehlen weiterhin und werden erst ab Phase 11 umgesetzt.</p>
+        <p><strong>Umgesetzt:</strong> Countess und Mephisto sind typisierte Definitionen derselben Registry und
+          verwenden denselben Session-, Waypoint-, Route-, Encounter-, Loot-, Portal-, Town- und Exit-Lifecycle.
+          Run-Availability ist read-only über CLI/JSON verfügbar. Mephisto bindet die aufgezeichnete Durance-Route und
+          den Act-3-Egress, zwei indexierte Bone Prisons, run-spezifische Pickup-/Sell-Policies sowie Memory-bestätigten
+          RMB-Bone-Spear-Combat. Die lokale Core-API, GUI-Anbindung und Farm-Reihenfolgen bleiben ausdrücklich Phase 11.
+        </p>
+        <p><strong>Abnahme:</strong> Alle vier manuellen Gates sind erfüllt. Countess und Mephisto bestanden jeweils
+          einen vollständigen autonomen E2E-Zyklus. Die nachgelagerte Combat-Optimierung wurde zusätzlich live
+          bestätigt: F8 selektiert Bone Spear auf der rechten Skillseite, Memory bestätigt <code>RightSkillID=84</code>
+          vor dem ersten RMB-Cast, und Mephisto wird ohne LMB-Laufsemantik bekämpft.</p>
         <p>Detailplan: <a href="phase-10-implementation-plan.html">Phase-10-Umsetzungsplan</a>.</p>
       </div>
     </div>
@@ -657,14 +742,51 @@
       <strong>Phase 11</strong>
       <div>
         <h3>GUI-Grundgerüst mit lokaler Core-API und Live-Status <span class="good">— abgeschlossen</span></h3>
-        <p><strong>Ziel:</strong> Eine lokale Bedienoberfläche steuert den Go-Core über einen stabilen HTTP-/Live-Event-Vertrag, statt YAML, Logs, Route-Dateien oder interne Pakete direkt zu manipulieren. Phase 11 lieferte dafür zunächst <code>d2rbot.exe --ui</code> als Browser-Paritätsbaseline; Phase 15 hat diesen öffentlichen Startpfad nach vollständiger Electron-Parität entfernt und verwendet denselben Vertrag nur noch intern zwischen Desktop-App und Core.</p>
-        <p><strong>Farm-Queue:</strong> Countess und Mephisto bilden eine geordnete, duplikatfreie Run-Folge innerhalb desselben Offline-Spiels. Jeder Eintrag erhält frischen Run-/Task-/Loot-Zustand und endet nach dem sicheren Town-Handoff; Save &amp; Exit gehört ausschließlich dem Supervisor und erfolgt am Queue-Wrap, bei geordnetem Stop, Budgetende oder sicherer Recovery. Retry bleibt beim aktuellen Index und beginnt über eine explizite Recovery-Spielgrenze neu. Die bestehenden YAML-Budgets bleiben harte Grenzen. Dashboard-Änderungen sind in Phase 11 Runtime-Overrides und gehen beim Neustart verloren.</p>
-        <p><strong>Pause/Stop:</strong> Es gibt keine fortsetzbare Mid-Run-Pause. <em>Nach aktuellem Run pausieren</em> wartet auf den sicheren Town-Handoff, lässt das Spiel offen und hält vor dem nächsten Eintrag; Resume revalidiert denselben Spielkontext. <em>Nach aktuellem Run stoppen</em> führt danach geordnet Save &amp; Exit aus. F10 setzt diesen Stop-Intent auch bei fokussiertem D2R, während F11 als unmittelbare Emergency-Cancellation keinen Save &amp; Exit garantiert. Charakter, Difficulty und Queue bleiben während Running und Paused gesperrt.</p>
-        <p><strong>Charakterauswahl:</strong> Offline-Charaktere werden read-only aus den Namen lokaler <code>*.d2s</code>-Dateien gelistet, ohne Savegame-Inhalte zu öffnen. Die Auswahl verwendet ausschließlich die vorhandene Screenshot-Infrastruktur, <code>Home</code> plus begrenzte Pfeiltastenschritte und einen versionsgebundenen <code>&lt;name&gt;-selected.png</code>-Anker; Character-Screen-Memory-Offsets, OCR und Blindklick-Fallbacks sind ausgeschlossen. Vor Play bestätigt der Bildanker, nach Game-Start bestätigt Memory die In-game-Identität.</p>
-        <p><strong>Offene Charaktereinrichtung:</strong> Die früher hier vorgemerkte Inline-Einrichtung ist nun als bewusst kleiner KISS-Slice in Phase 16 konkretisiert. Sie liest nur den festen D2S-Headerpräfix für Name, Version und Klasse, ordnet vorhandene Defaults über bestehende Stores zu und erfasst den weiterhin nötigen visuellen Beleg direkt im vorhandenen Charakterschritt. Es entsteht weder ein zusätzlicher Wizard noch ein allgemeiner Savegame-Parser.</p>
-        <p><strong>Routeninvalidierung:</strong> Dropdown-Änderungen besitzen keine Nebenwirkung. <em>Auswahl in D2R anwenden</em> zeigt bei einem Difficulty-Wechsel zuerst alle betroffenen Farming-Routen an. Erst ein vollständig bestätigter Game-Start markiert sämtliche Farming-Routen dieses Charakters persistent als <code>stale</code>. Dateien werden niemals automatisch gelöscht, verschoben oder überschrieben. Reiner Charakterwechsel, Abbruch und gleiche Difficulty invalidieren nichts; Town- und Fremdcharakter-Routen bleiben unberührt. Eine autoritative Live-Fingerprint-Abweichung markiert ebenfalls alle Farming-Routen nur dieses Charakters stale. Beim einmaligen Phase-11-Bootstrap gilt der bestehende YAML-Charakter-/Difficulty-Kontext als zu bestätigende Erwartung; eine davon abweichende erste Aktivierung wird bereits als invalidierender Wechsel behandelt.</p>
-        <p><strong>Umfang:</strong> Loopback-only API für Status, Charaktere, Profile, Runs, Routen, Selection Preview/Apply und Session Commands; Live-Events für Session, Queue, Run, Step, Area und Fehler; TypeScript/React-Dashboard; persistenter Farming-Route-Lifecycle-Katalog. D2R muss bereits laufen und auf dem Offline-Charakterbildschirm stehen.</p>
-        <p><strong>Abnahme:</strong> Charakter/Difficulty werden verifiziert angewendet, ohne bei Fehlern Routenstatus zu verändern. Countess und Mephisto laufen anschließend über die GUI in einer gemeinsamen Queue; Pause-after-run, Resume, Stop-after-run und Emergency Stop erfüllen ihre dokumentierte Semantik. Alle mutierenden Befehle verwenden dieselben Core-Safety-Gates wie CLI und Hotkeys.</p>
+        <p><strong>Ziel:</strong> Eine lokale Bedienoberfläche steuert den Go-Core über einen stabilen
+          HTTP-/Live-Event-Vertrag, statt YAML, Logs, Route-Dateien oder interne Pakete direkt zu manipulieren. Phase 11
+          lieferte dafür zunächst <code>d2rbot.exe --ui</code> als Browser-Paritätsbaseline; Phase 15 hat diesen
+          öffentlichen Startpfad nach vollständiger Electron-Parität entfernt und verwendet denselben Vertrag nur noch
+          intern zwischen Desktop-App und Core.</p>
+        <p><strong>Farm-Queue:</strong> Countess und Mephisto bilden eine geordnete, duplikatfreie Run-Folge innerhalb
+          desselben Offline-Spiels. Jeder Eintrag erhält frischen Run-/Task-/Loot-Zustand und endet nach dem sicheren
+          Town-Handoff; Save &amp; Exit gehört ausschließlich dem Supervisor und erfolgt am Queue-Wrap, bei geordnetem
+          Stop, Budgetende oder sicherer Recovery. Retry bleibt beim aktuellen Index und beginnt über eine explizite
+          Recovery-Spielgrenze neu. Die bestehenden YAML-Budgets bleiben harte Grenzen. Dashboard-Änderungen sind in
+          Phase 11 Runtime-Overrides und gehen beim Neustart verloren.</p>
+        <p><strong>Pause/Stop:</strong> Es gibt keine fortsetzbare Mid-Run-Pause. <em>Nach aktuellem Run pausieren</em>
+          wartet auf den sicheren Town-Handoff, lässt das Spiel offen und hält vor dem nächsten Eintrag; Resume
+          revalidiert denselben Spielkontext. <em>Nach aktuellem Run stoppen</em> führt danach geordnet Save &amp; Exit
+          aus. F10 setzt diesen Stop-Intent auch bei fokussiertem D2R, während F11 als unmittelbare
+          Emergency-Cancellation keinen Save &amp; Exit garantiert. Charakter, Difficulty und Queue bleiben während
+          Running und Paused gesperrt.</p>
+        <p><strong>Charakterauswahl:</strong> Offline-Charaktere werden read-only aus den Namen lokaler
+          <code>*.d2s</code>-Dateien gelistet, ohne Savegame-Inhalte zu öffnen. Die Auswahl verwendet ausschließlich die
+          vorhandene Screenshot-Infrastruktur, <code>Home</code> plus begrenzte Pfeiltastenschritte und einen
+          versionsgebundenen <code>&lt;name&gt;-selected.png</code>-Anker; Character-Screen-Memory-Offsets, OCR und
+          Blindklick-Fallbacks sind ausgeschlossen. Vor Play bestätigt der Bildanker, nach Game-Start bestätigt Memory
+          die In-game-Identität.</p>
+        <p><strong>Offene Charaktereinrichtung:</strong> Die früher hier vorgemerkte Inline-Einrichtung ist nun als
+          bewusst kleiner KISS-Slice in Phase 16 konkretisiert. Sie liest nur den festen D2S-Headerpräfix für Name,
+          Version und Klasse, ordnet vorhandene Defaults über bestehende Stores zu und erfasst den weiterhin nötigen
+          visuellen Beleg direkt im vorhandenen Charakterschritt. Es entsteht weder ein zusätzlicher Wizard noch ein
+          allgemeiner Savegame-Parser.</p>
+        <p><strong>Routeninvalidierung:</strong> Dropdown-Änderungen besitzen keine Nebenwirkung. <em>Auswahl in D2R
+            anwenden</em> zeigt bei einem Difficulty-Wechsel zuerst alle betroffenen Farming-Routen an. Erst ein
+          vollständig bestätigter Game-Start markiert sämtliche Farming-Routen dieses Charakters persistent als
+          <code>stale</code>. Dateien werden niemals automatisch gelöscht, verschoben oder überschrieben. Reiner
+          Charakterwechsel, Abbruch und gleiche Difficulty invalidieren nichts; Town- und Fremdcharakter-Routen bleiben
+          unberührt. Eine autoritative Live-Fingerprint-Abweichung markiert ebenfalls alle Farming-Routen nur dieses
+          Charakters stale. Beim einmaligen Phase-11-Bootstrap gilt der bestehende YAML-Charakter-/Difficulty-Kontext
+          als zu bestätigende Erwartung; eine davon abweichende erste Aktivierung wird bereits als invalidierender
+          Wechsel behandelt.</p>
+        <p><strong>Umfang:</strong> Loopback-only API für Status, Charaktere, Profile, Runs, Routen, Selection
+          Preview/Apply und Session Commands; Live-Events für Session, Queue, Run, Step, Area und Fehler;
+          TypeScript/React-Dashboard; persistenter Farming-Route-Lifecycle-Katalog. D2R muss bereits laufen und auf dem
+          Offline-Charakterbildschirm stehen.</p>
+        <p><strong>Abnahme:</strong> Charakter/Difficulty werden verifiziert angewendet, ohne bei Fehlern Routenstatus
+          zu verändern. Countess und Mephisto laufen anschließend über die GUI in einer gemeinsamen Queue;
+          Pause-after-run, Resume, Stop-after-run und Emergency Stop erfüllen ihre dokumentierte Semantik. Alle
+          mutierenden Befehle verwenden dieselben Core-Safety-Gates wie CLI und Hotkeys.</p>
         <p>Detailplan: <a href="phase-11-implementation-plan.html">Phase-11-Umsetzungsplan</a>.</p>
       </div>
     </div>
@@ -673,11 +795,30 @@
       <strong>Phase 12</strong>
       <div>
         <h3>Routenverwaltung und Recorder-Oberfläche <span class="good">— abgeschlossen</span></h3>
-        <p><strong>Ziel:</strong> Aufzeichnungen werden ohne manuelle Dateiverwaltung erstellt, geprüft und registrierten Runs zugeordnet. Diese manuelle Verwaltung bleibt von der in Phase 11 zentral implementierten automatischen Difficulty-/Fingerprint-Invalidierung getrennt.</p>
-        <p><strong>Farming-Vertrag:</strong> Das Dashboard bietet ausschließlich registrierte Runs an. F9 friert die bestehende generische Aufnahme als hashgeschützten Kandidaten ein; Terminalgebiet, exakter lebender Boss und Enddistanz werden aus Memory geprüft. Der isolierte Test komponiert die vorhandenen TP-, Town-Graph-, Waypoint-, Egress- und RoutePlayer-Komponenten und besitzt keine Combat-, Loot-, Town-Service- oder Save-&amp;-Exit-Oberfläche. Ein Memory-bestätigter Portal-Ankunftspunkt ist vor dem ersten Testinput Pflicht.</p>
-        <p><strong>Zuordnung und Schutz:</strong> <code>route-assignments.local.yaml</code> ist die einzige persistente Zuordnungsautorität pro <code>(character, run)</code>. Preview/Confirm bindet Katalog-, Lifecycle- und Assignment-Revisionen. Replace veröffentlicht kollisionsfest, archiviert den bisherigen aktiven Eintrag unverändert und schaltet danach atomisch das Assignment um. Restore bleibt kompatibilitätsgeprüft; Delete ist nur unzugeordnet und nach Eingabe der exakten Route-ID möglich.</p>
-        <p><strong>Sichtbarkeit und Systemrouten:</strong> Town- und Egress-Routen erscheinen niemals in der Farming-Bibliothek. Akt 2–5 verwenden denselben globalen, charakter- und difficulty-unabhängigen <code>portal_arrival → waypoint</code>-Vertrag; der frühere Act-3-Sonderpfad ist entfernt. Act 1 verwendet den layoutgebundenen Town-Graph. Die Hotkey-Hilfe zeigt die effektiven Core-Werte: F9 beendet Recording, F10 bleibt Stop-after-run und F11 Emergency Stop.</p>
-        <p><strong>Abnahme:</strong> Beide manuellen Gates sind erfüllt. Die globalen Egresses für Akt 2, 4 und 5 wurden aufgenommen und zusammen mit Akt 3 generisch validiert. Der vollständige GUI-Zyklus für Countess/`MrBones` bestand Aufnahme, ersten TP-Rückweg, Town-/Waypoint-Normalisierung, kandidatengenaues Playback, erneute Boss-/Distanzprüfung, zweiten TP-Rückweg und genau eine Replace-Bestätigung. `countess-mrbones-fd1756c208` ist aktiv zugewiesen; `black-marsh-cellar5-nightmare-mrbones` bleibt mit unverändertem Hash archiviert.</p>
+        <p><strong>Ziel:</strong> Aufzeichnungen werden ohne manuelle Dateiverwaltung erstellt, geprüft und
+          registrierten Runs zugeordnet. Diese manuelle Verwaltung bleibt von der in Phase 11 zentral implementierten
+          automatischen Difficulty-/Fingerprint-Invalidierung getrennt.</p>
+        <p><strong>Farming-Vertrag:</strong> Das Dashboard bietet ausschließlich registrierte Runs an. F9 friert die
+          bestehende generische Aufnahme als hashgeschützten Kandidaten ein; Terminalgebiet, exakter lebender Boss und
+          Enddistanz werden aus Memory geprüft. Der isolierte Test komponiert die vorhandenen TP-, Town-Graph-,
+          Waypoint-, Egress- und RoutePlayer-Komponenten und besitzt keine Combat-, Loot-, Town-Service- oder
+          Save-&amp;-Exit-Oberfläche. Ein Memory-bestätigter Portal-Ankunftspunkt ist vor dem ersten Testinput Pflicht.
+        </p>
+        <p><strong>Zuordnung und Schutz:</strong> <code>route-assignments.local.yaml</code> ist die einzige persistente
+          Zuordnungsautorität pro <code>(character, run)</code>. Preview/Confirm bindet Katalog-, Lifecycle- und
+          Assignment-Revisionen. Replace veröffentlicht kollisionsfest, archiviert den bisherigen aktiven Eintrag
+          unverändert und schaltet danach atomisch das Assignment um. Restore bleibt kompatibilitätsgeprüft; Delete ist
+          nur unzugeordnet und nach Eingabe der exakten Route-ID möglich.</p>
+        <p><strong>Sichtbarkeit und Systemrouten:</strong> Town- und Egress-Routen erscheinen niemals in der
+          Farming-Bibliothek. Akt 2–5 verwenden denselben globalen, charakter- und difficulty-unabhängigen
+          <code>portal_arrival → waypoint</code>-Vertrag; der frühere Act-3-Sonderpfad ist entfernt. Act 1 verwendet den
+          layoutgebundenen Town-Graph. Die Hotkey-Hilfe zeigt die effektiven Core-Werte: F9 beendet Recording, F10
+          bleibt Stop-after-run und F11 Emergency Stop.</p>
+        <p><strong>Abnahme:</strong> Beide manuellen Gates sind erfüllt. Die globalen Egresses für Akt 2, 4 und 5 wurden
+          aufgenommen und zusammen mit Akt 3 generisch validiert. Der vollständige GUI-Zyklus für Countess/`MrBones`
+          bestand Aufnahme, ersten TP-Rückweg, Town-/Waypoint-Normalisierung, kandidatengenaues Playback, erneute
+          Boss-/Distanzprüfung, zweiten TP-Rückweg und genau eine Replace-Bestätigung. `countess-mrbones-fd1756c208` ist
+          aktiv zugewiesen; `black-marsh-cellar5-nightmare-mrbones` bleibt mit unverändertem Hash archiviert.</p>
         <p>Detailplan: <a href="phase-12-implementation-plan.html">Phase-12-Umsetzungsplan</a>.</p>
       </div>
     </div>
@@ -686,24 +827,89 @@
       <strong>Phase 13</strong>
       <div>
         <h3>Pickit-Editor <span class="good">— abgeschlossen</span></h3>
-        <p><strong>Ziel:</strong> Pickit-Regeln als verständliche, wiederverwendbare Profile erstellen, vor produktiven Runs deterministisch prüfen und sicher pro Charakter/Run zuordnen.</p>
-        <p><strong>Festgelegter Scope:</strong> KISS und YAGNI sind verbindlich. Die React-Oberfläche erhält eine geführte Suche für Sets, einzelne Set-/Unique-Items, Basisitems, Gems, Runen, Keys, Qualität und Tier sowie <code>ethereal + base item</code>. Kanonische englische Itemnamen sind ausreichend. Ein validiertes Ausdrucksfeld deckt das bestehende NIP-Subset ab; als einzige Parsererweiterung kommen exakte <code>setitem</code>- und <code>uniqueitem</code>-Identitäten hinzu. <code>maxquantity</code>, Affixe, vollständige NIP-Kompatibilität und Sockelregeln bleiben ausgeschlossen.</p>
-        <p><strong>Daten und Persistenz:</strong> Patchgenaue Kataloge werden build-time aus den selbst extrahierten <code>weapons.txt</code>, <code>armor.txt</code>, <code>misc.txt</code>, <code>itemstatcost.txt</code>, <code>setitems.txt</code>, <code>uniqueitems.txt</code> und den englischen Werten aus <code>item-names.json</code> generiert; Runtime liest weder <code>.tmp</code> noch D2R-Dateien. Profile speichern stabile Excel-/String-Schlüssel statt numerischer IDs oder lokalisierter Anzeigenamen. YAML-Profile mit stabiler ID, Anzeigename, geordneten Regeln und den Aktionen <em>behalten</em> oder <em>identifizieren/verkaufen</em> sind die einzige Source of Truth. NIP bleibt begrenzter All-or-nothing-Import/-Export ohne Fremdkompatibilitätsversprechen.</p>
-        <p><strong>Zuordnung und Laufzeit:</strong> Globale Profile werden pro <code>(character, run)</code> als nicht leere, geordnete und duplikatfreie Liste zugeordnet; das erste Match entscheidet. Fehlende oder ungültige Zuordnung blockiert den Run vor Input. Jeder Run hält einen unveränderlichen Profil-/Assignment-Snapshot; während einer Session gespeicherte Änderungen gelten erst an der nächsten validierten Run-Grenze.</p>
-        <p><strong>Exakte Items:</strong> Eine zweifelsfrei gelesene Set-/Unique-ID darf bereits beim Drop direkt selektieren, muss aber zu Qualität, Basiscode und generiertem Katalog passen. Profile speichern den stabilen Katalogschlüssel statt der numerischen ID; die UI zeigt den englischen Anzeigenamen. Die Auswahl eines vollständigen Sets expandiert sichtbar in einzelne Itemregeln. Unbekannte oder widersprüchliche Identität matcht fail-closed nicht.</p>
-        <p><strong>Abnahme:</strong> Ein read-only Live-Gate bestätigt die echte Set-/Unique-Identität. Danach erstellt, testet, speichert und ordnet der Benutzer eine Regel zu und beobachtet sie in einem isolierten Loot-Test; ein vollständiger Boss-Run oder seltener Tal-Rasha-Drop ist keine zweite Pflichtabnahme.</p>
-        <p><strong>Spätere Erweiterung:</strong> „Elite Polearm mit vier Sockeln“ bleibt ausdrücklich geplant. Socket-Datenquelle, Sichtbarkeit vor Identifikation, Typvererbung und UI-/Regelsyntax werden vor einer späteren Umsetzung gemeinsam spezifiziert; Phase 13 enthält keinen halbfertigen Sonderfall.</p>
+        <p><strong>Ziel:</strong> Pickit-Regeln als verständliche, wiederverwendbare Profile erstellen, vor produktiven
+          Runs deterministisch prüfen und sicher pro Charakter/Run zuordnen.</p>
+        <p><strong>Festgelegter Scope:</strong> KISS und YAGNI sind verbindlich. Die React-Oberfläche erhält eine
+          geführte Suche für Sets, einzelne Set-/Unique-Items, Basisitems, Gems, Runen, Keys, Qualität und Tier sowie
+          <code>ethereal + base item</code>. Kanonische englische Itemnamen sind ausreichend. Ein validiertes
+          Ausdrucksfeld deckt das bestehende NIP-Subset ab; als einzige Parsererweiterung kommen exakte
+          <code>setitem</code>- und <code>uniqueitem</code>-Identitäten hinzu. <code>maxquantity</code>, Affixe,
+          vollständige NIP-Kompatibilität und Sockelregeln bleiben ausgeschlossen.</p>
+        <p><strong>Daten und Persistenz:</strong> Patchgenaue Kataloge werden build-time aus den selbst extrahierten
+          <code>weapons.txt</code>, <code>armor.txt</code>, <code>misc.txt</code>, <code>itemstatcost.txt</code>,
+          <code>setitems.txt</code>, <code>uniqueitems.txt</code> und den englischen Werten aus
+          <code>item-names.json</code> generiert; Runtime liest weder <code>.tmp</code> noch D2R-Dateien. Profile
+          speichern stabile Excel-/String-Schlüssel statt numerischer IDs oder lokalisierter Anzeigenamen. YAML-Profile
+          mit stabiler ID, Anzeigename, geordneten Regeln und den Aktionen <em>behalten</em> oder
+          <em>identifizieren/verkaufen</em> sind die einzige Source of Truth. NIP bleibt begrenzter
+          All-or-nothing-Import/-Export ohne Fremdkompatibilitätsversprechen.</p>
+        <p><strong>Zuordnung und Laufzeit:</strong> Globale Profile werden pro <code>(character, run)</code> als nicht
+          leere, geordnete und duplikatfreie Liste zugeordnet; das erste Match entscheidet. Fehlende oder ungültige
+          Zuordnung blockiert den Run vor Input. Jeder Run hält einen unveränderlichen Profil-/Assignment-Snapshot;
+          während einer Session gespeicherte Änderungen gelten erst an der nächsten validierten Run-Grenze.</p>
+        <p><strong>Exakte Items:</strong> Eine zweifelsfrei gelesene Set-/Unique-ID darf bereits beim Drop direkt
+          selektieren, muss aber zu Qualität, Basiscode und generiertem Katalog passen. Profile speichern den stabilen
+          Katalogschlüssel statt der numerischen ID; die UI zeigt den englischen Anzeigenamen. Die Auswahl eines
+          vollständigen Sets expandiert sichtbar in einzelne Itemregeln. Unbekannte oder widersprüchliche Identität
+          matcht fail-closed nicht.</p>
+        <p><strong>Abnahme:</strong> Ein read-only Live-Gate bestätigt die echte Set-/Unique-Identität. Danach erstellt,
+          testet, speichert und ordnet der Benutzer eine Regel zu und beobachtet sie in einem isolierten Loot-Test; ein
+          vollständiger Boss-Run oder seltener Tal-Rasha-Drop ist keine zweite Pflichtabnahme.</p>
+        <p><strong>Spätere Erweiterung:</strong> „Elite Polearm mit vier Sockeln“ bleibt ausdrücklich geplant.
+          Socket-Datenquelle, Sichtbarkeit vor Identifikation, Typvererbung und UI-/Regelsyntax werden vor einer
+          späteren Umsetzung gemeinsam spezifiziert; Phase 13 enthält keinen halbfertigen Sonderfall.</p>
         <ul>
-          <li><span class="good">13.0 Baseline, Verträge und Characterization — abgeschlossen.</span> Die bestehende Countess-/Mephisto-Matchmatrix, First-Match-Semantik und Parser-Non-Goals sind automatisiert eingefroren. Profil-/Assignment-Schema v1, <code>keep</code>/<code>sell</code>, Revisionen, Paketgrenzen, Reason-Codes und die fallback-freie Migration sind im <a href="../features/phase-13-core-contract.md">Phase-13-Core-Vertrag</a> dokumentiert.</li>
-          <li><span class="good">13.1 Patchgenauer Identitätskatalog — abgeschlossen.</span> Der bestehende Generator bettet für D2R <code>3.2.92777</code> 140 Set- und 433 Unique-Zeilen samt englischen Namen, Spawnability, Basisbindung und kollisionssicheren stabilen Schlüsseln ein; Runtime und normale Builds bleiben unabhängig von <code>.tmp</code>.</li>
-          <li><span class="good">13.2 Memory-/World-Identität und Live-Gate A — abgeschlossen.</span> Der optionale Raw-ID-Read verwirft bei einem Einzelfehler kein Item. Set-/Unique-Namen werden nur bei passender Qualität, getrenntem ID-Raum und passendem Basiscode übernommen. Live bestanden: Cow King's Hide (<code>stu</code>/<code>118</code>), Hellfire Torch (<code>cm2</code>/<code>400</code>) und Annihilus (<code>cm1</code>/<code>381</code>) sowie optional ein ätherischer Bill (<code>9vo</code>).</li>
-          <li><span class="good">13.3 Minimaler Parser- und Aktionsvertrag — abgeschlossen.</span> Exakte Set-/Unique-Felder werden kataloggebunden fail-closed ausgewertet; der kanonische Serializer roundtrippt Quotes und Backslashes. Regeln tragen stabile Profil-/Regelherkunft, <code>keep</code>/<code>sell</code> und einen geordneten First-Match-Trace aus derselben AST-Auswertung.</li>
-          <li><span class="good">13.4 Profile, Assignments und Migration — abgeschlossen.</span> Fünf globale YAML-Profile und die revisionierte lokale Charakter-/Run-Zuordnung sind die einzigen Autoritäten. CRUD, Duplizieren, Delete-Schutz, Referenzen und atomische Writes sind getestet; Countess-/Mephisto-Matchmatrix bleibt exakt. Alte NIP-Dateien und <code>pickup_file</code>/<code>sell_file</code>-Wiring sind ohne Fallback entfernt.</li>
-          <li><span class="good">13.5 API, Revisionen und sichere Run-Grenze — abgeschlossen.</span> Der versionierte Pickit-Vertrag deckt Katalog, Profile, Validierung, kontrollierte Vorschau, Assignments und Import/Export ab. Mutationen sind token-, payload-, revisions- und workflowgesichert. Queue-/Session-Preflight sowie der atomar aktivierte Profil-/Assignment-Snapshot verhindern, dass ein Save den aktiven Run verändert; ein fehlerhafter Reload blockiert den nächsten Run sichtbar.</li>
-          <li><span class="good">13.6 React-Profilbibliothek und geführter Editor — abgeschlossen.</span> Das eigenständige Pickit-Feature bietet revisionssichtbares CRUD, Unsaved-State, geordnete Assignments, Katalogsuche, sichtbare Setexpansion, kombinierte Ethereal-Basisregeln und Core-validierten NIP-Import. Interaktionstests und Browser-QA decken Konflikte, Delete-Schutz, Accessibility und kleine Viewports ab.</li>
-          <li><span class="good">13.7 Core-Entscheidungsprüfung und Runtime-Loot-Integration — abgeschlossen.</span> Der kontrollierte Core-Endpunkt liefert für Diagnose- und Vertragstests Gewinner und vollständigen First-Match-Trace. Die nach Gate B nicht mehr benötigte synthetische Vorschauoberfläche wurde aus dem Editor entfernt. Die effektive <code>keep</code>/<code>sell</code>-Aktion steuert Pickup, Identify, Stash und Vendor; erneute Snapshot-Prüfungen widerrufen bei No-Match oder Identitätsdrift jeden folgenden Input. Log und JSONL korrelieren Profil, Regel, Aktion und beide Revisionen.</li>
-          <li><span class="good">13.8 Isolierter Live-Loot-Test und Gate B — abgeschlossen.</span> Profil <code>phase13-live-acceptance</code>, Regel <code>arrows-live-gate</code>, Aktion <code>keep</code>, Profilrevision 2 und Assignment-Revision 2 stimmen zwischen UI, Core-Log und JSONL überein. Der isolierte <code>loot-and-return</code>-Lauf erkannte <code>Arrows</code>/<code>aqv</code>, bestätigte genau einen Pickup, kehrte per Town Portal zurück, lagerte dieselbe Unit genau einmal im persönlichen Stash ein und endete ohne Warnung, Fehler oder Retry erfolgreich. Nur diese dokumentiert routefreie Phase darf ohne Farming-Route starten; alle anderen Modi behalten das Route-Gate.</li>
-          <li><span class="good">13.9 Abschluss, Dokumentation und Dead-Code-Audit — abgeschlossen.</span> Dokumentation und Changelog bilden den finalen Vertrag ab. Die doppelte Sell-Teilpolicy und ihr ungenutztes Wiring sind entfernt; alle Aktionen stammen aus derselben kompilierten First-Match-Policy. Der Editor speichert für Basisitems stabile Excel-Codes statt Anzeigenamen. Lint, Go-/Generator-/API-/Web-/Integrationstests, Windows- und Web-Build, Browser-QA sowie der UCRT64-Race-Test sind grün.</li>
+          <li><span class="good">13.0 Baseline, Verträge und Characterization — abgeschlossen.</span> Die bestehende
+            Countess-/Mephisto-Matchmatrix, First-Match-Semantik und Parser-Non-Goals sind automatisiert eingefroren.
+            Profil-/Assignment-Schema v1, <code>keep</code>/<code>sell</code>, Revisionen, Paketgrenzen, Reason-Codes
+            und die fallback-freie Migration sind im <a
+              href="../features/phase-13-core-contract.md">Phase-13-Core-Vertrag</a> dokumentiert.</li>
+          <li><span class="good">13.1 Patchgenauer Identitätskatalog — abgeschlossen.</span> Der bestehende Generator
+            bettet für D2R <code>3.2.92777</code> 140 Set- und 433 Unique-Zeilen samt englischen Namen, Spawnability,
+            Basisbindung und kollisionssicheren stabilen Schlüsseln ein; Runtime und normale Builds bleiben unabhängig
+            von <code>.tmp</code>.</li>
+          <li><span class="good">13.2 Memory-/World-Identität und Live-Gate A — abgeschlossen.</span> Der optionale
+            Raw-ID-Read verwirft bei einem Einzelfehler kein Item. Set-/Unique-Namen werden nur bei passender Qualität,
+            getrenntem ID-Raum und passendem Basiscode übernommen. Live bestanden: Cow King's Hide
+            (<code>stu</code>/<code>118</code>), Hellfire Torch (<code>cm2</code>/<code>400</code>) und Annihilus
+            (<code>cm1</code>/<code>381</code>) sowie optional ein ätherischer Bill (<code>9vo</code>).</li>
+          <li><span class="good">13.3 Minimaler Parser- und Aktionsvertrag — abgeschlossen.</span> Exakte
+            Set-/Unique-Felder werden kataloggebunden fail-closed ausgewertet; der kanonische Serializer roundtrippt
+            Quotes und Backslashes. Regeln tragen stabile Profil-/Regelherkunft, <code>keep</code>/<code>sell</code> und
+            einen geordneten First-Match-Trace aus derselben AST-Auswertung.</li>
+          <li><span class="good">13.4 Profile, Assignments und Migration — abgeschlossen.</span> Fünf globale
+            YAML-Profile und die revisionierte lokale Charakter-/Run-Zuordnung sind die einzigen Autoritäten. CRUD,
+            Duplizieren, Delete-Schutz, Referenzen und atomische Writes sind getestet; Countess-/Mephisto-Matchmatrix
+            bleibt exakt. Alte NIP-Dateien und <code>pickup_file</code>/<code>sell_file</code>-Wiring sind ohne Fallback
+            entfernt.</li>
+          <li><span class="good">13.5 API, Revisionen und sichere Run-Grenze — abgeschlossen.</span> Der versionierte
+            Pickit-Vertrag deckt Katalog, Profile, Validierung, kontrollierte Vorschau, Assignments und Import/Export
+            ab. Mutationen sind token-, payload-, revisions- und workflowgesichert. Queue-/Session-Preflight sowie der
+            atomar aktivierte Profil-/Assignment-Snapshot verhindern, dass ein Save den aktiven Run verändert; ein
+            fehlerhafter Reload blockiert den nächsten Run sichtbar.</li>
+          <li><span class="good">13.6 React-Profilbibliothek und geführter Editor — abgeschlossen.</span> Das
+            eigenständige Pickit-Feature bietet revisionssichtbares CRUD, Unsaved-State, geordnete Assignments,
+            Katalogsuche, sichtbare Setexpansion, kombinierte Ethereal-Basisregeln und Core-validierten NIP-Import.
+            Interaktionstests und Browser-QA decken Konflikte, Delete-Schutz, Accessibility und kleine Viewports ab.
+          </li>
+          <li><span class="good">13.7 Core-Entscheidungsprüfung und Runtime-Loot-Integration — abgeschlossen.</span> Der
+            kontrollierte Core-Endpunkt liefert für Diagnose- und Vertragstests Gewinner und vollständigen
+            First-Match-Trace. Die nach Gate B nicht mehr benötigte synthetische Vorschauoberfläche wurde aus dem Editor
+            entfernt. Die effektive <code>keep</code>/<code>sell</code>-Aktion steuert Pickup, Identify, Stash und
+            Vendor; erneute Snapshot-Prüfungen widerrufen bei No-Match oder Identitätsdrift jeden folgenden Input. Log
+            und JSONL korrelieren Profil, Regel, Aktion und beide Revisionen.</li>
+          <li><span class="good">13.8 Isolierter Live-Loot-Test und Gate B — abgeschlossen.</span> Profil
+            <code>phase13-live-acceptance</code>, Regel <code>arrows-live-gate</code>, Aktion <code>keep</code>,
+            Profilrevision 2 und Assignment-Revision 2 stimmen zwischen UI, Core-Log und JSONL überein. Der isolierte
+            <code>loot-and-return</code>-Lauf erkannte <code>Arrows</code>/<code>aqv</code>, bestätigte genau einen
+            Pickup, kehrte per Town Portal zurück, lagerte dieselbe Unit genau einmal im persönlichen Stash ein und
+            endete ohne Warnung, Fehler oder Retry erfolgreich. Nur diese dokumentiert routefreie Phase darf ohne
+            Farming-Route starten; alle anderen Modi behalten das Route-Gate.</li>
+          <li><span class="good">13.9 Abschluss, Dokumentation und Dead-Code-Audit — abgeschlossen.</span> Dokumentation
+            und Changelog bilden den finalen Vertrag ab. Die doppelte Sell-Teilpolicy und ihr ungenutztes Wiring sind
+            entfernt; alle Aktionen stammen aus derselben kompilierten First-Match-Policy. Der Editor speichert für
+            Basisitems stabile Excel-Codes statt Anzeigenamen. Lint, Go-/Generator-/API-/Web-/Integrationstests,
+            Windows- und Web-Build, Browser-QA sowie der UCRT64-Race-Test sind grün.</li>
         </ul>
         <p>Detailplan: <a href="phase-13-implementation-plan.html">Phase-13-Umsetzungsplan</a>.</p>
       </div>
@@ -713,18 +919,58 @@
       <strong>Phase 14</strong>
       <div>
         <h3>Telemetrie, Run-Historie und Statistiken <span class="good">— abgeschlossen</span></h3>
-        <p><strong>Ziel:</strong> Ein Farmer erkennt, welcher Boss und welche stabile Route die meisten gewünschten, tatsächlich gesicherten Items pro aktiver Stunde und pro bestätigtem Bosskill liefert, wo Zeit verloren geht und warum Runs oder Lootketten scheitern.</p>
-        <p><strong>Datenvertrag:</strong> Die auswertbare Historie beginnt bewusst erst mit einem neuen, vollständig korrelierten Schema-3-Vertrag. Bestehende Schema-1-/Schema-2-Dateien werden weder migriert noch heuristisch verknüpft. Nur sessiongebundene produktive Farming-Runs zählen; Diagnose-, Route-, Town- und isolierte Testläufe bleiben ausgeschlossen. Session- und Run-Stream verwenden dieselbe global eindeutige Run-ID sowie immutable Charakter-, Difficulty-, Run-, Route-, Boss-, Stage-, Item- und Pickit-Kontexte.</p>
-        <p><strong>Ertrag und Effizienz:</strong> Hauptkennzahl und Standardsortierung ist bestätigter <code>keep</code>-Loot pro aktiver Stunde. Fehlgeschlagene und abgebrochene terminale Versuche verbrauchen Zeit im Nenner; aktive/unvollständige Runs nicht. Itemausbeute pro Boss verwendet ausschließlich einen semantisch Memory-bestätigten Bosskill. Keep-Return verlangt innerhalb derselben Run-ID dieselbe Unit über Pickit-Match, bestätigten Pickup und bestätigten Stash. Sell-Items bleiben ohne gemessenen Goldzuwachs getrennt und erhalten keinen erfundenen Wert.</p>
-        <p><strong>Oberfläche:</strong> Eine minimale eigene React-Seite <em>Historie</em> bietet Zeitraum-/Run-/Charakter-/Difficulty-/Ergebnis-/Reason-/Profilfilter, Übersichtskarten, responsive Boss-/Routen-, Item- und Run-Tabellen sowie einen nutzerorientierten Drill-down. Vier Core-autoritativ klassifizierte Zeitanteile heißen Anreise/Route, Bosskampf, Loot und Rückkehr/Town. Unter zehn bestätigten Bosskills wird die geringe Datenbasis markiert. Rohereignisse bleiben optional eingeklappt; Phase 14 führt keine Chart-Bibliothek ein.</p>
-        <p><strong>Persistenz und Export:</strong> JSONL bleibt die einzige Source of Truth. Ein rebuildbarer inkrementeller In-Memory-Index liefert Filter, Aggregate und Pagination; SQLite und persistenter Cache bleiben ausgeschlossen. JSON-Report und Run-/Item-CSV verwenden dieselbe Core-Analyse wie die GUI. Beschädigte Phase-14-Dateien werden einzeln diagnostiziert und vollständig aus Summen ausgeschlossen. Die Historie ist read-only und löscht, rotiert oder repariert nichts.</p>
-        <p><strong>Abnahme:</strong> Ein realer produktiver Run beweist einmalig die Korrelation von Session, Game, Run, Route, Bosskill, Stages und Ergebnis. Eine deterministische Go-/API-/React-Testmatrix beweist anschließend, dass Analyzer, minimale UI-Projektion, JSON und CSV für zwei Bosse/Routen, Keep, Sell, Verlust und Fehllauf dieselben Summen liefern und ohne Roh-JSON eine Optimierungsentscheidung ermöglichen. Phase 14 verlangt weder einen gestarteten UI-Server noch manuelle oder automatisierte Abnahmen in Zen, Codex Browser oder einem anderen externen Browser; Vitest/jsdom, Accessibility-Tests, Typecheck und Produktionsbuild sichern die Übergangsoberfläche.</p>
+        <p><strong>Ziel:</strong> Ein Farmer erkennt, welcher Boss und welche stabile Route die meisten gewünschten,
+          tatsächlich gesicherten Items pro aktiver Stunde und pro bestätigtem Bosskill liefert, wo Zeit verloren geht
+          und warum Runs oder Lootketten scheitern.</p>
+        <p><strong>Datenvertrag:</strong> Die auswertbare Historie beginnt bewusst erst mit einem neuen, vollständig
+          korrelierten Schema-3-Vertrag. Bestehende Schema-1-/Schema-2-Dateien werden weder migriert noch heuristisch
+          verknüpft. Nur sessiongebundene produktive Farming-Runs zählen; Diagnose-, Route-, Town- und isolierte
+          Testläufe bleiben ausgeschlossen. Session- und Run-Stream verwenden dieselbe global eindeutige Run-ID sowie
+          immutable Charakter-, Difficulty-, Run-, Route-, Boss-, Stage-, Item- und Pickit-Kontexte.</p>
+        <p><strong>Ertrag und Effizienz:</strong> Hauptkennzahl und Standardsortierung ist bestätigter
+          <code>keep</code>-Loot pro aktiver Stunde. Fehlgeschlagene und abgebrochene terminale Versuche verbrauchen
+          Zeit im Nenner; aktive/unvollständige Runs nicht. Itemausbeute pro Boss verwendet ausschließlich einen
+          semantisch Memory-bestätigten Bosskill. Keep-Return verlangt innerhalb derselben Run-ID dieselbe Unit über
+          Pickit-Match, bestätigten Pickup und bestätigten Stash. Sell-Items bleiben ohne gemessenen Goldzuwachs
+          getrennt und erhalten keinen erfundenen Wert.</p>
+        <p><strong>Oberfläche:</strong> Eine minimale eigene React-Seite <em>Historie</em> bietet
+          Zeitraum-/Run-/Charakter-/Difficulty-/Ergebnis-/Reason-/Profilfilter, Übersichtskarten, responsive
+          Boss-/Routen-, Item- und Run-Tabellen sowie einen nutzerorientierten Drill-down. Vier Core-autoritativ
+          klassifizierte Zeitanteile heißen Anreise/Route, Bosskampf, Loot und Rückkehr/Town. Unter zehn bestätigten
+          Bosskills wird die geringe Datenbasis markiert. Rohereignisse bleiben optional eingeklappt; Phase 14 führt
+          keine Chart-Bibliothek ein.</p>
+        <p><strong>Persistenz und Export:</strong> JSONL bleibt die einzige Source of Truth. Ein rebuildbarer
+          inkrementeller In-Memory-Index liefert Filter, Aggregate und Pagination; SQLite und persistenter Cache bleiben
+          ausgeschlossen. JSON-Report und Run-/Item-CSV verwenden dieselbe Core-Analyse wie die GUI. Beschädigte
+          Phase-14-Dateien werden einzeln diagnostiziert und vollständig aus Summen ausgeschlossen. Die Historie ist
+          read-only und löscht, rotiert oder repariert nichts.</p>
+        <p><strong>Abnahme:</strong> Ein realer produktiver Run beweist einmalig die Korrelation von Session, Game, Run,
+          Route, Bosskill, Stages und Ergebnis. Eine deterministische Go-/API-/React-Testmatrix beweist anschließend,
+          dass Analyzer, minimale UI-Projektion, JSON und CSV für zwei Bosse/Routen, Keep, Sell, Verlust und Fehllauf
+          dieselben Summen liefern und ohne Roh-JSON eine Optimierungsentscheidung ermöglichen. Phase 14 verlangt weder
+          einen gestarteten UI-Server noch manuelle oder automatisierte Abnahmen in Zen, Codex Browser oder einem
+          anderen externen Browser; Vitest/jsdom, Accessibility-Tests, Typecheck und Produktionsbuild sichern die
+          Übergangsoberfläche.</p>
         <ul>
-          <li><span class="good">14.0–14.2 Vertrag und Writer — abgeschlossen.</span> Schema 3, globale Run-Instanz-ID, immutable produktiver Kontext, Memory-bestätigter Bosskill, vollständige Stage-Klassifikation sowie stabile Keep-/Sell-Itemketten sind die einzige neue Historienepoche.</li>
-          <li><span class="good">14.3–14.5 Reader, Analyzer, API und Export — abgeschlossen.</span> Der begrenzte read-only Reader isoliert beschädigte oder driftende Dateien; der race-sichere In-Memory-Index ist vollständig aus JSONL rebuildbar. Eine Core-Analyse liefert Filter, Kennzahlen, Vergleiche, Detail, JSON und CSV ohne SQLite oder zweite Aggregationslogik.</li>
-          <li><span class="good">14.6 Historienoberfläche — abgeschlossen.</span> Die responsive React-Seite verwendet ausschließlich generierte API-Typen und zeigt Filter, Summary, Routenvergleich, Items, Runs, Drill-down, Dateidiagnosen und Exporte ohne Chart-Abhängigkeit oder UI-eigene Kennzahlberechnung.</li>
-          <li><span class="good">14.7 Live- und Produktgate — bestanden.</span> Run <code>countess-20260722t022448999999999z-8ae8e37f</code> korreliert Session und Run vollständig: 68,523 Sekunden, ein Bosskill, 14 gesehene Items, zwei Matches, zwei Pickups, zwei Stash-Erfolge und keine Verluste. API, JSON und CSV stimmen exakt. Die deterministische Countess-/Mephisto-Matrix bestätigt fünf terminale Runs, drei Keep, einen Sell und beide Verlustpfade über Analyzer, API und React.</li>
-          <li><span class="good">14.8 Abschluss und Dead-Code-Audit — abgeschlossen.</span> Supervisor-Requests trennen <code>DefinitionID</code> und globale <code>ExecutionID</code> ausdrücklich. History-DTOs im Web stammen ausschließlich aus OpenAPI; React formatiert Core-Kennzahlen, aggregiert sie aber nicht. Lint, Tests, Builds und UCRT64-Race sind grün.</li>
+          <li><span class="good">14.0–14.2 Vertrag und Writer — abgeschlossen.</span> Schema 3, globale Run-Instanz-ID,
+            immutable produktiver Kontext, Memory-bestätigter Bosskill, vollständige Stage-Klassifikation sowie stabile
+            Keep-/Sell-Itemketten sind die einzige neue Historienepoche.</li>
+          <li><span class="good">14.3–14.5 Reader, Analyzer, API und Export — abgeschlossen.</span> Der begrenzte
+            read-only Reader isoliert beschädigte oder driftende Dateien; der race-sichere In-Memory-Index ist
+            vollständig aus JSONL rebuildbar. Eine Core-Analyse liefert Filter, Kennzahlen, Vergleiche, Detail, JSON und
+            CSV ohne SQLite oder zweite Aggregationslogik.</li>
+          <li><span class="good">14.6 Historienoberfläche — abgeschlossen.</span> Die responsive React-Seite verwendet
+            ausschließlich generierte API-Typen und zeigt Filter, Summary, Routenvergleich, Items, Runs, Drill-down,
+            Dateidiagnosen und Exporte ohne Chart-Abhängigkeit oder UI-eigene Kennzahlberechnung.</li>
+          <li><span class="good">14.7 Live- und Produktgate — bestanden.</span> Run
+            <code>countess-20260722t022448999999999z-8ae8e37f</code> korreliert Session und Run vollständig: 68,523
+            Sekunden, ein Bosskill, 14 gesehene Items, zwei Matches, zwei Pickups, zwei Stash-Erfolge und keine
+            Verluste. API, JSON und CSV stimmen exakt. Die deterministische Countess-/Mephisto-Matrix bestätigt fünf
+            terminale Runs, drei Keep, einen Sell und beide Verlustpfade über Analyzer, API und React.</li>
+          <li><span class="good">14.8 Abschluss und Dead-Code-Audit — abgeschlossen.</span> Supervisor-Requests trennen
+            <code>DefinitionID</code> und globale <code>ExecutionID</code> ausdrücklich. History-DTOs im Web stammen
+            ausschließlich aus OpenAPI; React formatiert Core-Kennzahlen, aggregiert sie aber nicht. Lint, Tests, Builds
+            und UCRT64-Race sind grün.</li>
         </ul>
         <p>Detailplan: <a href="phase-14-implementation-plan.html">Phase-14-Umsetzungsplan</a>.</p>
       </div>
@@ -734,14 +980,48 @@
       <strong>Phase 15</strong>
       <div>
         <h3>Installierbare Electron-App und Operator-Polish <span class="good">— abgeschlossen</span></h3>
-        <p><strong>Ziel:</strong> Den lokalen Bot als verständliche Windows-10/11-x64-App installieren, konfigurieren und sicher betreiben. Electron ist die einzige Produktoberfläche für exakt die bestehende React-Anwendung; Browsermodus, zweite UI und Overlay entfallen. Der Go-Core bleibt alleinige Daten-, Config-, Statistik- und Safety-Autorität.</p>
-        <p><strong>Umfang:</strong> Per-user NSIS-Installer, ein Electron-Hauptfenster mit nativer Titelleiste, Tray und Benachrichtigungen, genau ein gebündelter Core-Kindprozess, LocalAppData-Datenroot, atomarer Bestandsimport, charakterbezogene Queue/Difficulty, sichere GUI-Operatorwerte, tatsächliches D2R-Dateiversionsgate, Diagnosepaket und geführter First Run bis zur optionalen ersten echten Routenaufnahme. Das moderne Dark-UI verwendet eine feste linke Navigation für Dashboard, Routen, Pickit, Historie und Einstellungen, ohne Router-, Komponenten- oder State-Framework.</p>
-        <p><strong>First-Run-Kontinuität:</strong> Offene Einrichtung steht als erster fachlicher Dashboard-Abschnitt. Die Übergabe zur Routenbibliothek behält einen sichtbaren Rückweg zum Schritt „Erste Route“. Es gibt keine automatische Rückkehr direkt nach F9, weil der aufgenommene Kandidat vor dem Onboarding-Abschluss noch im selben Workflow getestet und veröffentlicht werden muss. Eine veröffentlichte, verwendbare oder runtime-validierbare Route eines Runs erfüllt die Ersteinrichtung; fehlende Routen weiterer optionaler Runs halten sie nicht offen. Jede Routenmutation berechnet den Core-Katalog neu und invalidiert die React-Projektion.</p>
-        <p><strong>Historienbetrieb:</strong> Recharts visualisiert ausschließlich Core-berechnete Tagestrends, Boss-/Routenvergleich, Stage-Zeit und Loot-Funnel; Tabellen bleiben exakt und zugänglich. Automatische Retention ist standardmäßig 60 Tage und löscht nur vollständige alte terminale Session-Bundles samt aller referenzierten Run-Dateien. Eine getrennte bestätigte Komplettlöschung entfernt alle nicht aktiven direkten Historien-JSONL einschließlich Legacy, unvollständig und beschädigt. SQLite bleibt ohne gemessenen Bedarf ausgeschlossen.</p>
-        <p><strong>Updates und Release:</strong> Kein Auto-Update. Ein anonymer nicht blockierender GitHub-Latest-Check zeigt nur einen manuellen Release-Link. Der lokale Releasebuild erzeugt einen unsignierten NSIS-Installer und SHA-256; GitHub stellt Sourcearchive zum Tag bereit.</p>
-        <p><strong>Abnahme:</strong> Eine frische installierte App durchläuft First Run, tatsächliches Versionsgate, erste Countess-Route und einen vollständigen Countess-Run im echten Electron-Fenster. Tray, Import, Restart, Retention, Diagnose, Upgrade und Deinstallation sind eigene Gates; inkompatible Versionen stoppen vor Hotkey, Fokus und Input.</p>
-        <p><strong>Abschluss 26. Juli 2026:</strong> Die Abschnitte 15.0–15.13 und die manuellen Gates A–D sind abgeschlossen. Fresh-Root-Installation, echte Countess-Route und vollständiger Run, Tray-/Lifecycle-Steuerung, Import und Datenbetrieb sowie Upgrade, Crash-Recovery, Versionssperre, Offline-Updatecheck und Deinstallation wurden im installierten Produkt bestätigt. Das statisch geprüfte NSIS-Artefakt <code>0.10.1</code> besitzt SHA-256 <code>357a6350b0d6428b7db568b7b3f771c83d6fca94d1bed7c81b929ca2117ff77d</code>.</p>
-        <p><strong>Finaler Ownership-/Dead-Code-Schnitt:</strong> Electron ist der einzige Produktstart; öffentlicher <code>--ui</code>-Browsermodus, OS-Browserlauncher und Dashboard-eigener Runtime-Queueentwurf sind entfernt. Die persistente Charakter-Queue wird nur im Core-Settings-Store geändert. Loopback-API, eingebettete React-Assets und Token-Bootstrap bleiben als interner Electron-Transport erhalten. Ebenso bleibt der schmale Provisionierungsmodus derselben React-App architektonisch erforderlich: Vor einem frischen Root darf der produktive Core nicht laufen; „Neu“ oder „Import“ führt deshalb genau eine kurzlebige, atomare Go-Core-Provisionierung aus und startet erst danach den produktiven Core.</p>
+        <p><strong>Ziel:</strong> Den lokalen Bot als verständliche Windows-10/11-x64-App installieren, konfigurieren
+          und sicher betreiben. Electron ist die einzige Produktoberfläche für exakt die bestehende React-Anwendung;
+          Browsermodus, zweite UI und Overlay entfallen. Der Go-Core bleibt alleinige Daten-, Config-, Statistik- und
+          Safety-Autorität.</p>
+        <p><strong>Umfang:</strong> Per-user NSIS-Installer, ein Electron-Hauptfenster mit nativer Titelleiste, Tray und
+          Benachrichtigungen, genau ein gebündelter Core-Kindprozess, LocalAppData-Datenroot, atomarer Bestandsimport,
+          charakterbezogene Queue/Difficulty, sichere GUI-Operatorwerte, tatsächliches D2R-Dateiversionsgate,
+          Diagnosepaket und geführter First Run bis zur optionalen ersten echten Routenaufnahme. Das moderne Dark-UI
+          verwendet eine feste linke Navigation für Dashboard, Routen, Pickit, Historie und Einstellungen, ohne Router-,
+          Komponenten- oder State-Framework.</p>
+        <p><strong>First-Run-Kontinuität:</strong> Offene Einrichtung steht als erster fachlicher Dashboard-Abschnitt.
+          Die Übergabe zur Routenbibliothek behält einen sichtbaren Rückweg zum Schritt „Erste Route“. Es gibt keine
+          automatische Rückkehr direkt nach F9, weil der aufgenommene Kandidat vor dem Onboarding-Abschluss noch im
+          selben Workflow getestet und veröffentlicht werden muss. Eine veröffentlichte, verwendbare oder
+          runtime-validierbare Route eines Runs erfüllt die Ersteinrichtung; fehlende Routen weiterer optionaler Runs
+          halten sie nicht offen. Jede Routenmutation berechnet den Core-Katalog neu und invalidiert die
+          React-Projektion.</p>
+        <p><strong>Historienbetrieb:</strong> Recharts visualisiert ausschließlich Core-berechnete Tagestrends,
+          Boss-/Routenvergleich, Stage-Zeit und Loot-Funnel; Tabellen bleiben exakt und zugänglich. Automatische
+          Retention ist standardmäßig 60 Tage und löscht nur vollständige alte terminale Session-Bundles samt aller
+          referenzierten Run-Dateien. Eine getrennte bestätigte Komplettlöschung entfernt alle nicht aktiven direkten
+          Historien-JSONL einschließlich Legacy, unvollständig und beschädigt. SQLite bleibt ohne gemessenen Bedarf
+          ausgeschlossen.</p>
+        <p><strong>Updates und Release:</strong> Kein Auto-Update. Ein anonymer nicht blockierender GitHub-Latest-Check
+          zeigt nur einen manuellen Release-Link. Der lokale Releasebuild erzeugt einen unsignierten NSIS-Installer und
+          SHA-256; GitHub stellt Sourcearchive zum Tag bereit.</p>
+        <p><strong>Abnahme:</strong> Eine frische installierte App durchläuft First Run, tatsächliches Versionsgate,
+          erste Countess-Route und einen vollständigen Countess-Run im echten Electron-Fenster. Tray, Import, Restart,
+          Retention, Diagnose, Upgrade und Deinstallation sind eigene Gates; inkompatible Versionen stoppen vor Hotkey,
+          Fokus und Input.</p>
+        <p><strong>Abschluss 26. Juli 2026:</strong> Die Abschnitte 15.0–15.13 und die manuellen Gates A–D sind
+          abgeschlossen. Fresh-Root-Installation, echte Countess-Route und vollständiger Run, Tray-/Lifecycle-Steuerung,
+          Import und Datenbetrieb sowie Upgrade, Crash-Recovery, Versionssperre, Offline-Updatecheck und Deinstallation
+          wurden im installierten Produkt bestätigt. Das statisch geprüfte NSIS-Artefakt <code>0.10.1</code> besitzt
+          SHA-256 <code>357a6350b0d6428b7db568b7b3f771c83d6fca94d1bed7c81b929ca2117ff77d</code>.</p>
+        <p><strong>Finaler Ownership-/Dead-Code-Schnitt:</strong> Electron ist der einzige Produktstart; öffentlicher
+          <code>--ui</code>-Browsermodus, OS-Browserlauncher und Dashboard-eigener Runtime-Queueentwurf sind entfernt.
+          Die persistente Charakter-Queue wird nur im Core-Settings-Store geändert. Loopback-API, eingebettete
+          React-Assets und Token-Bootstrap bleiben als interner Electron-Transport erhalten. Ebenso bleibt der schmale
+          Provisionierungsmodus derselben React-App architektonisch erforderlich: Vor einem frischen Root darf der
+          produktive Core nicht laufen; „Neu“ oder „Import“ führt deshalb genau eine kurzlebige, atomare
+          Go-Core-Provisionierung aus und startet erst danach den produktiven Core.</p>
         <p>Detailplan: <a href="phase-15-implementation-plan.html">Phase-15-Umsetzungsplan</a>.</p>
       </div>
     </div>
@@ -750,37 +1030,144 @@
       <strong>Phase 16</strong>
       <div>
         <h3>Geführte Charaktereinrichtung im bestehenden Onboarding <span class="good">— abgeschlossen</span></h3>
-        <p><strong>Ziel:</strong> Ein neu gefundener Offline-Charakter einer tatsächlich unterstützten Klasse wird im vorhandenen Onboarding-Charakterschritt mit wenigen verständlichen Klicks verwendbar. Der Core erkennt die Klasse read-only aus dem kleinen D2S-Header, ordnet das mitgelieferte Standard-Kampfprofil und die bestehenden runbezogenen Standard-Pickit-Ketten zu und führt nur bei fehlendem Bildbeleg durch dessen einmalige Erfassung. Es gibt keinen zusätzlichen Wizard.</p>
-        <p><strong>KISS/YAGNI:</strong> Phase 16 ist ein schmaler Produktnachzug, keine Savegame-Plattform. Der Core öffnet eine reguläre lokale <code>*.d2s</code>-Datei read-only, liest nur den für Magic, Save-Version, Namen und Klassen-ID benötigten festen Präfix und schließt sie sofort wieder. Er liest keine Items, Skills, Stats, Quests oder Prüfsumme, schreibt niemals Savegames und führt weder Watcher noch Cache, Datenbank, Pluginmodell oder generischen Parser ein. Reparse Points und nicht reguläre Dateien bleiben wie heute ausgeschlossen. Unbekannte Header, Versionen, Namen oder Klassen werden nur als verständlicher Sperrgrund angezeigt.</p>
-        <p><strong>Unterstützung und Entwickler-Default:</strong> „Unterstützt“ bedeutet nicht „D2R kennt diese Klasse“, sondern „die Basisinstallation enthält ein tatsächlich lauffähiges und ausdrücklich für die Einrichtung freigegebenes Kampfprofil für diese Klasse“. Jedes Kampfprofil besitzt dafür direkt die Metadaten <code>display_name</code> sowie <code>setup.enabled</code> und <code>setup.default</code>. Nur <code>enabled: true</code> macht es auswählbar; pro Klasse mit mindestens einem freigegebenen Profil muss exakt eines zusätzlich <code>default: true</code> besitzen. <code>default: true</code> ohne Freigabe, kein Default oder mehrere Defaults derselben Klasse sind harte Configfehler. Bei genau einem Profil verwendet die App es ohne Auswahl, bei mehreren zeigt derselbe Charakterschritt ein Dropdown mit dem Entwickler-Default. Der Benutzer konfiguriert den Default niemals im UI.</p>
-        <p><strong>Unterstützte Ausgangsmenge:</strong> Zu Beginn ist ausschließlich der Totenbeschwörer mit <code>necro_bone_spear</code> unterstützt; sein deutscher Anzeigename lautet „Knochen-Speer“ und es ist freigegebener Default. Alle acht aktuellen D2R-Klassen werden erkannt, ausdrücklich einschließlich Warlock mit Klassen-ID <code>7</code>. Paladin, Warlock und die übrigen Klassen bleiben aber sichtbar mit „Diese Klasse wird noch nicht unterstützt“ gesperrt. Der interne Wert lautet <code>warlock</code>, die deutsche UI zeigt „Hexenmeister“. Das bloße Vorhandensein eines experimentellen Profils schaltet keine Klasse frei. Phase 16 erzeugt keine Attrappenprofile für Klassen, deren Combat noch nicht implementiert ist.</p>
-        <p><strong>Vorhandene Autoritäten:</strong> Es entsteht weder ein neuer Character-Setup-Store noch ein separates Klassen-zu-Profil-Mapping. Die bestehende charakterbezogene Sektion in <code>operator-settings.local.yaml</code> wird mit Schema 2 um erkannte Klasse und zugeordnetes Kampfprofil ergänzt. Legacy-Migration ist bewusst nicht erforderlich; Phase 16 wird gegen einen frischen Datenroot abgenommen. Die bestehenden globalen Pickit-Profile bleiben unverändert und werden über den vorhandenen <code>pickit-assignments.local.yaml</code>-Store pro <code>(character, run)</code> zugeordnet. Nur die Default-Pickit-Ketten bleiben als eigener Basisconfig-Vertrag bestehen, weil Lootzuordnung nicht dem Kampfprofil gehört.</p>
-        <p><strong>Grenze des heutigen Combat-Modells:</strong> Das heutige <code>combat_profile</code> enthält hauptsächlich Lifecycle-Hooks und Ressourcenregeln. Angriffsskill, Intervalle und weitere Kampfparameter liegen teilweise noch in der Run-Konfiguration. Ein zukünftiges Beschwörerprofil wird daher nicht allein dadurch funktionsfähig, dass es im Dropdown angeboten wird. Seine tatsächliche Combat-Unterstützung muss vollständig implementiert und für die betreffenden Runs validiert sein, bevor es in der expliziten Setup-Liste als „unterstützt“ erscheint.</p>
-        <p><strong>Spätere Architekturentscheidung:</strong> Wenn ein zweites echtes Kampfprofil oder eine weitere unterstützte Klasse umgesetzt wird, ist zu prüfen, ob Angriffsskill, Timing und weitere buildabhängige Kampfwerte aus der Run-Konfiguration in das Kampfprofil verschoben werden. Run-spezifisch sollen dann nur wirklich zielabhängige Werte wie Boss, Route oder besondere Encounter-Schritte bleiben. Diese Entkopplung könnte Klassen-/Profilkombinationen vereinfachen, gehört aber ausdrücklich nicht zu Phase 16 und wird nicht vorsorglich refaktoriert.</p>
-        <p><strong>Fehler- und Schreibmodell:</strong> OperatorSettings, Pickit-Assignments und PNG-Anker verwenden ihre vorhandenen atomaren Einzelwrites. Die Einrichtung ist idempotent: Bereits passende Werte bleiben unverändert, fehlende Teile werden ergänzt und ein erneuter Klick setzt nach einem Teilfehler fort. Es wird ausdrücklich kein Cross-Store-Transaktionsjournal und kein Rollback-Framework eingeführt. Ein Charakter gilt erst dann als vollständig eingerichtet, wenn Klasse, kompatibles Kampfprofil und visueller Beleg vorhanden sind; fehlende Pickit-Defaults sperren nur den jeweiligen Run und werden konkret benannt.</p>
+        <p><strong>Ziel:</strong> Ein neu gefundener Offline-Charakter einer tatsächlich unterstützten Klasse wird im
+          vorhandenen Onboarding-Charakterschritt mit wenigen verständlichen Klicks verwendbar. Der Core erkennt die
+          Klasse read-only aus dem kleinen D2S-Header, ordnet das mitgelieferte Standard-Kampfprofil und die bestehenden
+          runbezogenen Standard-Pickit-Ketten zu und führt nur bei fehlendem Bildbeleg durch dessen einmalige Erfassung.
+          Es gibt keinen zusätzlichen Wizard.</p>
+        <p><strong>KISS/YAGNI:</strong> Phase 16 ist ein schmaler Produktnachzug, keine Savegame-Plattform. Der Core
+          öffnet eine reguläre lokale <code>*.d2s</code>-Datei read-only, liest nur den für Magic, Save-Version, Namen
+          und Klassen-ID benötigten festen Präfix und schließt sie sofort wieder. Er liest keine Items, Skills, Stats,
+          Quests oder Prüfsumme, schreibt niemals Savegames und führt weder Watcher noch Cache, Datenbank, Pluginmodell
+          oder generischen Parser ein. Reparse Points und nicht reguläre Dateien bleiben wie heute ausgeschlossen.
+          Unbekannte Header, Versionen, Namen oder Klassen werden nur als verständlicher Sperrgrund angezeigt.</p>
+        <p><strong>Unterstützung und Entwickler-Default:</strong> „Unterstützt“ bedeutet nicht „D2R kennt diese Klasse“,
+          sondern „die Basisinstallation enthält ein tatsächlich lauffähiges und ausdrücklich für die Einrichtung
+          freigegebenes Kampfprofil für diese Klasse“. Jedes Kampfprofil besitzt dafür direkt die Metadaten
+          <code>display_name</code> sowie <code>setup.enabled</code> und <code>setup.default</code>. Nur
+          <code>enabled: true</code> macht es auswählbar; pro Klasse mit mindestens einem freigegebenen Profil muss
+          exakt eines zusätzlich <code>default: true</code> besitzen. <code>default: true</code> ohne Freigabe, kein
+          Default oder mehrere Defaults derselben Klasse sind harte Configfehler. Bei genau einem Profil verwendet die
+          App es ohne Auswahl, bei mehreren zeigt derselbe Charakterschritt ein Dropdown mit dem Entwickler-Default. Der
+          Benutzer konfiguriert den Default niemals im UI.</p>
+        <p><strong>Unterstützte Ausgangsmenge:</strong> Zu Beginn ist ausschließlich der Totenbeschwörer mit
+          <code>necro_bone_spear</code> unterstützt; sein deutscher Anzeigename lautet „Knochen-Speer“ und es ist
+          freigegebener Default. Alle acht aktuellen D2R-Klassen werden erkannt, ausdrücklich einschließlich Warlock mit
+          Klassen-ID <code>7</code>. Paladin, Warlock und die übrigen Klassen bleiben aber sichtbar mit „Diese Klasse
+          wird noch nicht unterstützt“ gesperrt. Der interne Wert lautet <code>warlock</code>, die deutsche UI zeigt
+          „Hexenmeister“. Das bloße Vorhandensein eines experimentellen Profils schaltet keine Klasse frei. Phase 16
+          erzeugt keine Attrappenprofile für Klassen, deren Combat noch nicht implementiert ist.</p>
+        <p><strong>Vorhandene Autoritäten:</strong> Es entsteht weder ein neuer Character-Setup-Store noch ein separates
+          Klassen-zu-Profil-Mapping. Die bestehende charakterbezogene Sektion in
+          <code>operator-settings.local.yaml</code> wird mit Schema 2 um erkannte Klasse und zugeordnetes Kampfprofil
+          ergänzt. Legacy-Migration ist bewusst nicht erforderlich; Phase 16 wird gegen einen frischen Datenroot
+          abgenommen. Die bestehenden globalen Pickit-Profile bleiben unverändert und werden über den vorhandenen
+          <code>pickit-assignments.local.yaml</code>-Store pro <code>(character, run)</code> zugeordnet. Nur die
+          Default-Pickit-Ketten bleiben als eigener Basisconfig-Vertrag bestehen, weil Lootzuordnung nicht dem
+          Kampfprofil gehört.</p>
+        <p><strong>Grenze des heutigen Combat-Modells:</strong> Das heutige <code>combat_profile</code> enthält
+          hauptsächlich Lifecycle-Hooks und Ressourcenregeln. Angriffsskill, Intervalle und weitere Kampfparameter
+          liegen teilweise noch in der Run-Konfiguration. Ein zukünftiges Beschwörerprofil wird daher nicht allein
+          dadurch funktionsfähig, dass es im Dropdown angeboten wird. Seine tatsächliche Combat-Unterstützung muss
+          vollständig implementiert und für die betreffenden Runs validiert sein, bevor es in der expliziten Setup-Liste
+          als „unterstützt“ erscheint.</p>
+        <p><strong>Spätere Architekturentscheidung:</strong> Wenn ein zweites echtes Kampfprofil oder eine weitere
+          unterstützte Klasse umgesetzt wird, ist zu prüfen, ob Angriffsskill, Timing und weitere buildabhängige
+          Kampfwerte aus der Run-Konfiguration in das Kampfprofil verschoben werden. Run-spezifisch sollen dann nur
+          wirklich zielabhängige Werte wie Boss, Route oder besondere Encounter-Schritte bleiben. Diese Entkopplung
+          könnte Klassen-/Profilkombinationen vereinfachen, gehört aber ausdrücklich nicht zu Phase 16 und wird nicht
+          vorsorglich refaktoriert.</p>
+        <p><strong>Fehler- und Schreibmodell:</strong> OperatorSettings, Pickit-Assignments und PNG-Anker verwenden ihre
+          vorhandenen atomaren Einzelwrites. Die Einrichtung ist idempotent: Bereits passende Werte bleiben unverändert,
+          fehlende Teile werden ergänzt und ein erneuter Klick setzt nach einem Teilfehler fort. Es wird ausdrücklich
+          kein Cross-Store-Transaktionsjournal und kein Rollback-Framework eingeführt. Ein Charakter gilt erst dann als
+          vollständig eingerichtet, wenn Klasse, kompatibles Kampfprofil und visueller Beleg vorhanden sind; fehlende
+          Pickit-Defaults sperren nur den jeweiligen Run und werden konkret benannt.</p>
         <p><strong>Inline-Ablauf für den Benutzer:</strong></p>
         <ol>
-          <li>Der bestehende Charakterschritt listet wie heute alle regulären lokalen Saves, zeigt aber zusätzlich die erkannte Klasse und einen klaren Status.</li>
-          <li>Bei einer unterstützten Klasse zeigt die App die freigegebenen Kampfprofile und die Default-Lootzuordnungen. Genau ein Profil wird ohne zusätzliche Auswahl verwendet; bei mehreren Profilen erscheint ein Dropdown mit vorausgewähltem Klassenstandard. „Profil und Lootprofile bestätigen“ übergibt die gewählte Profil-ID an eine einzige Core-Einrichtungsoperation; der Renderer schreibt keine Datei.</li>
-          <li>Existiert der namensgebundene Bildbeleg noch nicht, zeigt derselbe Abschnitt ausschließlich diese einfachen Schritte: D2R starten, die Offline-Charakterauswahl öffnen, den genannten Charakter einmal markieren, markiert lassen, zur App zurückkehren, die Bestätigung setzen und „Auswahlbild jetzt speichern“ klicken. Ein frisches Default-Bundle liefert bewusst keinen namensgebundenen Beleg mit; nur ein expliziter Benutzer-Capture oder ein bewusst importierter Datenroot darf ihn bereitstellen. Interne Begriffe wie Anker, Capture, Slug oder Profil-ID erscheinen nicht.</li>
-          <li>Der Core aktiviert das gebundene D2R-Fenster, bestätigt die bekannte Character-Screen-Ansicht, findet unter den neun sichtbaren 210×60-Listenzeilen den goldenen Auswahlrahmen und schreibt genau diese Zeile nach <code>configs/ui/characters/&lt;slug&gt;-selected.png</code> atomar. Der markierte Charakter darf damit an jeder sichtbaren Listenposition stehen. Der Klick sendet keine Navigations- oder Play-Eingabe; dass der markierte Eintrag zum gewählten Save gehört, ist die einmalige explizite Aussage des Benutzers.</li>
-          <li>Nach erfolgreicher Erfassung lädt React den Core-Katalog neu. Der Charakter wird im selben Dropdown auswählbar und kann unmittelbar über den bereits vorhandenen screenshot- und Memory-bestätigten Auswahlflow gestartet werden.</li>
-          <li>Spätere Änderungen der Pickit-Ketten bleiben im vorhandenen Pickit-UI. Phase 16 ergänzt keine Kampfprofil-Auswahl in den normalen Einstellungen: Solange real nur ein freigegebenes Profil existiert, hätte sie keinen Produktwert. Der vorhandene Assistent kann erneut geöffnet werden; eine dedizierte Settings-Auswahl wird erst zusammen mit einem zweiten tatsächlich lauffähigen Profil neu bewertet.</li>
+          <li>Der bestehende Charakterschritt listet wie heute alle regulären lokalen Saves, zeigt aber zusätzlich die
+            erkannte Klasse und einen klaren Status.</li>
+          <li>Bei einer unterstützten Klasse zeigt die App die freigegebenen Kampfprofile und die
+            Default-Lootzuordnungen. Genau ein Profil wird ohne zusätzliche Auswahl verwendet; bei mehreren Profilen
+            erscheint ein Dropdown mit vorausgewähltem Klassenstandard. „Profil und Lootprofile bestätigen“ übergibt die
+            gewählte Profil-ID an eine einzige Core-Einrichtungsoperation; der Renderer schreibt keine Datei.</li>
+          <li>Existiert der namensgebundene Bildbeleg noch nicht, zeigt derselbe Abschnitt ausschließlich diese
+            einfachen Schritte: D2R starten, die Offline-Charakterauswahl öffnen, den genannten Charakter einmal
+            markieren, markiert lassen, zur App zurückkehren, die Bestätigung setzen und „Auswahlbild jetzt speichern“
+            klicken. Ein frisches Default-Bundle liefert bewusst keinen namensgebundenen Beleg mit; nur ein expliziter
+            Benutzer-Capture oder ein bewusst importierter Datenroot darf ihn bereitstellen. Interne Begriffe wie Anker,
+            Capture, Slug oder Profil-ID erscheinen nicht.</li>
+          <li>Der Core aktiviert das gebundene D2R-Fenster, bestätigt die bekannte Character-Screen-Ansicht, findet
+            unter den neun sichtbaren 210×60-Listenzeilen den goldenen Auswahlrahmen und schreibt genau diese Zeile nach
+            <code>configs/ui/characters/&lt;slug&gt;-selected.png</code> atomar. Der markierte Charakter darf damit an
+            jeder sichtbaren Listenposition stehen. Der Klick sendet keine Navigations- oder Play-Eingabe; dass der
+            markierte Eintrag zum gewählten Save gehört, ist die einmalige explizite Aussage des Benutzers.</li>
+          <li>Nach erfolgreicher Erfassung lädt React den Core-Katalog neu. Der Charakter wird im selben Dropdown
+            auswählbar und kann unmittelbar über den bereits vorhandenen screenshot- und Memory-bestätigten Auswahlflow
+            gestartet werden.</li>
+          <li>Spätere Änderungen der Pickit-Ketten bleiben im vorhandenen Pickit-UI. Phase 16 ergänzt keine
+            Kampfprofil-Auswahl in den normalen Einstellungen: Solange real nur ein freigegebenes Profil existiert,
+            hätte sie keinen Produktwert. Der vorhandene Assistent kann erneut geöffnet werden; eine dedizierte
+            Settings-Auswahl wird erst zusammen mit einem zweiten tatsächlich lauffähigen Profil neu bewertet.</li>
         </ol>
         <p><strong>Technischer Ablauf für den Implementierungsplan:</strong></p>
         <ul>
-          <li><strong>16.0 – Baseline und Vertrag <span class="ok">— abgeschlossen</span>:</strong> Der reale v105-Präfix umfasst 315 Byte; der read-only Test mit <code>MrBook</code> bestätigt Klassen-ID <code>7 → Warlock</code>.</li>
-          <li><strong>16.1 – Minimaler D2S-Header-Read <span class="ok">— abgeschlossen</span>:</strong> Der reparse-sichere Reader validiert Magic, Version, Headername und Klasse, isoliert Einzelfehler und hält eine revisionierte immutable Katalogprojektion.</li>
-          <li><strong>16.2 – Profilmetadaten, Schema 2 und Defaults <span class="ok">— abgeschlossen</span>:</strong> Entwicklerfreigabe und exakt ein Default pro unterstützter Klasse, geschütztes OperatorSettings-Paar und idempotente fehlende Pickit-Defaults sind implementiert.</li>
-          <li><strong>16.3 – Core-API für Einrichtung und Bildbeleg <span class="ok">— abgeschlossen</span>:</strong> Reload, Preview, Confirm und Capture verwenden die bestehenden Security-, Revision-, Generation-, Safety- und atomaren Storeverträge.</li>
-          <li><strong>16.4 – Bestehenden Charakterschritt inline erweitern <span class="ok">— abgeschlossen</span>:</strong> Das Onboarding zeigt verständliche Setup- und Capture-Aktionen, genau ein Profil ohne Dropdown, mehrere Profile mit Core-Default und keine Profilwahl in Settings.</li>
-          <li><strong>16.5 – Runtime-Integration <span class="ok">— abgeschlossen</span>:</strong> Selection, Queue und Supervisor prüfen frischen Saveheader, gespeichertes Profil, Run-Profil und runbezogenes Pickit vor Input; Memory bestätigt den Spieleintritt weiterhin.</li>
-          <li><strong>16.6 – Abschluss <span class="ok">— abgeschlossen</span>:</strong> Dokumentation, OpenAPI-Client, Go-/Webtests, Vet, Lint sowie Windows-/Electron-Build sind aktuell. Nach dem Ausschluss namensgebundener Charakterbelege aus dem Default-Bundle bestätigt der vollständige Install-/Provisionierungs-/Upgrade-/Uninstall-Smoke zusätzlich beide globalen UI-Belege und das Fehlen eines vorinstallierten MrBones-Belegs. Die manuellen Produktgates A–D sind vollständig grün. Race entfiel, weil keine Nebenläufigkeit geändert wurde.</li>
+          <li><strong>16.0 – Baseline und Vertrag <span class="ok">— abgeschlossen</span>:</strong> Der reale
+            v105-Präfix umfasst 315 Byte; der read-only Test mit <code>MrBook</code> bestätigt Klassen-ID
+            <code>7 → Warlock</code>.</li>
+          <li><strong>16.1 – Minimaler D2S-Header-Read <span class="ok">— abgeschlossen</span>:</strong> Der
+            reparse-sichere Reader validiert Magic, Version, Headername und Klasse, isoliert Einzelfehler und hält eine
+            revisionierte immutable Katalogprojektion.</li>
+          <li><strong>16.2 – Profilmetadaten, Schema 2 und Defaults <span class="ok">— abgeschlossen</span>:</strong>
+            Entwicklerfreigabe und exakt ein Default pro unterstützter Klasse, geschütztes OperatorSettings-Paar und
+            idempotente fehlende Pickit-Defaults sind implementiert.</li>
+          <li><strong>16.3 – Core-API für Einrichtung und Bildbeleg <span class="ok">— abgeschlossen</span>:</strong>
+            Reload, Preview, Confirm und Capture verwenden die bestehenden Security-, Revision-, Generation-, Safety-
+            und atomaren Storeverträge.</li>
+          <li><strong>16.4 – Bestehenden Charakterschritt inline erweitern <span class="ok">—
+                abgeschlossen</span>:</strong> Das Onboarding zeigt verständliche Setup- und Capture-Aktionen, genau ein
+            Profil ohne Dropdown, mehrere Profile mit Core-Default und keine Profilwahl in Settings.</li>
+          <li><strong>16.5 – Runtime-Integration <span class="ok">— abgeschlossen</span>:</strong> Selection, Queue und
+            Supervisor prüfen frischen Saveheader, gespeichertes Profil, Run-Profil und runbezogenes Pickit vor Input;
+            Memory bestätigt den Spieleintritt weiterhin.</li>
+          <li><strong>16.6 – Abschluss <span class="ok">— abgeschlossen</span>:</strong> Dokumentation, OpenAPI-Client,
+            Go-/Webtests, Vet, Lint sowie Windows-/Electron-Build sind aktuell. Nach dem Ausschluss namensgebundener
+            Charakterbelege aus dem Default-Bundle bestätigt der vollständige
+            Install-/Provisionierungs-/Upgrade-/Uninstall-Smoke zusätzlich beide globalen UI-Belege und das Fehlen eines
+            vorinstallierten MrBones-Belegs. Die manuellen Produktgates A–D sind vollständig grün. Race entfiel, weil
+            keine Nebenläufigkeit geändert wurde.</li>
         </ul>
-        <p><strong>Abschluss 28. Juli 2026:</strong> Gate A bestätigte im frischen installierten Produkt die read-only Klassenprojektion für MrBones, MrHammer und MrBook einschließlich Warlock-ID 7 sowie klare Sperrtexte ohne Rohcodes. Gate B bestätigte das geschützte Standardprofil, die fehlenden Pickit-Ketten und den ausdrücklich bestätigten Bildbeleg. Gate C bestätigte die sichere Charakterauswahl unabhängig von D2R-Listenposition und Leveltext, den Memory-Match, Neustartpersistenz und den Mephisto-Preflight. Gate D bestätigte Aufnahme, isolierten Test, Veröffentlichung und produktiven Einsatz der Route <code>countess-mrbones-b801e63e3c</code>.</p>
-        <p><strong>Erkenntnisse aus der Produktabnahme:</strong> Namensgebundene Charakterbilder sind ausschließlich Benutzerdaten und dürfen nie im frischen Default-Bundle liegen. Capture und Auswahl müssen der tatsächlich gold markierten sichtbaren D2R-Zeile folgen; eine feste erste Listenposition und volatile Level-/Klassenzeilen sind keine Identitätsevidenz. Act 1 wird beim isolierten Kandidatentest direkt auf Rogue Encampment aufgelöst und nicht durch die nur für fremde Acts bestimmte Egress-Registry geleitet. Erfolgreiche Operator-Settings-Mutationen aktualisieren inaktiven Queuezustand und Budgets gemeinsam und veröffentlichen <code>operator_settings_changed</code>, damit das Dashboard niemals eine alte Queue zurücksendet. Eine veröffentlichte Route mit noch ausstehendem Live-Layoutabgleich wird verständlich als bereit angezeigt, nicht als technischer Fehlercode.</p>
-        <p><strong>Finaler Laufnachweis:</strong> Die Schema-3-Streams korrelieren Session <code>session-20260728t101744999999999z-5d7c12e7</code> und Run <code>countess-20260728t101744999999999z-ad553927</code> vollständig mit MrBones auf Alptraum, <code>necro_bone_spear</code>, der veröffentlichten Route und <code>[gems, keys, countess-standard]</code>. Alle sieben Routensegmente, Bosskill, Loot, Town-Rückkehr, Stash und Handoff waren erfolgreich. Amn- und Thul-Rune wurden aufgenommen und eingelagert; ein einmaliges <code>hover_not_found</code> wurde begrenzt erholt. <code>run_completed</code>, <code>game_exited</code> und <code>session_completed</code> mit <code>run_budget_exhausted</code> belegen das geordnete Ein-Run-Ende. Das finale statisch geprüfte NSIS-Artefakt <code>0.12.0</code> besitzt SHA-256 <code>C7849EC7C755B6E78376BFE42B7716700C51F49F43C2C902DB80BF3C83380F0C</code>.</p>
-        <p><strong>Bewusste Nicht-Ziele:</strong> Kein weiterer Wizard, kein vollständiger D2S-Parser, keine Savegame-Manipulation, kein OCR, kein automatisches Erraten des markierten Bildschirmnamens, keine Profile für noch nicht implementierte Klassen, keine Duplikation globaler Lootprofile, kein Combat-Profil-Parametereditor auf Vorrat, keine vorsorgliche Verschiebung der Run-Kampfparameter und keine neue Persistenz- oder Transaktionsarchitektur.</p>
+        <p><strong>Abschluss 28. Juli 2026:</strong> Gate A bestätigte im frischen installierten Produkt die read-only
+          Klassenprojektion für MrBones, MrHammer und MrBook einschließlich Warlock-ID 7 sowie klare Sperrtexte ohne
+          Rohcodes. Gate B bestätigte das geschützte Standardprofil, die fehlenden Pickit-Ketten und den ausdrücklich
+          bestätigten Bildbeleg. Gate C bestätigte die sichere Charakterauswahl unabhängig von D2R-Listenposition und
+          Leveltext, den Memory-Match, Neustartpersistenz und den Mephisto-Preflight. Gate D bestätigte Aufnahme,
+          isolierten Test, Veröffentlichung und produktiven Einsatz der Route <code>countess-mrbones-b801e63e3c</code>.
+        </p>
+        <p><strong>Erkenntnisse aus der Produktabnahme:</strong> Namensgebundene Charakterbilder sind ausschließlich
+          Benutzerdaten und dürfen nie im frischen Default-Bundle liegen. Capture und Auswahl müssen der tatsächlich
+          gold markierten sichtbaren D2R-Zeile folgen; eine feste erste Listenposition und volatile Level-/Klassenzeilen
+          sind keine Identitätsevidenz. Act 1 wird beim isolierten Kandidatentest direkt auf Rogue Encampment aufgelöst
+          und nicht durch die nur für fremde Acts bestimmte Egress-Registry geleitet. Erfolgreiche
+          Operator-Settings-Mutationen aktualisieren inaktiven Queuezustand und Budgets gemeinsam und veröffentlichen
+          <code>operator_settings_changed</code>, damit das Dashboard niemals eine alte Queue zurücksendet. Eine
+          veröffentlichte Route mit noch ausstehendem Live-Layoutabgleich wird verständlich als bereit angezeigt, nicht
+          als technischer Fehlercode.</p>
+        <p><strong>Finaler Laufnachweis:</strong> Die Schema-3-Streams korrelieren Session
+          <code>session-20260728t101744999999999z-5d7c12e7</code> und Run
+          <code>countess-20260728t101744999999999z-ad553927</code> vollständig mit MrBones auf Alptraum,
+          <code>necro_bone_spear</code>, der veröffentlichten Route und <code>[gems, keys, countess-standard]</code>.
+          Alle sieben Routensegmente, Bosskill, Loot, Town-Rückkehr, Stash und Handoff waren erfolgreich. Amn- und
+          Thul-Rune wurden aufgenommen und eingelagert; ein einmaliges <code>hover_not_found</code> wurde begrenzt
+          erholt. <code>run_completed</code>, <code>game_exited</code> und <code>session_completed</code> mit
+          <code>run_budget_exhausted</code> belegen das geordnete Ein-Run-Ende. Das finale statisch geprüfte
+          NSIS-Artefakt <code>0.12.0</code> besitzt SHA-256
+          <code>C7849EC7C755B6E78376BFE42B7716700C51F49F43C2C902DB80BF3C83380F0C</code>.</p>
+        <p><strong>Bewusste Nicht-Ziele:</strong> Kein weiterer Wizard, kein vollständiger D2S-Parser, keine
+          Savegame-Manipulation, kein OCR, kein automatisches Erraten des markierten Bildschirmnamens, keine Profile für
+          noch nicht implementierte Klassen, keine Duplikation globaler Lootprofile, kein Combat-Profil-Parametereditor
+          auf Vorrat, keine vorsorgliche Verschiebung der Run-Kampfparameter und keine neue Persistenz- oder
+          Transaktionsarchitektur.</p>
         <p>Detailplan: <a href="phase-16-implementation-plan.html">Phase-16-Umsetzungsplan</a>.</p>
       </div>
     </div>
@@ -788,10 +1175,39 @@
     <div class="phase">
       <strong>Key-Runs Summoner &amp; Nihlathak · v0.13.0</strong>
       <div>
-        <p><strong>Ziel:</strong> Zwei weitere Farming-Runs nach dem Mephisto-Muster in der bestehenden Pipeline — Summoner (Act 2, Arcane Sanctuary, Key of Hate) und Nihlathak (Act 5, Halls of Pain→Vaught, Key of Destruction). Necro-only, leere Boss-Engage-Sequenz (direkt Bone Spear), Pickit-Defaults genau <code>[gems, keys]</code>, Session-Queue unangetastet.</p>
-        <p><strong>Live-Gates 28. Juli 2026:</strong> Summoner Hell-Lauf <code>summoner-20260728t210020999999999z-e529a68f</code> und Nihlathak Hell-Lauf <code>nihlathak-20260728t213428999999999z-32fbc15b</code> bestätigten Waypoint, gebundene Route, Bosskill, Rückkehr über System-Egress und Town-Handoff.</p>
-        <p><strong>Begleitfixes:</strong> Act-2-Egress-Layout mit Anker-Toleranz, Town-Graph-Start über Memory-Objektnähe, Post-Boss-Cleanup vor Loot-Repositionierung, Priority-Boss-Enumeration sowie Hover-bestätigtes Cleanup-Targeting. Nach dem tödlichen Nihlathak-Run <code>nihlathak-20260730t013139999999999z-9c9cea99</code> verwendet dessen Boss-Engage den körperversetzten Hover-Probe-Pfad. Die späteren Runs um 15:23 und 15:25 belegten jedoch, dass das exakte Boss-UnitID-Pinning bei einem überlagernden Rudel erneut ausschließlich Mausbewegungen und keinen Bone Spear erzeugt. Der Engage castet deshalb jetzt kompromisslos durch jedes Memory-bestätigte lebende Monster unter dem Cursor; Bone Spear durchdringt das Rudel, während die Kill-Bestätigung weiterhin ausschließlich an Nihlathaks ursprünglicher UnitID hängt. Der folgende Lauf zeigte zu hohen eingehenden Schaden nach zwei identischen Annäherungsteleports im Abstand von nur 379 ms. Nihlathak respektiert deshalb jetzt die vom Spieler aufgezeichnete Terminalposition als primären Kampfanker. Nur eine dort tatsächlich unspielbare Körperprojektion darf genau einen minimalen Teleport zur entferntesten projizierbaren Distanz auslösen; danach folgen 700 ms Settle und ein frischer Snapshot, niemals ein zweiter Annäherungscast. Run <code>nihlathak-20260730t130234999999999z-61f95f20</code> belegte außerdem, dass der Cleanup zwar startete, die normalen Halls-of-Vaught-Gegner aber vom alten Memory-Allowlist-Filter verworfen wurden und der Step deshalb nach 300 ms fälschlich Erfolg meldete. Der Filter enthält nun den vollständigen gebietseigenen Hostile-Katalog ohne Spieler-Summons. Nach bestätigtem Kill wirkt der opt-in Post-Clear einmal Amplify Damage und räumt alle erfassten Gegner innerhalb von 30 Tiles mit bis zu 40 gesendeten Bone-Spear-Aktionen, bevor Loot und Town Portal beginnen. Der spätere Run <code>nihlathak-20260730t135840999999999z-cdec46c5</code> belegte einen weiteren best-effort Randfall: Ein nach mehreren Hover-Probes unprojizierbarer Restgegner blieb 21 Sekunden ohne Input gepinnt. Der Cleanup überspringt diese UnitID nun zugunsten des nächsten Gegners und endet zusätzlich nach drei Sekunden ohne tatsächlich gesendeten Combat-Input.</p>
-        <p><strong>Übergabe an Phase 17:</strong> Die Summoner-Route, die Arcane-Hostile-Enumeration und das Hover-bestätigte Post-Boss-Cleanup bilden die belegte Ausgangslage für bedrohungsbewusstes Freikämpfen während des Route-Playbacks. Phase 17 ist geplant und nicht Teil von v0.13.0.</p>
+        <p><strong>Ziel:</strong> Zwei weitere Farming-Runs nach dem Mephisto-Muster in der bestehenden Pipeline —
+          Summoner (Act 2, Arcane Sanctuary, Key of Hate) und Nihlathak (Act 5, Halls of Pain→Vaught, Key of
+          Destruction). Necro-only, leere Boss-Engage-Sequenz (direkt Bone Spear), Pickit-Defaults genau
+          <code>[gems, keys]</code>, Session-Queue unangetastet.</p>
+        <p><strong>Live-Gates 28. Juli 2026:</strong> Summoner Hell-Lauf
+          <code>summoner-20260728t210020999999999z-e529a68f</code> und Nihlathak Hell-Lauf
+          <code>nihlathak-20260728t213428999999999z-32fbc15b</code> bestätigten Waypoint, gebundene Route, Bosskill,
+          Rückkehr über System-Egress und Town-Handoff.</p>
+        <p><strong>Begleitfixes:</strong> Act-2-Egress-Layout mit Anker-Toleranz, Town-Graph-Start über
+          Memory-Objektnähe, Post-Boss-Cleanup vor Loot-Repositionierung, Priority-Boss-Enumeration sowie
+          Hover-bestätigtes Cleanup-Targeting. Nach dem tödlichen Nihlathak-Run
+          <code>nihlathak-20260730t013139999999999z-9c9cea99</code> verwendet dessen Boss-Engage den körperversetzten
+          Hover-Probe-Pfad. Die späteren Runs um 15:23 und 15:25 belegten jedoch, dass das exakte Boss-UnitID-Pinning
+          bei einem überlagernden Rudel erneut ausschließlich Mausbewegungen und keinen Bone Spear erzeugt. Der Engage
+          castet deshalb jetzt kompromisslos durch jedes Memory-bestätigte lebende Monster unter dem Cursor; Bone Spear
+          durchdringt das Rudel, während die Kill-Bestätigung weiterhin ausschließlich an Nihlathaks ursprünglicher
+          UnitID hängt. Der folgende Lauf zeigte zu hohen eingehenden Schaden nach zwei identischen Annäherungsteleports
+          im Abstand von nur 379 ms. Nihlathak respektiert deshalb jetzt die vom Spieler aufgezeichnete Terminalposition
+          als primären Kampfanker. Nur eine dort tatsächlich unspielbare Körperprojektion darf genau einen minimalen
+          Teleport zur entferntesten projizierbaren Distanz auslösen; danach folgen 700 ms Settle und ein frischer
+          Snapshot, niemals ein zweiter Annäherungscast. Run <code>nihlathak-20260730t130234999999999z-61f95f20</code>
+          belegte außerdem, dass der Cleanup zwar startete, die normalen Halls-of-Vaught-Gegner aber vom alten
+          Memory-Allowlist-Filter verworfen wurden und der Step deshalb nach 300 ms fälschlich Erfolg meldete. Der
+          Filter enthält nun den vollständigen gebietseigenen Hostile-Katalog ohne Spieler-Summons. Nach bestätigtem
+          Kill wirkt der opt-in Post-Clear einmal Amplify Damage und räumt alle erfassten Gegner innerhalb von 30 Tiles
+          mit bis zu 40 gesendeten Bone-Spear-Aktionen, bevor Loot und Town Portal beginnen. Der spätere Run
+          <code>nihlathak-20260730t135840999999999z-cdec46c5</code> belegte einen weiteren best-effort Randfall: Ein
+          nach mehreren Hover-Probes unprojizierbarer Restgegner blieb 21 Sekunden ohne Input gepinnt. Der Cleanup
+          überspringt diese UnitID nun zugunsten des nächsten Gegners und endet zusätzlich nach drei Sekunden ohne
+          tatsächlich gesendeten Combat-Input.</p>
+        <p><strong>Übergabe an Phase 17:</strong> Die Summoner-Route, die Arcane-Hostile-Enumeration und das
+          Hover-bestätigte Post-Boss-Cleanup bilden die belegte Ausgangslage für bedrohungsbewusstes Freikämpfen während
+          des Route-Playbacks. Phase 17 ist geplant und nicht Teil von v0.13.0.</p>
       </div>
     </div>
 
@@ -799,25 +1215,106 @@
       <strong>Phase 17</strong>
       <div>
         <h3>Profilgesteuertes Freikämpfen entlang einer Route <span class="good">— abgeschlossen</span></h3>
-        <p><strong>Ziel:</strong> Der Summoner-Full-Run und <code>--run summoner --phase play-route</code> prüfen vor jedem Routenteleport das unmittelbare Spielerumfeld, den vorausliegenden Korridor und den nächsten tatsächlichen Landepunkt. Relevante Arcane-Gegner werden zunächst aus der aktuellen Spielerposition beseitigt; erst drei lokal vollständige, threat-freie Snapshots erlauben im Folgetick die Fortsetzung exakt desselben RouteProgress. Ist derselbe Blocker drei frische Snapshots lang nicht projizierbar, nähert sich der Bot begrenzt per Force Move zum bereits validierten nächsten Routenpunkt an. Er teleportiert dabei weder blind in ein Pack noch berechnet er einen freien Sonderpunkt.</p>
-        <p><strong>Aktivierung und Grenze:</strong> Eine immutable Run-Capability <code>route_clear</code> aktiviert die Funktion fachlich; <code>runs.definitions.summoner.route_combat.enabled</code> bleibt der Operator- und Rollbackschalter. Ein fehlender Block aktiviert nur Summoner, andere Runs bleiben aus. Rohes <code>--route play</code>, Candidate-Playback, Recording und Guided Validation bleiben reine Navigation und erhalten keinen impliziten Combat.</p>
-        <p><strong>Ownership:</strong> <code>internal/tasks</code> berechnet pro <code>world.State.At</code> genau ein immutable <code>ThreatAssessment</code>, hält die Route und entscheidet, welches Ziel die Bewegung blockiert. Ein kleiner <code>RouteClearExecutor</code> in <code>internal/profile</code> entscheidet, wie das aktive Build räumt. <code>CombatActions</code> in <code>internal/app</code> bleibt alleiniger Owner von Skillwahl, Projektion, Aim, exakter Hover-UnitID und Klick. RoutePlayer und Pathing kennen weder Klasse noch Skill oder Rotation.</p>
-        <p><strong>Erste Profilstrategie:</strong> Phase 17 registriert ausschließlich die codegestützte Strategie <code>single_target</code> für <code>necro_bone_spear</code>. Beim ersten echten Route-Blocker wirkt das Profil einmal Amplify Damage über die Standardbindung F1 und wechselt danach auf Bone Spear. Normalerweise bleibt jeder Cast an die priorisierte und per Memory-Hover bestätigte UnitID gebunden. Solange ein Allowlist-Blocker die Route hält, wird jedoch jedes aktuell unter dem Cursor Memory-bestätigte lebende Monster ohne weitere Allowlist-, Geometrie-, Distanz- oder Pin-Prüfung sofort angegriffen; eine weitere Aim-Schleife auf das verdeckte ursprüngliche Ziel ist ausdrücklich unerwünscht. Density-Relief verwendet direkt Bone Spear. Corpse Explosion und leichenbasierte Rotationen bleiben bewusst später.</p>
-        <p><strong>Monster-Coverage und Dichte:</strong> Das heutige 32er Monster-Reservoir wird von den übrigen Entity-Caps getrennt und compile-nah auf 512 nicht-priorisierte Living-Monster erweitert; Priority-Einheiten bleiben zusätzlich unverdrängt. Memory und World projizieren <code>EligibleMonsterCount</code>, <code>MonstersTruncated</code> und den nearest-to-player <code>MonsterCoverageRadiusTiles</code>. Globale Truncation ist weder Fehler noch automatischer Hold: Überdeckt der Coverage-Radius die lokale Immediate-/Corridor-/Landing-Hülle vollständig, darf die Route normal fortfahren. Nur eine echte lokale Coverage-Lücke aktiviert <code>density_relief</code>, das bekannte sicher projizierbare Hostiles rollierend ausdünnt.</p>
-        <p><strong>Polling und Performance:</strong> Der bestehende World-Snapshot wird weiterhin einmal pro Poll erzeugt; Phase 17 führt keinen zusätzlichen Process-/Memory-Read ein. Immediate, Corridor, Landing, primäres Ziel, Density-Ziel und Coverage entstehen in einem O(n)-Durchlauf ohne Sortierung, temporäre Monsterlisten oder Heap-Allokation. Die Zwischenstände des standardmäßigen 100-ms-Polls während des 350-ms-Angriffsabstands bestätigen Hover, Tod, Bewegung, Mana und neue Bedrohungen. Ein 512er Benchmark muss 0 allocs/op und auf dem Referenzsystem klar weniger als 1 ms/op belegen.</p>
-        <p><strong>Große Packs und Fortschritt:</strong> Monsteranzahl, Combat-Aktionen und gesamte Clear-Dauer erhalten kein hartes Limit. Solange ein Living-Ziel verschwindet oder irrelevant wird, relevante beziehungsweise geeignete Counts sinken, der Coverage-Radius wächst oder lokale Coverage vollständig wird, kämpft der Bot weiter. Erst zwölf Sekunden ohne einen solchen objektiven Fortschritt führen zu <code>route_clear_no_progress</code>; Aim, Skillwahl, Cast, bloßer Zielwechsel und Trankinput setzen diesen Watchdog nicht zurück. Hohe Gegnerzahl allein ist niemals ein Abbruchgrund.</p>
-        <p><strong>Nicht projizierbare Blocker:</strong> Nach dem Drei-Snapshot-Beleg sendet der Combat-Adapter Force Move mit der vorhandenen Town-Walk-Taste zum nächsten RouteProgress-Ziel. Nach 500 ms und einem neueren Memory-Snapshot muss die Distanz zur beim Input eingefrorenen Monsterposition mindestens ein Tile gesunken sein. Dann wird frisch projiziert; ohne Distanzgewinn sind insgesamt drei Versuche erlaubt. Erst danach entsteht <code>route_threat_out_of_range</code>. Route-Hold verhindert währenddessen jeden Routenteleport.</p>
-        <p><strong>Mana und Recovery:</strong> Route-Mana verwendet die Hysterese 20/35 Prozent; Immediate-Threat plus höchstens 10 Prozent Mana ist der einzige Notfallkontext. Kritische HP priorisieren weiterhin Rejuvenation. Bei reinem Mana-Notfall folgt zuerst eine in Town nachkaufbare Mana-Potion und nur bei deren Fehlen Rejuvenation als Fallback. Fehlende Erholung besitzt einen separaten Fünf-Sekunden-Timeout, ohne einen Monster-Modifier „Mana Burn“ zu behaupten. Das tatsächliche Route-Recovery-Ziel durchläuft denselben Threat-Check. Dieselbe effektive Teleportkoordinate darf ohne bestätigten Fortschritt nur einmal beauftragt werden; Phase 17 erzeugt weder Jitter noch alternative Korrekturziele.</p>
-        <p><strong>Pickit auf der Kampfroute:</strong> Nach einer threat-freien Bewertung und vor dem nächsten <code>Route.Tick</code> prüft der opt-in Route-Step die bereits beim Runstart gebundene Benutzer-Pickit-Kette. Es existiert kein separates Combat-Pickit. Alle <code>keep</code>-Treffer innerhalb von 30 Tiles werden nacheinander über den bestehenden hover-bestätigten Pickup samt begrenzter Teleport-zum-Loot-Annäherung abgearbeitet; <code>sell</code> bleibt dem Town-Workflow vorbehalten. Route-Hold bewahrt Segment, Punkt und Deadline. Ein frischer Threat verdrängt Loot vollständig und erzwingt nach dem Clear einen neuen Scan desselben Punktes.</p>
-        <p><strong>KISS/YAGNI und Wiederverwendung:</strong> Der Schnitt schafft einen wiederverwendbaren Clear-Orchestrator, aber keine universelle Combat-AI, keinen Spatial Index, keinen Quadtree und keinen Area-Clear. Eine spätere Cow-Sweep-Route kann dieselbe Run-Capability und Profilstrategie nutzen; Portal-/Cube-Setup, Cow-Hostile-Katalog, Loot-/Inventarfluss, Town-Recovery und Completion-Regel bleiben ein eigener Produktschnitt. Eine neue Settings-Seite oder History-Charts entstehen nicht.</p>
+        <p><strong>Ziel:</strong> Der Summoner-Full-Run und <code>--run summoner --phase play-route</code> prüfen vor
+          jedem Routenteleport das unmittelbare Spielerumfeld, den vorausliegenden Korridor und den nächsten
+          tatsächlichen Landepunkt. Relevante Arcane-Gegner werden zunächst aus der aktuellen Spielerposition beseitigt;
+          erst drei lokal vollständige, threat-freie Snapshots erlauben im Folgetick die Fortsetzung exakt desselben
+          RouteProgress. Ist derselbe Blocker drei frische Snapshots lang nicht projizierbar, nähert sich der Bot
+          begrenzt per Force Move zum bereits validierten nächsten Routenpunkt an. Er teleportiert dabei weder blind in
+          ein Pack noch berechnet er einen freien Sonderpunkt.</p>
+        <p><strong>Aktivierung und Grenze:</strong> Eine immutable Run-Capability <code>route_clear</code> aktiviert die
+          Funktion fachlich; <code>runs.definitions.summoner.route_combat.enabled</code> bleibt der Operator- und
+          Rollbackschalter. Ein fehlender Block aktiviert nur Summoner, andere Runs bleiben aus. Rohes
+          <code>--route play</code>, Candidate-Playback, Recording und Guided Validation bleiben reine Navigation und
+          erhalten keinen impliziten Combat.</p>
+        <p><strong>Ownership:</strong> <code>internal/tasks</code> berechnet pro <code>world.State.At</code> genau ein
+          immutable <code>ThreatAssessment</code>, hält die Route und entscheidet, welches Ziel die Bewegung blockiert.
+          Ein kleiner <code>RouteClearExecutor</code> in <code>internal/profile</code> entscheidet, wie das aktive Build
+          räumt. <code>CombatActions</code> in <code>internal/app</code> bleibt alleiniger Owner von Skillwahl,
+          Projektion, Aim, exakter Hover-UnitID und Klick. RoutePlayer und Pathing kennen weder Klasse noch Skill oder
+          Rotation.</p>
+        <p><strong>Erste Profilstrategie:</strong> Phase 17 registriert ausschließlich die codegestützte Strategie
+          <code>single_target</code> für <code>necro_bone_spear</code>. Beim ersten echten Route-Blocker wirkt das
+          Profil einmal Amplify Damage über die Standardbindung F1 und wechselt danach auf Bone Spear. Normalerweise
+          bleibt jeder Cast an die priorisierte und per Memory-Hover bestätigte UnitID gebunden. Solange ein
+          Allowlist-Blocker die Route hält, wird jedoch jedes aktuell unter dem Cursor Memory-bestätigte lebende Monster
+          ohne weitere Allowlist-, Geometrie-, Distanz- oder Pin-Prüfung sofort angegriffen; eine weitere Aim-Schleife
+          auf das verdeckte ursprüngliche Ziel ist ausdrücklich unerwünscht. Density-Relief verwendet direkt Bone Spear.
+          Corpse Explosion und leichenbasierte Rotationen bleiben bewusst später.</p>
+        <p><strong>Monster-Coverage und Dichte:</strong> Das heutige 32er Monster-Reservoir wird von den übrigen
+          Entity-Caps getrennt und compile-nah auf 512 nicht-priorisierte Living-Monster erweitert; Priority-Einheiten
+          bleiben zusätzlich unverdrängt. Memory und World projizieren <code>EligibleMonsterCount</code>,
+          <code>MonstersTruncated</code> und den nearest-to-player <code>MonsterCoverageRadiusTiles</code>. Globale
+          Truncation ist weder Fehler noch automatischer Hold: Überdeckt der Coverage-Radius die lokale
+          Immediate-/Corridor-/Landing-Hülle vollständig, darf die Route normal fortfahren. Nur eine echte lokale
+          Coverage-Lücke aktiviert <code>density_relief</code>, das bekannte sicher projizierbare Hostiles rollierend
+          ausdünnt.</p>
+        <p><strong>Polling und Performance:</strong> Der bestehende World-Snapshot wird weiterhin einmal pro Poll
+          erzeugt; Phase 17 führt keinen zusätzlichen Process-/Memory-Read ein. Immediate, Corridor, Landing, primäres
+          Ziel, Density-Ziel und Coverage entstehen in einem O(n)-Durchlauf ohne Sortierung, temporäre Monsterlisten
+          oder Heap-Allokation. Die Zwischenstände des standardmäßigen 100-ms-Polls während des 350-ms-Angriffsabstands
+          bestätigen Hover, Tod, Bewegung, Mana und neue Bedrohungen. Ein 512er Benchmark muss 0 allocs/op und auf dem
+          Referenzsystem klar weniger als 1 ms/op belegen.</p>
+        <p><strong>Große Packs und Fortschritt:</strong> Monsteranzahl, Combat-Aktionen und gesamte Clear-Dauer erhalten
+          kein hartes Limit. Solange ein Living-Ziel verschwindet oder irrelevant wird, relevante beziehungsweise
+          geeignete Counts sinken, der Coverage-Radius wächst oder lokale Coverage vollständig wird, kämpft der Bot
+          weiter. Erst zwölf Sekunden ohne einen solchen objektiven Fortschritt führen zu
+          <code>route_clear_no_progress</code>; Aim, Skillwahl, Cast, bloßer Zielwechsel und Trankinput setzen diesen
+          Watchdog nicht zurück. Hohe Gegnerzahl allein ist niemals ein Abbruchgrund.</p>
+        <p><strong>Nicht projizierbare Blocker:</strong> Nach dem Drei-Snapshot-Beleg sendet der Combat-Adapter Force
+          Move mit der vorhandenen Town-Walk-Taste zum nächsten RouteProgress-Ziel. Nach 500 ms und einem neueren
+          Memory-Snapshot muss die Distanz zur beim Input eingefrorenen Monsterposition mindestens ein Tile gesunken
+          sein. Dann wird frisch projiziert; ohne Distanzgewinn sind insgesamt drei Versuche erlaubt. Erst danach
+          entsteht <code>route_threat_out_of_range</code>. Route-Hold verhindert währenddessen jeden Routenteleport.</p>
+        <p><strong>Mana und Recovery:</strong> Route-Mana verwendet die Hysterese 20/35 Prozent; Immediate-Threat plus
+          höchstens 10 Prozent Mana ist der einzige Notfallkontext. Kritische HP priorisieren weiterhin Rejuvenation.
+          Bei reinem Mana-Notfall folgt zuerst eine in Town nachkaufbare Mana-Potion und nur bei deren Fehlen
+          Rejuvenation als Fallback. Fehlende Erholung besitzt einen separaten Fünf-Sekunden-Timeout, ohne einen
+          Monster-Modifier „Mana Burn“ zu behaupten. Das tatsächliche Route-Recovery-Ziel durchläuft denselben
+          Threat-Check. Dieselbe effektive Teleportkoordinate darf ohne bestätigten Fortschritt nur einmal beauftragt
+          werden; Phase 17 erzeugt weder Jitter noch alternative Korrekturziele.</p>
+        <p><strong>Pickit auf der Kampfroute:</strong> Nach einer threat-freien Bewertung und vor dem nächsten
+          <code>Route.Tick</code> prüft der opt-in Route-Step die bereits beim Runstart gebundene Benutzer-Pickit-Kette.
+          Es existiert kein separates Combat-Pickit. Alle <code>keep</code>-Treffer innerhalb von 30 Tiles werden
+          nacheinander über den bestehenden hover-bestätigten Pickup samt begrenzter Teleport-zum-Loot-Annäherung
+          abgearbeitet; <code>sell</code> bleibt dem Town-Workflow vorbehalten. Route-Hold bewahrt Segment, Punkt und
+          Deadline. Ein frischer Threat verdrängt Loot vollständig und erzwingt nach dem Clear einen neuen Scan
+          desselben Punktes.</p>
+        <p><strong>KISS/YAGNI und Wiederverwendung:</strong> Der Schnitt schafft einen wiederverwendbaren
+          Clear-Orchestrator, aber keine universelle Combat-AI, keinen Spatial Index, keinen Quadtree und keinen
+          Area-Clear. Eine spätere Cow-Sweep-Route kann dieselbe Run-Capability und Profilstrategie nutzen;
+          Portal-/Cube-Setup, Cow-Hostile-Katalog, Loot-/Inventarfluss, Town-Recovery und Completion-Regel bleiben ein
+          eigener Produktschnitt. Eine neue Settings-Seite oder History-Charts entstehen nicht.</p>
         <p><strong>Technischer Ablauf:</strong></p>
         <ul>
-          <li><strong>17.0–17.5 <span class="ok">— abgeschlossen</span>:</strong> Vertrag, RouteProgress/Hold, 512er Coverage, Threat-Geometrie, stationärer Profil-Clear, Mana-Hysterese und Recovery-Guard sind implementiert und synthetisch abgesichert.</li>
-          <li><strong>17.6 <span class="ok">— abgeschlossen</span>:</strong> Gebündelte Schema-3-Telemetrie, deutsche Reasons, effektive Configprojektion, Dokumentation, vollständige Go-/Web-/Electron-Matrix und v0.14.0-Installer-Smoke sind grün.</li>
-          <li><strong>17.7 <span class="ok">— abgeschlossen</span>:</strong> 20 neue aufeinanderfolgende Summoner-Hell-Full-Runs wurden ohne manuellen Eingriff, Tod, Abbruch oder Restart abgeschlossen.</li>
+          <li><strong>17.0–17.5 <span class="ok">— abgeschlossen</span>:</strong> Vertrag, RouteProgress/Hold, 512er
+            Coverage, Threat-Geometrie, stationärer Profil-Clear, Mana-Hysterese und Recovery-Guard sind implementiert
+            und synthetisch abgesichert.</li>
+          <li><strong>17.6 <span class="ok">— abgeschlossen</span>:</strong> Gebündelte Schema-3-Telemetrie, deutsche
+            Reasons, effektive Configprojektion, Dokumentation, vollständige Go-/Web-/Electron-Matrix und
+            v0.14.0-Installer-Smoke sind grün.</li>
+          <li><strong>17.7 <span class="ok">— abgeschlossen</span>:</strong> 20 neue aufeinanderfolgende
+            Summoner-Hell-Full-Runs wurden ohne manuellen Eingriff, Tod, Abbruch oder Restart abgeschlossen.</li>
         </ul>
-        <p><strong>Abnahme:</strong> Automatische Gates decken unter anderem 32/33/512/513 Monster, Priority-Nichtverdrängung, global-truncated aber lokal vollständige Coverage, Density-Relief, Clears über mehr als 20 Aktionen beziehungsweise 12 Sekunden mit Fortschritt, echten Stillstand, Mana, Recovery und Nicht-Summoner-Regression ab. Die finale Sequenz verlangt 20 vollständige Summoner-Hell-Runs ohne manuellen Eingriff, Tod, Phase-17-Abbruch, Restart oder verlorenen Routefortschritt; die Gesamtbelege enthalten alle drei Arcane-Hostile-Typen und mindestens einen Mana-Notfall.</p>
-        <p><strong>Status 30. Juli 2026:</strong> Phase 17 ist vollständig umgesetzt und manuell abgenommen. Die 20 aufeinanderfolgenden Hell-Runs von <code>summoner-20260729t235700999999999z-bb7a0971</code> bis <code>summoner-20260730t011155999999999z-5f614ed4</code> endeten sämtlich mit <code>run_completed</code>; es gab kein Failure-, Abort- oder Restart-Event. Die Serie enthält alle drei Arcane-Hostile-Typen (NPC 40, 56 und 131) und einen belegten Mana-Notfall in Run 17. Dort löste wiederholter Mana-Drain bei 7, 3 und 3 Prozent Mana drei Rejuvenations im konfigurierten Abstand von jeweils rund 1,5 Sekunden aus. Als abschließende KISS-Korrektur verwendet reiner Route-Mana-Notfall deshalb zuerst Mana-Potions; Rejuvenation bleibt Fallback und HP-Safety. Player-Death-Recovery bleibt ausdrücklich gestrichen und ein Tod terminal. Auf ausdrückliche Operatoranweisung wurden für die Abschlusskorrekturen keine automatischen Tests und kein Produkt-Smoke ausgeführt. Der testfrei gebaute v0.14.1-Release umfasst zusätzlich den aufgezeichneten Nihlathak-Kampfanker, kompromisslosen Hover-Angriff, AD-/Bone-Spear-Post-Clear, vollständige Halls-of-Vaught-Hostile-Erfassung und den begrenzten Cleanup-Fortschrittsguard; die Prüfsummen stehen am veröffentlichten GitHub-Artefakt. Detailplan: <a href="phase-17-implementation-plan.html">Phase-17-Umsetzungsplan</a>.</p>
+        <p><strong>Abnahme:</strong> Automatische Gates decken unter anderem 32/33/512/513 Monster,
+          Priority-Nichtverdrängung, global-truncated aber lokal vollständige Coverage, Density-Relief, Clears über mehr
+          als 20 Aktionen beziehungsweise 12 Sekunden mit Fortschritt, echten Stillstand, Mana, Recovery und
+          Nicht-Summoner-Regression ab. Die finale Sequenz verlangt 20 vollständige Summoner-Hell-Runs ohne manuellen
+          Eingriff, Tod, Phase-17-Abbruch, Restart oder verlorenen Routefortschritt; die Gesamtbelege enthalten alle
+          drei Arcane-Hostile-Typen und mindestens einen Mana-Notfall.</p>
+        <p><strong>Status 30. Juli 2026:</strong> Phase 17 ist vollständig umgesetzt und manuell abgenommen. Die 20
+          aufeinanderfolgenden Hell-Runs von <code>summoner-20260729t235700999999999z-bb7a0971</code> bis
+          <code>summoner-20260730t011155999999999z-5f614ed4</code> endeten sämtlich mit <code>run_completed</code>; es
+          gab kein Failure-, Abort- oder Restart-Event. Die Serie enthält alle drei Arcane-Hostile-Typen (NPC 40, 56 und
+          131) und einen belegten Mana-Notfall in Run 17. Dort löste wiederholter Mana-Drain bei 7, 3 und 3 Prozent Mana
+          drei Rejuvenations im konfigurierten Abstand von jeweils rund 1,5 Sekunden aus. Als abschließende
+          KISS-Korrektur verwendet reiner Route-Mana-Notfall deshalb zuerst Mana-Potions; Rejuvenation bleibt Fallback
+          und HP-Safety. Player-Death-Recovery bleibt ausdrücklich gestrichen und ein Tod terminal. Auf ausdrückliche
+          Operatoranweisung wurden für die Abschlusskorrekturen keine automatischen Tests und kein Produkt-Smoke
+          ausgeführt. Der testfrei gebaute v0.14.1-Release umfasst zusätzlich den aufgezeichneten Nihlathak-Kampfanker,
+          kompromisslosen Hover-Angriff, AD-/Bone-Spear-Post-Clear, vollständige Halls-of-Vaught-Hostile-Erfassung und
+          den begrenzten Cleanup-Fortschrittsguard; die Prüfsummen stehen am veröffentlichten GitHub-Artefakt.
+          Detailplan: <a href="phase-17-implementation-plan.html">Phase-17-Umsetzungsplan</a>.</p>
       </div>
     </div>
 
@@ -825,71 +1322,178 @@
       <strong>Phase 18</strong>
       <div>
         <h3>Söldner-Support in Combat und Town <span class="good">— abgeschlossen · Gate 18.0–18.6 bestanden</span></h3>
-        <p><strong>Ziel:</strong> Der Bot liest den angeheuerten Söldner fail-closed als eigenen World-Zustand, gibt einem lebenden Merc unter der konfigurierten Schwelle (Default 75&nbsp;%) in Bosskampf, Route-Clear und Post-Boss-Cleanup nach allen Spielerressourcen genau einen konfigurierten Healing Potion per Shift+Gürteltaste und stellt ihn beim post-run Town-Handoff wieder her. Akara heilt, Kashya belebt ohne Gold-Precheck einmalig wieder; ein weiterhin toter Merc beendet die Queue mit „Zu wenig Gold“. Kashya wird über eine reversible Waypoint-Kante je bestehendem Town-Layout angebunden. Automatisches Anheuern, Merc-Ausrüstung, Aura-/Pet-AI, Emergency-Portal und neue UI-Flächen bleiben ausgeschlossen. Detailplan: <a href="phase-18-implementation-plan.html">Phase-18-Umsetzungsplan</a>. Feature-Doc: <a href="../features/mercenary-support.md">mercenary-support.md</a>.</p>
-        <p><strong>Abschluss 31. Juli 2026:</strong> Gate 18.6 bestanden. 10× Summoner Hell (<code>session-20260731t012648…</code>, 10/10 <code>run_completed</code>) inklusive zweier natürlicher Merc-Tode mit bestätigtem Combat-Heal und Kashya-Revive. Nachbesserungen: Mana-Hold blockiert Merc-Heals nicht; Loot-Chase max. 20 Tiles; <code>mercenary_died</code>-Telemetrie; Default-Schwelle 75&nbsp;%. Freigabe als <code>v0.16.0</code>.</p>
+        <p><strong>Ziel:</strong> Der Bot liest den angeheuerten Söldner fail-closed als eigenen World-Zustand, gibt
+          einem lebenden Merc unter der konfigurierten Schwelle (Default 75&nbsp;%) in Bosskampf, Route-Clear und
+          Post-Boss-Cleanup nach allen Spielerressourcen genau einen konfigurierten Healing Potion per Shift+Gürteltaste
+          und stellt ihn beim post-run Town-Handoff wieder her. Akara heilt, Kashya belebt ohne Gold-Precheck einmalig
+          wieder; ein weiterhin toter Merc beendet die Queue mit „Zu wenig Gold“. Kashya wird über eine reversible
+          Waypoint-Kante je bestehendem Town-Layout angebunden. Automatisches Anheuern, Merc-Ausrüstung, Aura-/Pet-AI,
+          Emergency-Portal und neue UI-Flächen bleiben ausgeschlossen. Detailplan: <a
+            href="phase-18-implementation-plan.html">Phase-18-Umsetzungsplan</a>. Feature-Doc: <a
+            href="../features/mercenary-support.md">mercenary-support.md</a>.</p>
+        <p><strong>Abschluss 31. Juli 2026:</strong> Gate 18.6 bestanden. 10× Summoner Hell
+          (<code>session-20260731t012648…</code>, 10/10 <code>run_completed</code>) inklusive zweier natürlicher
+          Merc-Tode mit bestätigtem Combat-Heal und Kashya-Revive. Nachbesserungen: Mana-Hold blockiert Merc-Heals
+          nicht; Loot-Chase max. 20 Tiles; <code>mercenary_died</code>-Telemetrie; Default-Schwelle 75&nbsp;%. Freigabe
+          als <code>v0.16.0</code>.</p>
       </div>
     </div>
 
     <div class="phase">
       <strong>Phase 19</strong>
       <div>
-        <h3>Sockel-Support für das bestehende Pickit <span class="good">— abgeschlossen 31.07.2026 · Freigabe v0.17.0</span></h3>
-        <p><strong>Ziel:</strong> Das bestehende First-Match-Pickit erhält fail-closed gelesene Gesamtsockel über <code>[sockets]</code> und <code>[flag] == socketed</code>. Ein kombinierter Editor-Builder erzeugt aus einer durchsuchbaren Mehrfachauswahl expliziter Ausrüstungstypen, optionalem Tier, Sockelvergleich und Ätherisch genau eine Core-validierte Regel; normale, klassenspezifische und Reif-Typen bleiben bewusst getrennt wählbar. Ein read-only Live-Gate muss Stat 194 und das dedizierte Flagbit vor jeder Parserfreigabe belegen. Leere Sockel, Socket-Inhalte, Larzuk-Potenzial, Typvererbung über eine spätere <code>itemtypes.txt</code> und Änderungen an Default-Profilen bleiben ausgeschlossen. Detailplan: <a href="phase-19-implementation-plan.html">Phase-19-Umsetzungsplan</a>. Feature-Doc: <a href="../features/socket-pickit.md">socket-pickit.md</a>.</p>
-        <p><strong>Abschluss 31. Juli 2026:</strong> Gates 19.0–19.5 bestanden. Live-Abnahme mit Thresher 4os: Positiv (<code>picked_up</code>, Log <code>d2rbot-20260731-213037.log</code>) und Negativ (<code>no candidate</code> bei <code>[sockets] == 3</code>, Log <code>d2rbot-20260731-213159.log</code>). Katalogtyp <code>grim</code> = „Schilde – Hexenmeister (Grimoires)“; <code>head</code> = „Schilde – Nekromant (Köpfe)“. Freigabe als <code>v0.17.0</code>.</p>
+        <h3>Sockel-Support für das bestehende Pickit <span class="good">— abgeschlossen 31.07.2026 · Freigabe
+            v0.17.0</span></h3>
+        <p><strong>Ziel:</strong> Das bestehende First-Match-Pickit erhält fail-closed gelesene Gesamtsockel über
+          <code>[sockets]</code> und <code>[flag] == socketed</code>. Ein kombinierter Editor-Builder erzeugt aus einer
+          durchsuchbaren Mehrfachauswahl expliziter Ausrüstungstypen, optionalem Tier, Sockelvergleich und Ätherisch
+          genau eine Core-validierte Regel; normale, klassenspezifische und Reif-Typen bleiben bewusst getrennt wählbar.
+          Ein read-only Live-Gate muss Stat 194 und das dedizierte Flagbit vor jeder Parserfreigabe belegen. Leere
+          Sockel, Socket-Inhalte, Larzuk-Potenzial, Typvererbung über eine spätere <code>itemtypes.txt</code> und
+          Änderungen an Default-Profilen bleiben ausgeschlossen. Detailplan: <a
+            href="phase-19-implementation-plan.html">Phase-19-Umsetzungsplan</a>. Feature-Doc: <a
+            href="../features/socket-pickit.md">socket-pickit.md</a>.</p>
+        <p><strong>Abschluss 31. Juli 2026:</strong> Gates 19.0–19.5 bestanden. Live-Abnahme mit Thresher 4os: Positiv
+          (<code>picked_up</code>, Log <code>d2rbot-20260731-213037.log</code>) und Negativ (<code>no candidate</code>
+          bei <code>[sockets] == 3</code>, Log <code>d2rbot-20260731-213159.log</code>). Katalogtyp <code>grim</code> =
+          „Schilde – Hexenmeister (Grimoires)“; <code>head</code> = „Schilde – Nekromant (Köpfe)“. Freigabe als
+          <code>v0.17.0</code>.</p>
       </div>
     </div>
 
     <div class="phase">
       <strong>Phase 20</strong>
       <div>
-        <h3>Cow Level / Moo Moo Farm <span class="good">— Gates 20.0–20.8 bestanden · Phase 20 abgeschlossen · v0.18.0 freigabefähig</span></h3>
-        <p><strong>Stand:</strong> Der Queue-Run <code>cows</code> koppelt zwei benutzerspezifische Aufzeichnungen zu genau einem Run und Budgetverbrauch: <code>leg_acquisition</code> führt vom Stony-Field-Wegpunkt durch das bereits geöffnete Tristram-Portal bis zu Wirts Körper, <code>cow_sweep</code> bildet die eigentliche Farming-Route in der zuvor vollständig geräumten Moo Moo Farm ab. Der Bot beschafft pro Spiel ein frisches Wirt’s Leg, kehrt sicher ins Rogue Encampment zurück, kauft ein separates TP-Buch und transmutiert beide anhand konkreter Item-UnitIDs im nachweislich leeren, geschützten Horadrimwürfel. Im Cow Level räumt MrBones auf Hell lokale Kuhgruppen mit einem dreiphasigen AD-/Bone-Spear-/Corpse-Explosion-Vertrag; Cow King ist optional priorisiert, aber kein Abschlusskriterium. Nach letztem Routenpunkt und drei lokal vollständigen gegnerfreien Snapshots verwendet Cow denselben Town-Portal-, persönlichen Stash- und Town-Handoff-Pfad wie die Standard-Runs. Primäre Cow-Sweep-Route, additive Bein-Setup-Route, Queue-Budget und History bleiben dabei ein Lifecycle. Der bestandene Stabilitätsblock stoppt Combat bei Merc-Tod und nutzt kontrollierten Retry samt bestehendem Kashya-Revive; Combat-Routen aktualisieren Bone Armor nach Zeit-/Schadensvertrag; Cow verlangt vollständige kaufbare Belt-Spalten plus einen verwendbaren Rejuvenation-Trank, ergänzt den Gürtel opportunistisch aus sicheren Super-/Rejuvenation-Drops und beendet spätere Ressourcenerschöpfung kontrolliert. Ein laufwegbasierter Sonderabbruch bleibt ausgeschlossen. Der E2E-Run <code>cows-20260809t113419999999999z-17c0df42</code> schloss alle 26 Schritte, beide Routenrollen, Rezept, 29 Combat-Holds, terminale Cow-Sicherheit, Town-Rückkehr, Stash und zentralen Handoff in 7:42 Minuten mit genau einem <code>run_completed</code> ab. Cairn-Stone-/Cain-Automation, globaler Tristram-Pfad, Herding, allgemeine Crafting-Engine und Mid-Run-Inventarräumung bleiben ausgeschlossen. Sämtliche D2R-IDs stammen ausschließlich aus den lokalen CASC-Extrakten unter <code>.tmp/d2r-excel</code>. Detailplan: <a href="phase-20-implementation-plan.html">Phase-20-Umsetzungsplan</a>.</p>
+        <h3>Cow Level / Moo Moo Farm <span class="good">— Gates 20.0–20.8 bestanden · Phase 20 abgeschlossen · v0.18.0
+            freigabefähig</span></h3>
+        <p><strong>Stand:</strong> Der Queue-Run <code>cows</code> koppelt zwei benutzerspezifische Aufzeichnungen zu
+          genau einem Run und Budgetverbrauch: <code>leg_acquisition</code> führt vom Stony-Field-Wegpunkt durch das
+          bereits geöffnete Tristram-Portal bis zu Wirts Körper, <code>cow_sweep</code> bildet die eigentliche
+          Farming-Route in der zuvor vollständig geräumten Moo Moo Farm ab. Der Bot beschafft pro Spiel ein frisches
+          Wirt’s Leg, kehrt sicher ins Rogue Encampment zurück, kauft ein separates TP-Buch und transmutiert beide
+          anhand konkreter Item-UnitIDs im nachweislich leeren, geschützten Horadrimwürfel. Im Cow Level räumt MrBones
+          auf Hell lokale Kuhgruppen mit einem dreiphasigen AD-/Bone-Spear-/Corpse-Explosion-Vertrag; Cow King ist
+          optional priorisiert, aber kein Abschlusskriterium. Nach letztem Routenpunkt und drei lokal vollständigen
+          gegnerfreien Snapshots verwendet Cow denselben Town-Portal-, persönlichen Stash- und Town-Handoff-Pfad wie die
+          Standard-Runs. Primäre Cow-Sweep-Route, additive Bein-Setup-Route, Queue-Budget und History bleiben dabei ein
+          Lifecycle. Der bestandene Stabilitätsblock stoppt Combat bei Merc-Tod und nutzt kontrollierten Retry samt
+          bestehendem Kashya-Revive; Combat-Routen aktualisieren Bone Armor nach Zeit-/Schadensvertrag; Cow verlangt
+          vollständige kaufbare Belt-Spalten plus einen verwendbaren Rejuvenation-Trank, ergänzt den Gürtel
+          opportunistisch aus sicheren Super-/Rejuvenation-Drops und beendet spätere Ressourcenerschöpfung kontrolliert.
+          Ein laufwegbasierter Sonderabbruch bleibt ausgeschlossen. Der E2E-Run
+          <code>cows-20260809t113419999999999z-17c0df42</code> schloss alle 26 Schritte, beide Routenrollen, Rezept, 29
+          Combat-Holds, terminale Cow-Sicherheit, Town-Rückkehr, Stash und zentralen Handoff in 7:42 Minuten mit genau
+          einem <code>run_completed</code> ab. Cairn-Stone-/Cain-Automation, globaler Tristram-Pfad, Herding, allgemeine
+          Crafting-Engine und Mid-Run-Inventarräumung bleiben ausgeschlossen. Sämtliche D2R-IDs stammen ausschließlich
+          aus den lokalen CASC-Extrakten unter <code>.tmp/d2r-excel</code>. Detailplan: <a
+            href="phase-20-implementation-plan.html">Phase-20-Umsetzungsplan</a>.</p>
       </div>
     </div>
 
     <div class="phase">
       <strong>Phase 21</strong>
       <div>
-        <h3>Charakterprofile, Skill-Bindings und Inventarschutz <span class="ok">— Gates 21.0–21.6 bestanden · Phase 21 abgeschlossen · v0.19.0 freigegeben</span></h3>
-        <p><strong>Stand:</strong> CASC-Skillkatalog, Strategy Registry, SkillsKnown-Gate, RightSkillSelector, OperatorSettings Schema 3, Charakter-Loadouts, Inventarschutz, produktiver DataRoot und gemeinsamer Setup-Wizard sind umgesetzt und abgenommen. Globale <code>input.bindings</code>- und <code>loot.inventory_lock</code>-Felder sind aus dem Configschema entfernt. Manuelle Gates von 21.6 sind grün: Responsive Visual (1280×720 / 390×844, funktional) und installierter Countess-Zyklus mit MrBones (<code>outcome=success</code>, Save &amp; Exit; bewusster F11-Abbruch erst danach).</p>
-        <p><strong>Kernentscheidungen:</strong> OperatorSettings Schema 3 ist die einzige produktive Autorität für Bindings und Inventar; <code>config.yaml</code> behält keinen globalen Fallback. Runs und Routen pinnen kein Kampfprofil mehr. Skills werden weiterhin per <code>SendInput</code> ausgewählt und vor dem RMB-Klick über <code>RightSkillID</code> bestätigt. Pflichtskills prüft der Bot einmalig beim ersten vollständigen In-Game-Beleg einer Queue-Session; fehlen Fähigkeiten, folgt Save &amp; Exit und terminales Queueende ohne Retry. Onboarding darf Bindings mit „Später“ aufschieben, blockiert dann aber Queue und Dashboard-Farmbereitschaft. Fehlendes Inventarraster bedeutet effektiv alles geschützt und blockiert Queue-Start; ein ausdrücklich vollständig geschütztes Raster ist valide. Cow-Rasterwarnungen blockieren andere Runs nicht. Keine Memory-Writes, kein zweites produktives Kampfprofil und keine permanente Schema-2→3-Migration.</p>
-        <p><strong>Gates:</strong> 21.0 CASC-Skillkatalog und Profilvertrag → 21.1 Strategy Registry und Run-/Route-Entkopplung → 21.2 SkillsKnown-Gate und RMB-Selector → 21.3 Schema-3-Bindings und Charaktere-Tab → 21.4 Inventarschutz und produktive Datenroot-Umschreibung → 21.5 wiederverwendbarer Setup-Wizard → 21.6 Dokumentation und begrenzte Produktabnahme. Detailplan: <a href="phase-21-implementation-plan.html">Phase-21-Umsetzungsplan</a>.</p>
+        <h3>Charakterprofile, Skill-Bindings und Inventarschutz <span class="ok">— Gates 21.0–21.6 bestanden · Phase 21
+            abgeschlossen · v0.19.0 freigegeben</span></h3>
+        <p><strong>Stand:</strong> CASC-Skillkatalog, Strategy Registry, SkillsKnown-Gate, RightSkillSelector,
+          OperatorSettings Schema 3, Charakter-Loadouts, Inventarschutz, produktiver DataRoot und gemeinsamer
+          Setup-Wizard sind umgesetzt und abgenommen. Globale <code>input.bindings</code>- und
+          <code>loot.inventory_lock</code>-Felder sind aus dem Configschema entfernt. Manuelle Gates von 21.6 sind grün:
+          Responsive Visual (1280×720 / 390×844, funktional) und installierter Countess-Zyklus mit MrBones
+          (<code>outcome=success</code>, Save &amp; Exit; bewusster F11-Abbruch erst danach).</p>
+        <p><strong>Kernentscheidungen:</strong> OperatorSettings Schema 3 ist die einzige produktive Autorität für
+          Bindings und Inventar; <code>config.yaml</code> behält keinen globalen Fallback. Runs und Routen pinnen kein
+          Kampfprofil mehr. Skills werden weiterhin per <code>SendInput</code> ausgewählt und vor dem RMB-Klick über
+          <code>RightSkillID</code> bestätigt. Pflichtskills prüft der Bot einmalig beim ersten vollständigen
+          In-Game-Beleg einer Queue-Session; fehlen Fähigkeiten, folgt Save &amp; Exit und terminales Queueende ohne
+          Retry. Onboarding darf Bindings mit „Später“ aufschieben, blockiert dann aber Queue und
+          Dashboard-Farmbereitschaft. Fehlendes Inventarraster bedeutet effektiv alles geschützt und blockiert
+          Queue-Start; ein ausdrücklich vollständig geschütztes Raster ist valide. Cow-Rasterwarnungen blockieren andere
+          Runs nicht. Keine Memory-Writes, kein zweites produktives Kampfprofil und keine permanente
+          Schema-2→3-Migration.</p>
+        <p><strong>Gates:</strong> 21.0 CASC-Skillkatalog und Profilvertrag → 21.1 Strategy Registry und
+          Run-/Route-Entkopplung → 21.2 SkillsKnown-Gate und RMB-Selector → 21.3 Schema-3-Bindings und Charaktere-Tab →
+          21.4 Inventarschutz und produktive Datenroot-Umschreibung → 21.5 wiederverwendbarer Setup-Wizard → 21.6
+          Dokumentation und begrenzte Produktabnahme. Detailplan: <a
+            href="phase-21-implementation-plan.html">Phase-21-Umsetzungsplan</a>.</p>
       </div>
     </div>
 
     <div class="phase">
       <strong>Phase 22</strong>
       <div>
-        <h3>Reliability, Runtime Replay und Hammerdin <span class="ok">— Gates 22.0a–22.7 bestanden · Phase 22 abgeschlossen · v0.20.0</span></h3>
-        <p><strong>Stand:</strong> Opt-in Runtime-Traces und ein headless Replayer reproduzieren echte Offline-Fehler ohne D2R, Fenster oder OS-Input. Die Standard-Run-Pipeline ist in Flow-, State-, Travel-, Boss-, Loot- und Return-Dateien zerlegt. Stage D bleibt ein bedingter Folgeauftrag; die verbindliche Entscheidung steht in <a href="stage-d-decision.html">stage-d-decision.html</a>. Paladin/Hammerdin farmt Countess, Mephisto und Nihlathak über denselben Blessed-Hammer-LMB-Hold: CTA- und Holy-Shield-Prebuff vor der Route, Concentration und Teleport auf RMB, lebender Söldner als Voraussetzung. Nihlathak ohne Post-Boss-Cleanup. Shift wurde live verworfen. Detailplan: <a href="phase-22-implementation-plan.html">Phase-22-Umsetzungsplan</a>.</p>
-        <p><strong>Gates:</strong> 22.0a Recorder → 22.0b Replayer → 22.0c Live-Replay-Fixture → 22.1/22.2 Pipeline A–C → 22.3 Weapon-Set → 22.4 Skill-Selector → 22.5a–c Hammerdin-Profil/UI → 22.6 Prebuff → 22.7 Mephisto-Combat → 22.8 Dokumentation und lokales Release.</p>
+        <h3>Reliability, Runtime Replay und Hammerdin <span class="ok">— Gates 22.0a–22.7 bestanden · Phase 22
+            abgeschlossen · v0.20.0</span></h3>
+        <p><strong>Stand:</strong> Opt-in Runtime-Traces und ein headless Replayer reproduzieren echte Offline-Fehler
+          ohne D2R, Fenster oder OS-Input. Die Standard-Run-Pipeline ist in Flow-, State-, Travel-, Boss-, Loot- und
+          Return-Dateien zerlegt. Stage D bleibt ein bedingter Folgeauftrag; die verbindliche Entscheidung steht in <a
+            href="stage-d-decision.html">stage-d-decision.html</a>. Paladin/Hammerdin farmt Countess, Mephisto und
+          Nihlathak über denselben Blessed-Hammer-LMB-Hold: CTA- und Holy-Shield-Prebuff vor der Route, Concentration
+          und Teleport auf RMB, lebender Söldner als Voraussetzung. Nihlathak ohne Post-Boss-Cleanup. Shift wurde live
+          verworfen. Detailplan: <a href="phase-22-implementation-plan.html">Phase-22-Umsetzungsplan</a>.</p>
+        <p><strong>Gates:</strong> 22.0a Recorder → 22.0b Replayer → 22.0c Live-Replay-Fixture → 22.1/22.2 Pipeline A–C
+          → 22.3 Weapon-Set → 22.4 Skill-Selector → 22.5a–c Hammerdin-Profil/UI → 22.6 Prebuff → 22.7 Mephisto-Combat →
+          22.8 Dokumentation und lokales Release.</p>
       </div>
     </div>
 
     <div class="phase">
       <strong>Phase 23</strong>
       <div>
-        <h3>Lower Kurast Supertruhen <span class="ok">— Gates 23.0–23.9 bestanden · Phase 23 abgeschlossen · v0.22.0</span></h3>
-        <p><strong>Stand:</strong> Der Queue-Run <code>lower-kurast</code> ist ein Hell-Einzelrouten-Sweep ohne Boss und ohne globales Route-Clear. Town kauft Stadt-Schlüssel bei Akara unter Schwelle 6 (Ziel 12). Der Act-3-Wegpunkt landet in Area 79; die gebundene Teleport-Route führt zum Lagerfeuer auf der bestehenden Offline-Karte. Sichtbare Hütten-Supertruhen (<code>JungleChest</code> 181, <code>JungleChest2</code> 183) öffnen hover-bestätigt, Gestelle nur an denselben Hütten (<code>ArmorStand1</code> 104, <code>WeaponRack2</code> 107). Loot folgt <code>[gems, lk-superchests]</code>, Rückkehr über Portal, Kurast Docks und Stash. Ein lokaler Hammerdin-Clear greift nur nach Monster-Hover im 12-Kachel-Kreis; Neu würfeln ist kein Produktweg. Der 0-Schlüssel-Lauf ist als Live-Gate gestrichen, die Skip-Regel bleibt. Feature-Doc: <a href="../features/lower-kurast-run.md">lower-kurast-run.md</a>. Detailplan: <a href="phase-23-implementation-plan.html">Phase-23-Umsetzungsplan</a>.</p>
-        <p><strong>Gates:</strong> 23.0 Object-Inspect → 23.1 Katalog/Mode → 23.2 LK-Waypoint → 23.3 Akara-Schlüssel → 23.4 Registry ohne Boss → 23.5 Pipeline <code>chest_sweep</code> → 23.6 Pickit/UI → 23.7 Aufnahme → 23.8 produktiver Zyklus (fünf Hell-Läufe, MrHammer, Route <code>lower-kurast-mrhammer-d48622a56f</code>) → 23.9 Dokumentation.</p>
+        <h3>Lower Kurast Supertruhen <span class="ok">— Gates 23.0–23.9 bestanden · Phase 23 abgeschlossen ·
+            v0.22.0</span></h3>
+        <p><strong>Stand:</strong> Der Queue-Run <code>lower-kurast</code> ist ein Hell-Einzelrouten-Sweep ohne Boss und
+          ohne globales Route-Clear. Town kauft Stadt-Schlüssel bei Akara unter Schwelle 6 (Ziel 12). Der Act-3-Wegpunkt
+          landet in Area 79; die gebundene Teleport-Route führt zum Lagerfeuer auf der bestehenden Offline-Karte.
+          Sichtbare Hütten-Supertruhen (<code>JungleChest</code> 181, <code>JungleChest2</code> 183) öffnen
+          hover-bestätigt, Gestelle nur an denselben Hütten (<code>ArmorStand1</code> 104, <code>WeaponRack2</code>
+          107). Loot folgt <code>[gems, lk-superchests]</code>, Rückkehr über Portal, Kurast Docks und Stash. Ein
+          lokaler Hammerdin-Clear greift nur nach Monster-Hover im 12-Kachel-Kreis; Neu würfeln ist kein Produktweg. Der
+          0-Schlüssel-Lauf ist als Live-Gate gestrichen, die Skip-Regel bleibt. Feature-Doc: <a
+            href="../features/lower-kurast-run.md">lower-kurast-run.md</a>. Detailplan: <a
+            href="phase-23-implementation-plan.html">Phase-23-Umsetzungsplan</a>.</p>
+        <p><strong>Gates:</strong> 23.0 Object-Inspect → 23.1 Katalog/Mode → 23.2 LK-Waypoint → 23.3 Akara-Schlüssel →
+          23.4 Registry ohne Boss → 23.5 Pipeline <code>chest_sweep</code> → 23.6 Pickit/UI → 23.7 Aufnahme → 23.8
+          produktiver Zyklus (fünf Hell-Läufe, MrHammer, Route <code>lower-kurast-mrhammer-d48622a56f</code>) → 23.9
+          Dokumentation.</p>
       </div>
     </div>
 
     <div class="phase">
       <strong>Phase 24</strong>
       <div>
-        <h3>Gestufte Run-Recovery und Startakt-Normalisierung <span class="ok">— Gates 24.0–24.11 bestanden · Phase 24 abgeschlossen · v0.25.0</span></h3>
-        <p><strong>Stand:</strong> Countess, Mephisto und Nihlathak behandeln einen bestätigten Portal-Rückkehrfehler mit höchstens einem lokalen Clear und einem Portal-Retry. Scheitert die Rückkehr weiter, beendet der Supervisor das Spiel über einen Memory-bestätigten direkten Exit und startet denselben Queue-Index erneut. Neue Spiele aus Akt 2 bis 5 normalisieren über getrennte, layoutgebundene Spawn-Egress-Routen nach Akt 1. Log, JSONL, API, Dashboard und History zeigen Original- und Recoveryfehler getrennt. Alle Live-Gates liefen ausschließlich auf Hell. Detailplan: <a href="phase-24-implementation-plan.html">Phase-24-Umsetzungsplan</a>.</p>
+        <h3>Gestufte Run-Recovery und Startakt-Normalisierung <span class="ok">— Gates 24.0–24.11 bestanden · Phase 24
+            abgeschlossen · v0.25.0</span></h3>
+        <p><strong>Stand:</strong> Countess, Mephisto und Nihlathak behandeln einen bestätigten Portal-Rückkehrfehler
+          mit höchstens einem lokalen Clear und einem Portal-Retry. Scheitert die Rückkehr weiter, beendet der
+          Supervisor das Spiel über einen Memory-bestätigten direkten Exit und startet denselben Queue-Index erneut.
+          Neue Spiele aus Akt 2 bis 5 normalisieren über getrennte, layoutgebundene Spawn-Egress-Routen nach Akt 1. Log,
+          JSONL, API, Dashboard und History zeigen Original- und Recoveryfehler getrennt. Alle Live-Gates liefen
+          ausschließlich auf Hell. Detailplan: <a href="phase-24-implementation-plan.html">Phase-24-Umsetzungsplan</a>.
+        </p>
       </div>
     </div>
 
     <div class="phase">
       <strong>Phase 25</strong>
       <div>
-        <h3>Storage Compaction <span class="ok">Gates 25.0–25.9 bestanden · Implementierung abgeschlossen · v0.28.0</span></h3>
-        <p>Ein bestätigter voller Materialslot startet automatisch die Verdichtung normaler und makelloser Edelsteine/Schädel oder niedriger Runen von El bis Ort. Der gemeinsame Return-Flow wählt Gems beziehungsweise Runen und verwendet das eingebettete Truhen-Würfelraster: ein Strg+Shift+Rechtsklick lädt den Zutatensatz, der Executor bestätigt −3, transmutiert einmal und lagert den bestätigten Output per Strg+Shift+Linksklick zurück. Danach wird das ursprüngliche Keep-Item normal eingelagert und die Session fortgesetzt. Volle Ziele und unbestätigte Aktionen bleiben terminal. Keine Charaktersettings oder zusätzlichen Rezepte.</p>
-        <p>Live bestätigt auf D2R 3.2.92777 bei 1280×720: beide Rubin-Stufen, El → Eld, Pause/Fortsetzen vor Transmute und Tabnavigation aus Persönlich/Gemeinsam sowie Gems → Runen. Das produktive Tab-Settle beträgt 300 ms. Überlaufplanung, Skull-/Ort-/Kapazitätsgrenzen und Wiederaufnahme aller sechs Return-Flows sind automatisch geprüft; ein natürlich auftretender Farming-Überlauf bleibt ergänzende Logbeobachtung. Telemetrie und Replay erhalten den Compaction-Fortschritt und Materialkontext. Die Session-Übersicht zeigt rückgelagerte Ergebnisse separat unter „Verdichtet“, ohne den Loot-Funnel zu erhöhen.</p>
-        <p>Feature-Doc: <a href="../features/storage-compaction.md">Storage Compaction</a>. Abschnittsweise Nachweise: <a href="phase-25-implementation-plan.html">Phase-25-Umsetzungsplan</a>. Der eingebettete Renderer ist synchronisiert. Release v0.28.0 vom 1. Oktober 2026 liefert die abgeschlossene Phase aus.</p>
+        <h3>Storage Compaction <span class="ok">Gates 25.0–25.9 bestanden · Implementierung abgeschlossen ·
+            v0.28.0</span></h3>
+        <p>Ein bestätigter voller Materialslot startet automatisch die Verdichtung normaler und makelloser
+          Edelsteine/Schädel oder niedriger Runen von El bis Ort. Der gemeinsame Return-Flow wählt Gems beziehungsweise
+          Runen und verwendet das eingebettete Truhen-Würfelraster: ein Strg+Shift+Rechtsklick lädt den Zutatensatz, der
+          Executor bestätigt −3, transmutiert einmal und lagert den bestätigten Output per Strg+Shift+Linksklick zurück.
+          Danach wird das ursprüngliche Keep-Item normal eingelagert und die Session fortgesetzt. Volle Ziele und
+          unbestätigte Aktionen bleiben terminal. Keine Charaktersettings oder zusätzlichen Rezepte.</p>
+        <p>Live bestätigt auf D2R 3.2.92777 bei 1280×720: beide Rubin-Stufen, El → Eld, Pause/Fortsetzen vor Transmute
+          und Tabnavigation aus Persönlich/Gemeinsam sowie Gems → Runen. Das produktive Tab-Settle beträgt 300 ms.
+          Überlaufplanung, Skull-/Ort-/Kapazitätsgrenzen und Wiederaufnahme aller sechs Return-Flows sind automatisch
+          geprüft; ein natürlich auftretender Farming-Überlauf bleibt ergänzende Logbeobachtung. Telemetrie und Replay
+          erhalten den Compaction-Fortschritt und Materialkontext. Die Session-Übersicht zeigt rückgelagerte Ergebnisse
+          separat unter „Verdichtet“, ohne den Loot-Funnel zu erhöhen.</p>
+        <p>Feature-Doc: <a href="../features/storage-compaction.md">Storage Compaction</a>. Abschnittsweise Nachweise:
+          <a href="phase-25-implementation-plan.html">Phase-25-Umsetzungsplan</a>. Der eingebettete Renderer ist
+          synchronisiert. Release v0.28.0 vom 1. Oktober 2026 liefert die abgeschlossene Phase aus.</p>
       </div>
     </div>
 
@@ -1005,7 +1609,10 @@
         </tr>
         <tr>
           <td><code>/internal/app</code> – Route Lifecycle/Management <span class="warn">(Phase 11–12)</span></td>
-          <td>Der tatsächlich in Phase 11 hier implementierte read-only Farming-Katalog, das atomische Lifecycle-Manifest und die automatische Invalidation bleiben im Orchestrierungspaket. Phase 12 ergänzt in zusammengehörigen Dateien Assignment, Candidate Store und Management-Transaktionen; der früher geplante Ordner <code>internal/pathing/routecatalog</code> wurde bewusst nicht angelegt.</td>
+          <td>Der tatsächlich in Phase 11 hier implementierte read-only Farming-Katalog, das atomische
+            Lifecycle-Manifest und die automatische Invalidation bleiben im Orchestrierungspaket. Phase 12 ergänzt in
+            zusammengehörigen Dateien Assignment, Candidate Store und Management-Transaktionen; der früher geplante
+            Ordner <code>internal/pathing/routecatalog</code> wurde bewusst nicht angelegt.</td>
         </tr>
         <tr>
           <td><code>/internal/input</code></td>
@@ -1017,11 +1624,13 @@
         </tr>
         <tr>
           <td><code>/internal/profile</code> <span class="warn">(Phase 8)</span></td>
-          <td>Generische Character-/Encounter-Profile, Hook-Vertrag, Once-/Reset-Semantik und Resource Policy. Keine Unterordner pro Charakterklasse.</td>
+          <td>Generische Character-/Encounter-Profile, Hook-Vertrag, Once-/Reset-Semantik und Resource Policy. Keine
+            Unterordner pro Charakterklasse.</td>
         </tr>
         <tr>
           <td><code>/internal/town</code> <span class="warn">(Phase 9)</span></td>
-          <td>Town-Profile pro Akt, Service Registry, Bedarfsmodell, Anker-Routengraph und endliche Town-Preparation. Bewegung selbst bleibt in <code>pathing</code>.</td>
+          <td>Town-Profile pro Akt, Service Registry, Bedarfsmodell, Anker-Routengraph und endliche Town-Preparation.
+            Bewegung selbst bleibt in <code>pathing</code>.</td>
         </tr>
         <tr>
           <td><code>/internal/loot</code></td>
@@ -1029,7 +1638,8 @@
         </tr>
         <tr>
           <td><code>/internal/crafting</code> <span class="ok">(Phase 25)</span></td>
-          <td>CASC-Rezeptkatalog, endliche Materialplanung und verifizierter Executor über World und injizierte Truhenaktionen. App und Tasks autorisieren den gemeinsamen Stash-Return.</td>
+          <td>CASC-Rezeptkatalog, endliche Materialplanung und verifizierter Executor über World und injizierte
+            Truhenaktionen. App und Tasks autorisieren den gemeinsamen Stash-Return.</td>
         </tr>
         <tr>
           <td><code>/internal/telemetry</code></td>
@@ -1037,23 +1647,38 @@
         </tr>
         <tr>
           <td><code>/internal/api</code> <span class="warn">(Phase 11)</span></td>
-          <td>Loopback-HTTP-/JSON-Transport, DTO-Mapping, Security Envelope und SSE-Live-Events. Alle mutierenden Befehle verwenden bestehende Core-Safety-Gates; Business-Logik gehört nicht in Handler.</td>
+          <td>Loopback-HTTP-/JSON-Transport, DTO-Mapping, Security Envelope und SSE-Live-Events. Alle mutierenden
+            Befehle verwenden bestehende Core-Safety-Gates; Business-Logik gehört nicht in Handler.</td>
         </tr>
         <tr>
           <td><code>/internal/api/ui</code> <span class="warn">(Phase 11)</span></td>
-          <td>Kleines Go-Embed-Paket für den reproduzierbar erzeugten React-Produktionsbuild unter <code>dist/</code>. Die TypeScript-Quelle bleibt ausschließlich unter <code>/web</code>.</td>
+          <td>Kleines Go-Embed-Paket für den reproduzierbar erzeugten React-Produktionsbuild unter <code>dist/</code>.
+            Die TypeScript-Quelle bleibt ausschließlich unter <code>/web</code>.</td>
         </tr>
         <tr>
           <td><code>/web</code> <span class="warn">(Phase 11)</span></td>
-          <td>TypeScript-/React-Oberfläche mit Build-Konfiguration und gemeinsamem App-Shell. Kein direkter Zugriff auf Memory, Input, Tasks, Route-Dateien oder lokale YAML-Dateien.</td>
+          <td>TypeScript-/React-Oberfläche mit Build-Konfiguration und gemeinsamem App-Shell. Kein direkter Zugriff auf
+            Memory, Input, Tasks, Route-Dateien oder lokale YAML-Dateien.</td>
         </tr>
         <tr>
           <td><code>/web/src/features</code> <span class="warn">(Phase 11)</span></td>
-          <td>Feature-first UI-Module. Phase 12 legt mit <code>/web/src/features/routes</code> Bibliothek, Aufnahmeassistent, Kandidatenprüfung, Archivverwaltung und Hotkey-Hilfe an. Phase 13 ergänzt ausschließlich unter <code>/web/src/features/pickit</code> Profilbibliothek, Regel-/Katalogeditor und Zuordnungen. Generierte API-Typen und der Client bleiben getrennt unter <code>/web/src/api</code>; nur tatsächlich gemeinsam verwendete UI-Bausteine gehören nach <code>/web/src/components</code>.</td>
+          <td>Feature-first UI-Module. Phase 12 legt mit <code>/web/src/features/routes</code> Bibliothek,
+            Aufnahmeassistent, Kandidatenprüfung, Archivverwaltung und Hotkey-Hilfe an. Phase 13 ergänzt ausschließlich
+            unter <code>/web/src/features/pickit</code> Profilbibliothek, Regel-/Katalogeditor und Zuordnungen.
+            Generierte API-Typen und der Client bleiben getrennt unter <code>/web/src/api</code>; nur tatsächlich
+            gemeinsam verwendete UI-Bausteine gehören nach <code>/web/src/components</code>.</td>
         </tr>
         <tr>
           <td><code>/configs</code></td>
-          <td>YAML/JSON für Builds, Runs, Hotkeys und Pickit. Permanente Town-Assets liegen unter <code>routes/town/&lt;act&gt;/</code>, invalidierbare Farming-Sätze unter <code>routes/farming/&lt;character&gt;/&lt;difficulty&gt;/</code> und unveröffentlichte Phase-12-Kandidaten außerhalb des Farming-Roots unter <code>routes/candidates/</code>. Der atomische, gitignorierte Lifecycle bleibt in <code>route-lifecycle.local.yaml</code>; <code>route-assignments.local.yaml</code> ist die einzige persistente Routenzuordnung pro Charakter und Run. Phase 13 legt globale YAML-Pickit-Profile unter <code>pickit/profiles/</code> und die atomische lokale Profilzuordnung unter <code>pickit-assignments.local.yaml</code> ab; alte <code>pickup_file</code>/<code>sell_file</code>-Felder bleiben nicht als Legacy-Autorität bestehen.</td>
+          <td>YAML/JSON für Builds, Runs, Hotkeys und Pickit. Permanente Town-Assets liegen unter
+            <code>routes/town/&lt;act&gt;/</code>, invalidierbare Farming-Sätze unter
+            <code>routes/farming/&lt;character&gt;/&lt;difficulty&gt;/</code> und unveröffentlichte Phase-12-Kandidaten
+            außerhalb des Farming-Roots unter <code>routes/candidates/</code>. Der atomische, gitignorierte Lifecycle
+            bleibt in <code>route-lifecycle.local.yaml</code>; <code>route-assignments.local.yaml</code> ist die einzige
+            persistente Routenzuordnung pro Charakter und Run. Phase 13 legt globale YAML-Pickit-Profile unter
+            <code>pickit/profiles/</code> und die atomische lokale Profilzuordnung unter
+            <code>pickit-assignments.local.yaml</code> ab; alte <code>pickup_file</code>/<code>sell_file</code>-Felder
+            bleiben nicht als Legacy-Autorität bestehen.</td>
         </tr>
         <tr>
           <td><code>/docs</code></td>
@@ -1074,9 +1699,11 @@
 
     <h2>8. Offene technische Fragen</h2>
     <ul>
-      <li>Wie zuverlässig ist der Hover-Feedback-Loop bei verdeckten oder knapp außerhalb des Screens liegenden Entities (Tower-Ecken, Treppen)?</li>
+      <li>Wie zuverlässig ist der Hover-Feedback-Loop bei verdeckten oder knapp außerhalb des Screens liegenden Entities
+        (Tower-Ecken, Treppen)?</li>
       <li>Welche Projektions-Kalibrierung (playable center, Tile-Skalierung) braucht es außerhalb von 1280×720?</li>
-      <li>Welche gemessenen Start-, Speicher- oder Abfragegrenzen rechtfertigen später einen rebuildbaren SQLite-Index?</li>
+      <li>Welche gemessenen Start-, Speicher- oder Abfragegrenzen rechtfertigen später einen rebuildbaren SQLite-Index?
+      </li>
     </ul>
 
     <div class="note">
@@ -1097,14 +1724,22 @@
 
     <h2>9. Recherche-Quellen</h2>
     <ul>
-      <li><a href="https://www.d2rmodding.com/modtools">D2R Modding Tools</a> - Werkzeuge fuer CASC, TXT/JSON-Modding und D2R-Daten.</li>
-      <li><a href="https://d2mods.info/forum/kb/viewarticle?a=477">Phrozen Keep: Getting Started with Modding D2R</a> - Einstieg in datengetriebenes D2R-Modding.</li>
-      <li><a href="https://github.com/aeon0/botty/blob/master/README.md">Botty</a> - Pixelbot-Referenz fuer D2R Singleplayer-Automation.</li>
-      <li><a href="https://github.com/dulingzhi/koolo">Koolo</a> - Go-basierte D2R-Bot-Referenz mit Memory-/Input-Ansatz; Vorbild für Relative-Projektion und Hover-Feedback-Loop.</li>
-      <li><a href="https://github.com/hectorgimenez/d2go">d2go</a> - Go-Bibliothek für D2R-Memory-Layouts; Quelle der Signature-Patterns (UnitTable, UI-Gate, Hover).</li>
-      <li><a href="https://www.blizzard.com/en-us/legal/08b946df-660a-40e4-a072-1fbde65173b1/blizzard-end-user-license-agreement">Blizzard EULA</a> - rechtlicher Rahmen fuer automatisierende Drittsoftware.</li>
+      <li><a href="https://www.d2rmodding.com/modtools">D2R Modding Tools</a> - Werkzeuge fuer CASC, TXT/JSON-Modding
+        und D2R-Daten.</li>
+      <li><a href="https://d2mods.info/forum/kb/viewarticle?a=477">Phrozen Keep: Getting Started with Modding D2R</a> -
+        Einstieg in datengetriebenes D2R-Modding.</li>
+      <li><a href="https://github.com/aeon0/botty/blob/master/README.md">Botty</a> - Pixelbot-Referenz fuer D2R
+        Singleplayer-Automation.</li>
+      <li><a href="https://github.com/dulingzhi/koolo">Koolo</a> - Go-basierte D2R-Bot-Referenz mit
+        Memory-/Input-Ansatz; Vorbild für Relative-Projektion und Hover-Feedback-Loop.</li>
+      <li><a href="https://github.com/hectorgimenez/d2go">d2go</a> - Go-Bibliothek für D2R-Memory-Layouts; Quelle der
+        Signature-Patterns (UnitTable, UI-Gate, Hover).</li>
+      <li><a
+          href="https://www.blizzard.com/en-us/legal/08b946df-660a-40e4-a072-1fbde65173b1/blizzard-end-user-license-agreement">Blizzard
+          EULA</a> - rechtlicher Rahmen fuer automatisierende Drittsoftware.</li>
     </ul>
 
   </main>
 </body>
+
 </html>

@@ -1,12 +1,12 @@
 package loot
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/input"
-	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
@@ -33,18 +33,17 @@ type CowLeftoverLegInput interface {
 	PressKey(key string) error
 }
 
-// CowLeftoverLegConfig reuses the fixed 1280x720 personal-inventory geometry.
+// CowLeftoverLegConfig reuses the resolution-bound personal-inventory geometry.
 type CowLeftoverLegConfig struct {
-	InventoryLeft  int
-	InventoryTop   int
-	InventoryCellW int
-	InventoryCellH int
+	// Geometry bindet die Inventargeometrie an exakte Client-Größen. Eine live
+	// gemessene Größe ohne Eintrag wird vor jedem Input fail-closed abgelehnt.
+	Geometry InventoryGeometrySet
 }
 
 // Validate rejects inventory geometry that would click outside the known grid.
 func (c CowLeftoverLegConfig) Validate() error {
-	if c.InventoryLeft < 0 || c.InventoryTop < 0 || c.InventoryCellW <= 0 || c.InventoryCellH <= 0 {
-		return fmt.Errorf("cow leftover-leg inventory geometry is invalid")
+	if err := c.Geometry.Validate(); err != nil {
+		return fmt.Errorf("cow leftover-leg %w", err)
 	}
 	return nil
 }
@@ -69,6 +68,7 @@ type CowLeftoverLegDrop struct {
 	drops          int
 	openSent       bool
 	closeSent      bool
+	resolved       ResolvedInventoryGeometry
 }
 
 // NewCowLeftoverLegDrop creates the narrow leftover-inventory-leg dropper.
@@ -96,6 +96,7 @@ func (e *CowLeftoverLegDrop) Reset() {
 	e.drops = 0
 	e.openSent = false
 	e.closeSent = false
+	e.resolved = ResolvedInventoryGeometry{}
 }
 
 // Tick wirft höchstens zwei persönliche Inventar-Beine per Ctrl+Linksklick
@@ -110,9 +111,15 @@ func (e *CowLeftoverLegDrop) Tick(state world.State, now time.Time) CowLeftoverL
 	if now.IsZero() {
 		now = time.Now()
 	}
-	if win, ok := e.input.Window(); !ok || !screen.IsSupported(win.ClientWidth, win.ClientHeight) {
-		return e.fail("cow_leg_drop_failed")
+	win, bound := e.input.Window()
+	resolved, reason := e.cfg.Geometry.ResolveForWindow(win, bound)
+	if reason != "" {
+		e.log.Warn("cow_leg_drop_unsupported_resolution", "reason", reason, "window_bound", bound,
+			"client_width", win.ClientWidth, "client_height", win.ClientHeight,
+			"configured_resolutions", geometryKeysText(e.cfg.Geometry.Keys()))
+		return e.fail(reason)
 	}
+	e.resolved = resolved
 	if leftoverBlockingLocation(state) {
 		return e.fail("cow_existing_leg")
 	}
@@ -173,7 +180,7 @@ func (e *CowLeftoverLegDrop) tickAim(state world.State, now time.Time) CowLeftov
 		return e.fail("cow_leg_drop_failed")
 	}
 	if err := e.moveInventoryItem(item); err != nil {
-		return e.fail("cow_leg_drop_failed")
+		return e.fail(leftoverMoveReason(err))
 	}
 	e.boundUnitID = item.UnitID
 	e.log.Info("Altes Wirt-Bein anvisiert", "unit_id", item.UnitID)
@@ -190,7 +197,7 @@ func (e *CowLeftoverLegDrop) tickDrop(state world.State, now time.Time) CowLefto
 		return e.fail("cow_leg_drop_failed")
 	}
 	if err := e.moveInventoryItem(item); err != nil {
-		return e.fail("cow_leg_drop_failed")
+		return e.fail(leftoverMoveReason(err))
 	}
 	if err := e.input.ClickWithModifier("ctrl", input.MouseLeft); err != nil {
 		return e.fail("cow_leg_drop_failed")
@@ -242,10 +249,27 @@ func (e *CowLeftoverLegDrop) tickClose(state world.State, now time.Time) CowLeft
 	return CowLeftoverLegResult{}
 }
 
+// moveInventoryItem zielt auf den Zellmittelpunkt der aufgelösten Geometrie.
+// Liegt der Mittelpunkt außerhalb des live gemessenen Clients, wird keine
+// Eingabe gesendet und [errInventoryCellOutsideClient] zurückgegeben.
 func (e *CowLeftoverLegDrop) moveInventoryItem(item world.Item) error {
-	x := e.cfg.InventoryLeft + item.GridX*e.cfg.InventoryCellW + e.cfg.InventoryCellW/2
-	y := e.cfg.InventoryTop + item.GridY*e.cfg.InventoryCellH + e.cfg.InventoryCellH/2
+	if !e.resolved.Geometry.CellInside(e.resolved.Window, item.GridX, item.GridY) {
+		x, y := e.resolved.Geometry.CellCenter(item.GridX, item.GridY)
+		e.log.Warn("cow_leg_cell_outside_client", "unit_id", item.UnitID, "code", item.Code,
+			"grid_x", item.GridX, "grid_y", item.GridY, "client_x", x, "client_y", y,
+			"client_width", e.resolved.Window.ClientWidth, "client_height", e.resolved.Window.ClientHeight)
+		return errInventoryCellOutsideClient
+	}
+	x, y := e.resolved.Geometry.CellCenter(item.GridX, item.GridY)
 	return e.input.MoveTo(x, y)
+}
+
+// leftoverMoveReason übersetzt einen Ziel-Fehler in den terminalen Grund.
+func leftoverMoveReason(err error) string {
+	if errors.Is(err, errInventoryCellOutsideClient) {
+		return ReasonInventoryGeometryOutsideClient
+	}
+	return "cow_leg_drop_failed"
 }
 
 func (e *CowLeftoverLegDrop) advance(stage leftoverLegStage, now time.Time, generation uint64) {

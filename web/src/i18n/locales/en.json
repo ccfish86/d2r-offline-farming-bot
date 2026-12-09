@@ -1545,7 +1545,12 @@
     "town_ui_close_failed": "The shop window could not be closed safely.",
     "charsi_repair_resolution_invalid": "The screen resolution is not valid for equipment repair.",
     "charsi_repair_click_failed": "Equipment repair at Charsi failed.",
-    "charsi_repair_shop_closed": "Charsi's shop window closed unexpectedly."
+    "charsi_repair_shop_closed": "Charsi's shop window closed unexpectedly.",
+    "hover_not_found": "The target could not be clicked safely; the mouse never confirmed the unit.",
+    "unsupported_resolution": "The current window size is not supported. Set windowed mode to 1280×720 or 1920×1080.",
+    "inventory_geometry_unavailable": "The inventory calibration for the current window size is missing. Add the values to the configuration.",
+    "cow_transmute_geometry_unavailable": "The Transmute button calibration for the current window size is missing. Add the values to the configuration.",
+    "pre_start_exit_failed": "The still open game could not be exited safely before the queue started."
   },
   "errors": {
     "stashFailed": "The item could not be stored in the stash.",

@@ -138,6 +138,9 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 	nextCapture := time.Time{}
 	startedAt := time.Now()
 	focused := false
+	// phaseWaitLogged begrenzt die Warnung auf einen Eintrag pro Auswahlversuch:
+	// ein noch offenes Spiel darf nicht 19 Sekunden lang still bleiben.
+	phaseWaitLogged := false
 	// Je Auswahlversuch wird für die ersten Schritte je eine Aufnahme des
 	// Charakterpanels abgelegt. Der goldene Rahmen allein reicht als Beleg nicht:
 	// fehlt er, entscheidet erst das Bild, ob D2R gar keine Zeile markiert hat
@@ -156,6 +159,9 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 				if !rt.Input.Bound() {
 					return fmt.Errorf("character selection timeout: d2r window has no usable client area")
 				}
+				if current.Phase == world.GamePhaseInGame && current.Valid {
+					return fmt.Errorf("character selection timeout: a game is still open")
+				}
 				return fmt.Errorf("character selection timeout")
 			}
 			if err := rt.runTick(ctx, state); err != nil && !errors.Is(err, context.Canceled) {
@@ -164,6 +170,15 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 			rt.ensureVisibleInputWindow()
 			current := rt.World.Current()
 			if current.Phase != world.GamePhaseMenu || current.Valid || !rt.Input.Bound() || time.Now().Before(nextCapture) {
+				if current.Phase != world.GamePhaseMenu && !phaseWaitLogged {
+					phaseWaitLogged = true
+					rt.Log.Warn("character selection waiting for the character screen",
+						"phase", current.Phase.String(),
+						"valid", current.Valid,
+						"bound", rt.Input.Bound(),
+						"elapsed_ms", time.Since(startedAt).Milliseconds(),
+					)
+				}
 				continue
 			}
 			profile, err := validateOfflineExitWindow(ctrl)

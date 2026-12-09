@@ -69,6 +69,16 @@ Ein übernommenes Spiel (`idle_in_game` mit gebundenem Fenster und validem In-Ga
 
 Nach bestätigtem In-Game sendet die Queue genau einmal den Offline-`/players`-Befehl des eingefrorenen Charakters. Same-Game-Folgeruns wiederholen ihn nicht. Details: [Offline-Spieleranzahl](offline-players.md).
 
+## Vorbedingung vor dem Queue-Start
+
+`StartOrVerifyGame` prüft vor der Charakterauswahl, ob noch ein Spiel offen ist. Steht der Weltzustand auf `in_game` und ist valide, wird das Spiel zuerst über denselben fail-closed Exit-Automaten verlassen (`queue start precondition: leaving open game`, INFO mit Area, Charakter und `map_seed`). Erst danach wählt der Bot den Charakter aus. Scheitert der Austritt, endet der Start mit `stage=pre_start_exit` und dem Grund `pre_start_exit_failed`; es wird kein Spiel gestartet und kein Charakter angeklickt. Lässt sich der Zustand nicht lesen oder ist er unbekannt, bleibt die Vorbedingung ohne Eingabe und die Auswahl wartet weiter.
+
+Der Charakterwähler meldet die Wartezeit jetzt einmal pro Versuch als Warnung (`character selection waiting for the character screen`) und unterscheidet im Timeout-Fehler zwischen „ein Spiel ist noch offen“ und „Fenster nicht verfügbar“.
+
+## Begrenzte Toleranz im Exit-Automaten
+
+Der Exit-Automat behandelt einen unvollständigen Kontext (`Area` leer, Phase Loading/Unknown, Identity ungültig oder `MapSeed == 0`) nicht als sofortigen Fehler. Er wartet bis zu sechs Sekunden (`offlineExitContextGrace`), loggt einmal `offline exit context incomplete, retrying` (mit Phase, Area-ID, Identity-Gültigkeit, `map_seed` und Restzeit) und sendet in dieser Zeit **keinerlei Eingabe**. Das Fenster gilt auch nach dem Pinning des Kontexts: Ein einzelner unlesbarer Snapshot beweist keinen Arealwechsel. Wird der Kontext innerhalb des Fensters vollständig, läuft der Exit normal weiter und ein vollständig gelesener Snapshot setzt das Fenster zurück; nach Ablauf endet er unverändert fail-closed. Ein gepinnter Kontext, dessen lesbarer Snapshot ein anderes Areal zeigt, bleibt ein echter Kontextwechsel und wird sofort gemeldet.
+
 ## Ergebnisvertrag
 
 Der bestehende `tasks.RunOutcome` bleibt zunächst unverändert. Der Session-Lifecycle mappt ein terminales Task-Ergebnis in einen eigenen Vertrag:

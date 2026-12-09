@@ -142,3 +142,58 @@ func TestParseGoldStatsReadsLayerZeroValues(t *testing.T) {
 		t.Fatalf("gold stats = %+v", got)
 	}
 }
+
+func TestGoldStatsFromListsFallsBackToActiveList(t *testing.T) {
+	access := newMockAccess()
+	const baseHeader = uintptr(0x13000)
+	const baseArray = uintptr(0x14000)
+	const activeHeader = uintptr(0x15000)
+	const activeArray = uintptr(0x16000)
+	off := DefaultOffsetSet().Stats
+
+	// Die Base-Liste führt nur Vitalwerte; der Goldbetrag steht in der Active-Liste.
+	writeU64(access, baseHeader+off.ListPtr, uint64(baseArray))
+	writeU64(access, baseHeader+off.Count, 1)
+	writeStatEntry(access, baseArray+0, 0, StatLife, 25600)
+	writeU64(access, activeHeader+off.ListPtr, uint64(activeArray))
+	writeU64(access, activeHeader+off.Count, 1)
+	writeStatEntry(access, activeArray+0, 0, StatGold, 3120)
+
+	reader := newTestReader(access)
+	reader.Bind(access)
+
+	got, err := goldStatsFromLists(reader, baseHeader, activeHeader, off)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.CarriedKnown || got.Carried != 3120 {
+		t.Fatalf("gold stats = %+v, want carried gold from the active list", got)
+	}
+}
+
+func TestGoldStatsFromListsPrefersBaseList(t *testing.T) {
+	access := newMockAccess()
+	const baseHeader = uintptr(0x17000)
+	const baseArray = uintptr(0x18000)
+	const activeHeader = uintptr(0x19000)
+	const activeArray = uintptr(0x1A000)
+	off := DefaultOffsetSet().Stats
+
+	writeU64(access, baseHeader+off.ListPtr, uint64(baseArray))
+	writeU64(access, baseHeader+off.Count, 1)
+	writeStatEntry(access, baseArray+0, 0, StatGold, 50938)
+	writeU64(access, activeHeader+off.ListPtr, uint64(activeArray))
+	writeU64(access, activeHeader+off.Count, 1)
+	writeStatEntry(access, activeArray+0, 0, StatGold, 1)
+
+	reader := newTestReader(access)
+	reader.Bind(access)
+
+	got, err := goldStatsFromLists(reader, baseHeader, activeHeader, off)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.CarriedKnown || got.Carried != 50938 {
+		t.Fatalf("gold stats = %+v, want carried gold from the base list", got)
+	}
+}

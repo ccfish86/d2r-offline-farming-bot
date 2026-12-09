@@ -1,8 +1,11 @@
 package loot
 
 import (
+	"errors"
 	"fmt"
+	"image"
 	"log/slog"
+	"sort"
 	"time"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/input"
@@ -32,8 +35,8 @@ const (
 	cowRecipeVerifyArea    cowRecipeStage = "verify_area_39"
 )
 
-// CowPortalRecipeConfig configures finite verification windows and the existing
-// fixed 1280x720 inventory layout. It deliberately has no retry count.
+// CowPortalRecipeConfig configures finite verification windows and the
+// resolution-bound inventory layout. It deliberately has no retry count.
 type CowPortalRecipeConfig struct {
 	CubeOpenTimeout time.Duration
 	TransferTimeout time.Duration
@@ -41,12 +44,10 @@ type CowPortalRecipeConfig struct {
 	PortalTimeout   time.Duration
 	CloseTimeout    time.Duration
 	EntryTimeout    time.Duration
-	InventoryLeft   int
-	InventoryTop    int
-	InventoryCellW  int
-	InventoryCellH  int
-	TransmuteX      int
-	TransmuteY      int
+	// Geometry bindet die Inventargeometrie an exakte Client-Größen.
+	Geometry InventoryGeometrySet
+	// Transmute bindet den einmaligen Transmute-Klick an exakte Client-Größen.
+	Transmute map[image.Point]image.Point
 }
 
 // Validate rejects settings that could make the fixed-coordinate recipe unsafe.
@@ -54,13 +55,31 @@ func (c CowPortalRecipeConfig) Validate() error {
 	if c.CubeOpenTimeout <= 0 || c.TransferTimeout <= 0 || c.ResultTimeout <= 0 || c.PortalTimeout <= 0 || c.CloseTimeout <= 0 || c.EntryTimeout <= 0 {
 		return fmt.Errorf("cow portal recipe timeouts must be > 0")
 	}
-	if c.InventoryLeft < 0 || c.InventoryTop < 0 || c.InventoryCellW <= 0 || c.InventoryCellH <= 0 {
-		return fmt.Errorf("cow portal recipe inventory geometry is invalid")
+	if err := c.Geometry.Validate(); err != nil {
+		return fmt.Errorf("cow portal recipe %w", err)
 	}
-	if c.TransmuteX < 0 || c.TransmuteX >= screen.Size1080.X || c.TransmuteY < 0 || c.TransmuteY >= screen.Size1080.Y {
-		return fmt.Errorf("cow portal recipe transmute coordinate is outside the largest supported client area")
+	for size, point := range c.Transmute {
+		if !screen.IsSupported(size.X, size.Y) {
+			return fmt.Errorf("cow portal recipe transmute for %dx%d is not a supported client size", size.X, size.Y)
+		}
+		if point.X < 0 || point.X >= size.X || point.Y < 0 || point.Y >= size.Y {
+			return fmt.Errorf("cow portal recipe transmute coordinate is outside %dx%d", size.X, size.Y)
+		}
 	}
 	return nil
+}
+
+// transmutePoint liefert die für die live gemessene Client-Größe kalibrierte
+// Transmute-Koordinate oder den terminalen Grund vor jeder Eingabe.
+func (c CowPortalRecipeConfig) transmutePoint(win input.WindowInfo, bound bool) (image.Point, string) {
+	if !bound || !screen.IsSupported(win.ClientWidth, win.ClientHeight) {
+		return image.Point{}, "cow_recipe_resolution_invalid"
+	}
+	point, ok := c.Transmute[image.Pt(win.ClientWidth, win.ClientHeight)]
+	if !ok {
+		return image.Point{}, "cow_transmute_geometry_unavailable"
+	}
+	return point, ""
 }
 
 // CowPortalBinding contains the three item identities frozen by the Cow setup
@@ -206,8 +225,12 @@ func (e *CowPortalRecipe) Tick(state world.State, now time.Time, binding CowPort
 		if reason != "" {
 			return e.fail(reason)
 		}
-		if err := e.moveInventoryItem(cube); err != nil {
-			return e.fail("cow_cube_open_input_failed")
+		resolved, reason := e.resolveInventory()
+		if reason != "" {
+			return e.fail(reason)
+		}
+		if err := e.moveInventoryItem(resolved, cube); err != nil {
+			return e.fail(recipeMoveReason(err, "cow_cube_open_input_failed"))
 		}
 		if err := e.input.Click(input.MouseRight); err != nil {
 			return e.fail("cow_cube_open_input_failed")
@@ -297,8 +320,12 @@ func (e *CowPortalRecipe) transferBoundItem(state world.State, now time.Time, un
 	if reason != "" {
 		return e.fail(reason)
 	}
-	if err := e.moveInventoryItem(item); err != nil {
-		return e.fail("cow_recipe_transfer_input_failed")
+	resolved, reason := e.resolveInventory()
+	if reason != "" {
+		return e.fail(reason)
+	}
+	if err := e.moveInventoryItem(resolved, item); err != nil {
+		return e.fail(recipeMoveReason(err, "cow_recipe_transfer_input_failed"))
 	}
 	if err := e.input.ClickWithModifier("ctrl", input.MouseLeft); err != nil {
 		return e.fail("cow_recipe_transfer_input_failed")
@@ -357,14 +384,18 @@ func (e *CowPortalRecipe) tickTransmute(state world.State, now time.Time) CowPor
 	if reason := e.verifyExactContents(state); reason != "" {
 		return e.fail(reason)
 	}
-	win, ok := e.input.Window()
-	if !ok || !screen.IsSupported(win.ClientWidth, win.ClientHeight) {
-		return e.fail("cow_recipe_resolution_invalid")
+	win, bound := e.input.Window()
+	point, reason := e.cfg.transmutePoint(win, bound)
+	if reason != "" {
+		e.log.Warn("cow_transmute_geometry_unavailable", "reason", reason, "window_bound", bound,
+			"client_width", win.ClientWidth, "client_height", win.ClientHeight,
+			"configured_resolutions", transmuteKeysText(e.cfg.Transmute))
+		return e.fail(reason)
 	}
 	if err := e.input.Focus(); err != nil {
 		return e.fail("cow_transmute_focus_failed")
 	}
-	if err := e.input.MoveTo(e.cfg.TransmuteX, e.cfg.TransmuteY); err != nil {
+	if err := e.input.MoveTo(point.X, point.Y); err != nil {
 		return e.fail("cow_transmute_input_failed")
 	}
 	if err := e.input.Click(input.MouseLeft); err != nil {
@@ -514,10 +545,53 @@ func (e *CowPortalRecipe) cubeOpen(state world.State) bool {
 	return state.UI.CubeOpenKnown && state.UI.CubeOpen && state.UI.InventoryOpen
 }
 
-func (e *CowPortalRecipe) moveInventoryItem(item world.Item) error {
-	x := e.cfg.InventoryLeft + item.GridX*e.cfg.InventoryCellW + e.cfg.InventoryCellW/2
-	y := e.cfg.InventoryTop + item.GridY*e.cfg.InventoryCellH + e.cfg.InventoryCellH/2
+// resolveInventory prüft Auflösung und Kalibrierung vor jeder Inventareingabe.
+func (e *CowPortalRecipe) resolveInventory() (ResolvedInventoryGeometry, string) {
+	win, bound := e.input.Window()
+	resolved, reason := e.cfg.Geometry.ResolveForWindow(win, bound)
+	if reason == "" {
+		return resolved, ""
+	}
+	e.log.Warn("cow_recipe_inventory_geometry_unavailable", "reason", reason, "window_bound", bound,
+		"client_width", win.ClientWidth, "client_height", win.ClientHeight,
+		"configured_resolutions", geometryKeysText(e.cfg.Geometry.Keys()))
+	if reason == ReasonUnsupportedResolution {
+		return ResolvedInventoryGeometry{}, "cow_recipe_resolution_invalid"
+	}
+	return ResolvedInventoryGeometry{}, reason
+}
+
+// moveInventoryItem zielt auf den Zellmittelpunkt der aufgelösten Geometrie.
+// Liegt der Mittelpunkt außerhalb des live gemessenen Clients, wird keine
+// Eingabe gesendet und [errInventoryCellOutsideClient] zurückgegeben.
+func (e *CowPortalRecipe) moveInventoryItem(resolved ResolvedInventoryGeometry, item world.Item) error {
+	if !resolved.Geometry.CellInside(resolved.Window, item.GridX, item.GridY) {
+		x, y := resolved.Geometry.CellCenter(item.GridX, item.GridY)
+		e.log.Warn("cow_recipe_cell_outside_client", "unit_id", item.UnitID, "code", item.Code,
+			"grid_x", item.GridX, "grid_y", item.GridY, "client_x", x, "client_y", y,
+			"client_width", resolved.Window.ClientWidth, "client_height", resolved.Window.ClientHeight)
+		return errInventoryCellOutsideClient
+	}
+	x, y := resolved.Geometry.CellCenter(item.GridX, item.GridY)
 	return e.input.MoveTo(x, y)
+}
+
+// recipeMoveReason übersetzt einen Ziel-Fehler in den terminalen Grund.
+func recipeMoveReason(err error, fallback string) string {
+	if errors.Is(err, errInventoryCellOutsideClient) {
+		return ReasonInventoryGeometryOutsideClient
+	}
+	return fallback
+}
+
+// transmuteKeysText fasst die kalibrierten Transmute-Auflösungen zusammen.
+func transmuteKeysText(points map[image.Point]image.Point) string {
+	keys := make([]string, 0, len(points))
+	for size := range points {
+		keys = append(keys, fmt.Sprintf("%dx%d", size.X, size.Y))
+	}
+	sort.Strings(keys)
+	return geometryKeysText(keys)
 }
 
 func (e *CowPortalRecipe) advance(stage cowRecipeStage, now time.Time, generation uint64) {

@@ -30,6 +30,8 @@ const (
 	SupervisorReasonGameStartFailed SupervisorReason = "game_start_failed"
 	// SupervisorReasonStartTownNormalizationFailed reports a failed Act 2–5 fresh-game return to Act 1.
 	SupervisorReasonStartTownNormalizationFailed SupervisorReason = "start_town_normalization_failed"
+	// SupervisorReasonPreStartExitFailed reports a failed Save & Exit of a game that was still open before a queue start.
+	SupervisorReasonPreStartExitFailed SupervisorReason = "pre_start_exit_failed"
 	// SupervisorReasonGameExitFailed reports the supervisor-owned Save-&-Exit boundary.
 	SupervisorReasonGameExitFailed SupervisorReason = "game_exit_failed"
 	// SupervisorReasonEmergencyStopRequested correlates API and F11 cancellation.
@@ -708,8 +710,12 @@ func (s *SessionSupervisor) finishLifecycleFailure(_ FarmQueueLifecycleRunner, r
 	detail := ""
 	if reason == SupervisorReasonGameStartFailed {
 		var normalizationErr *startTownNormalizationError
-		if errors.As(cause, &normalizationErr) {
+		var preStartErr *preStartExitError
+		switch {
+		case errors.As(cause, &normalizationErr):
 			reason = SupervisorReasonStartTownNormalizationFailed
+		case errors.As(cause, &preStartErr):
+			reason = SupervisorReasonPreStartExitFailed
 		}
 		detail = queueGameStartDetail(cause)
 	} else if cause != nil {

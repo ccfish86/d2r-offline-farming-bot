@@ -54,10 +54,22 @@ func TestLoadExampleConfig(t *testing.T) {
 		t.Fatalf("Loot.Pickup = %+v, want pickup defaults", cfg.Loot.Pickup)
 	}
 	if cfg.Loot.Stash.MaxRetries != 3 || cfg.Loot.Stash.VerifyTimeoutMs != 1500 ||
-		cfg.Loot.Stash.CloseTimeoutMs != 1500 || cfg.Loot.Stash.InventoryLeft != 847 ||
-		cfg.Loot.Stash.InventoryTop != 369 || cfg.Loot.Stash.InventoryCellW != 33 || cfg.Loot.Stash.InventoryCellH != 33 ||
-		cfg.Loot.Stash.InventoryRows != 4 {
-		t.Fatalf("Loot.Stash = %+v, want 1280x720 stash defaults (4 inventory rows)", cfg.Loot.Stash)
+		cfg.Loot.Stash.CloseTimeoutMs != 1500 || cfg.Loot.Stash.InventoryRows != 4 {
+		t.Fatalf("Loot.Stash = %+v, want stash defaults (4 inventory rows)", cfg.Loot.Stash)
+	}
+	geometry, ok := cfg.Loot.Stash.GeometryFor(1280, 720)
+	if !ok || geometry.Left != 847 || geometry.Top != 369 || geometry.CellWidth != 33 || geometry.CellHeight != 33 {
+		t.Fatalf("Loot.Stash 1280x720 geometry = %+v (present=%v), want calibrated 720p values", geometry, ok)
+	}
+	if _, ok := cfg.Loot.Stash.GeometryFor(1920, 1080); ok {
+		t.Fatal("uncalibrated 1920x1080 geometry must stay absent")
+	}
+	transmute, ok := cfg.Loot.CowPortalRecipe.TransmuteFor(1280, 720)
+	if !ok || transmute.X != 270 || transmute.Y != 411 {
+		t.Fatalf("Loot.CowPortalRecipe 1280x720 transmute = %+v (present=%v)", transmute, ok)
+	}
+	if _, ok := cfg.Loot.CowPortalRecipe.TransmuteFor(1920, 1080); ok {
+		t.Fatal("uncalibrated 1920x1080 transmute point must stay absent")
 	}
 	if cfg.Input.KeyDelayMsMin != 10 {
 		t.Errorf("Input.KeyDelayMsMin = %d, want 10", cfg.Input.KeyDelayMsMin)
@@ -261,9 +273,37 @@ func TestLootStashValidation(t *testing.T) {
 	tests := []string{
 		"loot:\n  stash:\n    max_retries: -1\n",
 		"loot:\n  stash:\n    verify_timeout_ms: -1\n",
-		"loot:\n  stash:\n    inventory_cell_width: -1\n",
+		"loot:\n  stash:\n    inventory_geometry:\n      \"1280x720\": {left: -1, top: 369, cell_width: 33, cell_height: 33}\n",
+		"loot:\n  stash:\n    inventory_geometry:\n      \"1280x720\": {left: 847, top: 369, cell_width: 0, cell_height: 33}\n",
+		"loot:\n  stash:\n    inventory_geometry:\n      \"1600x900\": {left: 847, top: 369, cell_width: 33, cell_height: 33}\n",
+		"loot:\n  stash:\n    inventory_geometry:\n      \"1280x720\": {left: 1200, top: 369, cell_width: 33, cell_height: 33}\n",
+		"loot:\n  stash:\n    inventory_geometry:\n      \"1280x720\": {left: 847, top: 700, cell_width: 33, cell_height: 33}\n",
 		"loot:\n  stash:\n    inventory_rows: -1\n",
 		"loot:\n  stash:\n    inventory_rows: 9\n",
+	}
+	for _, content := range tests {
+		var cfg Config
+		if err := yaml.Unmarshal([]byte(content), &cfg); err != nil {
+			t.Fatal(err)
+		}
+		cfg.App = AppConfig{Name: "d2rbot"}
+		cfg.Process = ProcessConfig{ProcessName: "D2R.exe"}
+		cfg.Runtime = RuntimeConfig{PollIntervalMs: 100}
+		cfg.Input.applyDefaults()
+		cfg.Runs.applyDefaults()
+		cfg.Pathing.applyDefaults()
+		cfg.Loot.applyDefaults()
+		if err := cfg.validate(); err == nil {
+			t.Fatalf("config %q unexpectedly valid", content)
+		}
+	}
+}
+
+func TestLootCowPortalRecipeTransmuteValidation(t *testing.T) {
+	tests := []string{
+		"loot:\n  cow_portal_recipe:\n    transmute:\n      \"1600x900\": {x: 270, y: 411}\n",
+		"loot:\n  cow_portal_recipe:\n    transmute:\n      \"1280x720\": {x: 1280, y: 411}\n",
+		"loot:\n  cow_portal_recipe:\n    transmute:\n      \"1280x720\": {x: 270, y: 720}\n",
 	}
 	for _, content := range tests {
 		var cfg Config

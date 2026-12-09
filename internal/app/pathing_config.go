@@ -48,10 +48,11 @@ func mapPathingConfig(cfg config.PathingConfig) pathing.Config {
 			TileHeight:      cfg.Projection.TileHeight,
 		},
 		Click: pathing.ClickConfig{
-			MaxHoverAttempts:  cfg.Click.MaxHoverAttempts,
-			SpiralStepDegrees: cfg.Click.SpiralStep,
-			AnchorOffsetTiles: cfg.Click.AnchorOffsetTiles,
-			PreferredOffsets:  mapPreferredOffsets(cfg.Click.PreferredOffsets),
+			MaxHoverAttempts:       cfg.Click.MaxHoverAttempts,
+			SpiralStepDegrees:      cfg.Click.SpiralStep,
+			AnchorOffsetTiles:      cfg.Click.AnchorOffsetTiles,
+			AnchorOffsetTilesSweep: append([]float64(nil), cfg.Click.AnchorOffsetTilesSweep...),
+			PreferredOffsets:       mapPreferredOffsets(cfg.Click.PreferredOffsets),
 		},
 		Explore: pathing.ExploreConfig{
 			BearingCount:             cfg.Explore.BearingCount,

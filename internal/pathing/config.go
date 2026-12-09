@@ -10,6 +10,14 @@ import (
 // on the visible body and one tile is ~20×10 reference pixels.
 const maxPreferredOffsetPixels = 128
 
+// maxAnchorSweepPhases und maxAnchorSweepTiles begrenzen die zusätzlichen
+// Anker-Phasen für object-Ziele. Mehr Phasen würden einen fehlenden Hover nur
+// in die Länge ziehen, ohne die Diagnose zu verbessern.
+const (
+	maxAnchorSweepPhases = 4
+	maxAnchorSweepTiles  = 8
+)
+
 // Config holds tuning parameters for the navigator, projection, entity clicks,
 // and exploration. Use [DefaultConfig] and overlay YAML values via internal/config.
 type Config struct {
@@ -47,6 +55,12 @@ type ClickConfig struct {
 	// AnchorOffsetTiles shifts the click point from the ground tile toward the
 	// visible body of entrances/objects (Koolo uses ~2 tiles).
 	AnchorOffsetTiles float64
+	// AnchorOffsetTilesSweep sind zusätzliche Anker-Versätze, die nur für
+	// object-Ziele nach der erschöpften Hauptphase einzeln erneut eine volle
+	// Probe-Runde erhalten. Damit deckt der Klick auch Objekte ab, deren
+	// sichtbarer Körper nicht am kalibrierten Anker liegt. Eine leere Liste
+	// lässt das bisherige Verhalten unverändert.
+	AnchorOffsetTilesSweep []float64
 	// PreferredOffsets are calibrated hover-probe offsets in reference pixels
 	// at [projectionReferenceWidth]. They are tried before the spiral and are
 	// meant to be taken from `offset_ref_x`/`offset_ref_y` of a confirmed
@@ -109,9 +123,10 @@ func DefaultConfig() Config {
 			TileHeight:      9.9,
 		},
 		Click: ClickConfig{
-			MaxHoverAttempts:  15,
-			SpiralStepDegrees: 40,
-			AnchorOffsetTiles: 2,
+			MaxHoverAttempts:      15,
+			SpiralStepDegrees:     40,
+			AnchorOffsetTiles:     2,
+			AnchorOffsetTilesSweep: []float64{0, 4},
 		},
 		Explore: ExploreConfig{
 			BearingCount:             8,
@@ -172,6 +187,14 @@ func (c Config) Validate() error {
 		if offset.X < -maxPreferredOffsetPixels || offset.X > maxPreferredOffsetPixels ||
 			offset.Y < -maxPreferredOffsetPixels || offset.Y > maxPreferredOffsetPixels {
 			return fmt.Errorf("pathing.click.preferred_offsets entries must stay within ±%d reference pixels", maxPreferredOffsetPixels)
+		}
+	}
+	if len(c.Click.AnchorOffsetTilesSweep) > maxAnchorSweepPhases {
+		return fmt.Errorf("pathing.click.anchor_offset_tiles_sweep must not exceed %d entries", maxAnchorSweepPhases)
+	}
+	for _, tiles := range c.Click.AnchorOffsetTilesSweep {
+		if tiles < 0 || tiles > maxAnchorSweepTiles {
+			return fmt.Errorf("pathing.click.anchor_offset_tiles_sweep entries must stay within 0..%d tiles", maxAnchorSweepTiles)
 		}
 	}
 	if c.Explore.BearingCount <= 0 {

@@ -33,7 +33,7 @@ Abschnitt 16.2 ergänzt `EnsureMissingDefaults`. Die Operation lädt und validie
 
 `Resolve` kompiliert die Profil- und YAML-Regelreihenfolge zu genau einer gemeinsamen Action Policy. Pickup, Stash und Cain/Akara werten denselben First-Match-Gewinner und dessen `keep`- oder `sell`-Aktion aus; eine zweite Sell-Teilpolicy existiert nicht.
 
-Eine Regel kann optional `max_owned` tragen: Erreicht der Inventarbestand des passenden Codes diese Menge, verwirft `Filter.Decide` den Bodenfund mit dem Decision-Grund `pickup_limit_reached`, statt einen Pickup-Kandidaten zu bilden; `0` bleibt unbegrenzt. Das Profil `lk-superchests` deckelt damit Stadt-Schlüssel (`city-keys`) auf 4, die Zauber-Puffer (`charm-high`, `charm-hold`) auf je 3 und den Juwelen-Puffer (`jewel-hold`) auf 4; die Nachkaufmenge der Schlüssel bleibt `town.KeyRestockTarget`.
+Eine Regel kann optional `max_owned` tragen: Erreicht der Inventarbestand des passenden Codes diese Menge, verwirft `Filter.Decide` den Bodenfund mit dem Decision-Grund `pickup_limit_reached`, statt einen Pickup-Kandidaten zu bilden; `0` bleibt unbegrenzt. Stücke in geschützten Gitterzellen (`inventory_lock`) zählen nicht in diesen Bestand: sie sind vom Operator bewusst gesperrt und dürfen eine Obergrenze nicht erreichen, nur der Bestand außerhalb der Sperre deckelt Bodenfunde. Das Profil `lk-superchests` deckelt damit Stadt-Schlüssel (`city-keys`) auf 4, die Zauber-Puffer (`charm-high`, `charm-hold`) auf je 3 und den Juwelen-Puffer (`jewel-hold`) auf 4; die Nachkaufmenge der Schlüssel bleibt `town.KeyRestockTarget`.
 
 ### Einmalige Migration
 

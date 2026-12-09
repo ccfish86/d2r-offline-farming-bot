@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"time"
 
@@ -34,6 +35,13 @@ const (
 	offlineExitSafeSpotRetreatTiles float64 = 12
 	offlineExitSafeSpotAttempts             = 2
 	offlineExitSafeSpotRetry                = 800 * time.Millisecond
+	// `offlineExitContextGrace` überbrückt einen kurz unvollständigen Kontext
+	// (z. B. MapSeed==0 direkt nach einem Übergang oder ein einzelner
+	// fehlgeschlagener Seed-Read mitten im Feld). Während der Kulanz sendet der
+	// Handoff keine Eingabe; danach bleibt er unverändert fail-closed. Das
+	// Fenster muss mehrere Poll-Ticks abdecken: ein Read-Aussetzer von zwei
+	// Ticks beendete sonst die ganze Sitzung.
+	offlineExitContextGrace = 6 * time.Second
 )
 
 type offlineExitController interface {
@@ -84,6 +92,12 @@ type offlineExitMachine struct {
 	contextClass        world.CharacterClass
 	contextMapSeed      uint32
 	contextLastAt       time.Time
+	// contextGraceSince startet die begrenzte Kulanz für einen unvollständigen
+	// Kontext. contextGraceLogged verhindert eine Warnung pro Tick. log ist
+	// optional, damit Tests die Maschine ohne Logger aufbauen können.
+	contextGraceSince  time.Time
+	contextGraceLogged bool
+	log                *slog.Logger
 	// canEvade ist gesetzt, sobald ein Kampfadapter den Ausweichsprung
 	// ausführen kann. Ohne ihn bleibt der Handoff wie bisher.
 	canEvade         bool
@@ -222,10 +236,11 @@ func (m *offlineExitMachine) tick(now time.Time, state world.State) (offlineExit
 
 func (m *offlineExitMachine) tickCurrentAreaPrecondition(now time.Time, state world.State) (offlineExitAction, bool, error) {
 	if state.Phase == world.GamePhaseLoading || state.Phase == world.GamePhaseUnknown || !state.Valid {
-		if m.contextArea != world.None {
-			return offlineExitNoAction, false, fmt.Errorf("offline exit current-area context changed during authorization")
-		}
-		return offlineExitNoAction, false, nil
+		// Ein unvollständiger Snapshot beweist keinen Kontextwechsel: Memory
+		// meldet während Übergängen kurz phase=loading oder valid=false. Die
+		// Kulanz gilt deshalb auch nach dem Pinning; ein Arealwechsel wird erst
+		// über einen lesbaren, abweichenden Area-ID erkannt.
+		return m.tickContextGrace(now, state)
 	}
 	if state.Phase != world.GamePhaseInGame {
 		return offlineExitNoAction, false, fmt.Errorf("offline exit requires in_game, got %s", state.Phase)
@@ -239,10 +254,17 @@ func (m *offlineExitMachine) tickCurrentAreaPrecondition(now time.Time, state wo
 		m.contextArea = world.None
 		m.stableTicks = 0
 		m.safeTownSince = time.Time{}
+		m.contextGraceSince = time.Time{}
+		m.contextGraceLogged = false
 		return offlineExitNoAction, false, nil
 	}
 	if state.Area.ID == world.None || !state.Identity.Valid || state.Identity.MapSeed == 0 {
-		return offlineExitNoAction, false, fmt.Errorf("offline exit current-area context is incomplete")
+		if m.contextArea != world.None && state.Area.ID != world.None && state.Area.ID != m.contextArea {
+			// Lesbares, aber abweichendes Areal: ein belegter Wechsel und keine
+			// Lücke im Snapshot. Alles andere ist eine Momentaufnahme.
+			return offlineExitNoAction, false, fmt.Errorf("offline exit current-area context changed during authorization")
+		}
+		return m.tickContextGrace(now, state)
 	}
 	if state.At.IsZero() || (!m.contextLastAt.IsZero() && !state.At.After(m.contextLastAt)) {
 		return offlineExitNoAction, false, fmt.Errorf("offline exit current-area authorization requires fresh snapshots")
@@ -252,10 +274,16 @@ func (m *offlineExitMachine) tickCurrentAreaPrecondition(now time.Time, state wo
 		m.contextCharacter = state.Identity.CharacterName
 		m.contextClass = state.Identity.Class
 		m.contextMapSeed = state.Identity.MapSeed
+		m.contextGraceSince = time.Time{}
+		m.contextGraceLogged = false
 	} else if !m.matchesAuthorizedContext(state) {
 		return offlineExitNoAction, false, fmt.Errorf("offline exit current-area context changed during authorization")
 	}
 	m.contextLastAt = state.At
+	// Ein vollständiger, passender Snapshot beendet die Kulanz. Ein späterer
+	// Aussetzer startet ein neues volles Fenster statt eines aufgebrauchten.
+	m.contextGraceSince = time.Time{}
+	m.contextGraceLogged = false
 	m.stableTicks++
 	if m.stableTicks < offlineExitStableTicks {
 		return offlineExitNoAction, false, nil
@@ -281,6 +309,31 @@ func (m *offlineExitMachine) tickCurrentAreaPrecondition(now time.Time, state wo
 	m.quitMenuRequestedAt = now
 	m.quitMenuRequests = 1
 	return offlineExitPressEscape, false, nil
+}
+
+// tickContextGrace überbrückt einen kurz unvollständigen Kontext ohne Eingabe.
+// Erst nach der Kulanz bleibt der Handoff fail-closed; die Warnung erfolgt
+// einmal pro Kulanzfenster, damit das Log die Ursache zeigt statt zu fluten.
+func (m *offlineExitMachine) tickContextGrace(now time.Time, state world.State) (offlineExitAction, bool, error) {
+	if m.contextGraceSince.IsZero() {
+		m.contextGraceSince = now
+	}
+	if !m.contextGraceLogged {
+		m.contextGraceLogged = true
+		if m.log != nil {
+			m.log.Warn("offline exit context incomplete, retrying",
+				"phase", state.Phase.String(),
+				"area_id", state.Area.ID,
+				"identity_valid", state.Identity.Valid,
+				"map_seed", state.Identity.MapSeed,
+				"grace_ms", offlineExitContextGrace.Milliseconds(),
+			)
+		}
+	}
+	if now.Sub(m.contextGraceSince) >= offlineExitContextGrace {
+		return offlineExitNoAction, false, fmt.Errorf("offline exit current-area context is incomplete")
+	}
+	return offlineExitNoAction, false, nil
 }
 
 func (m *offlineExitMachine) matchesAuthorizedContext(state world.State) bool {
@@ -423,7 +476,7 @@ func (rt *Runtime) runOfflineExit(parent context.Context, mode offlineExitMode) 
 	ticker := time.NewTicker(time.Duration(rt.Config.Runtime.PollIntervalMs) * time.Millisecond)
 	defer ticker.Stop()
 	state := &runState{}
-	machine := &offlineExitMachine{mode: mode, canEvade: rt.taskDeps.Combat != nil}
+	machine := &offlineExitMachine{mode: mode, canEvade: rt.taskDeps.Combat != nil, log: rt.Log}
 	escapePresses := 0
 	saveClicked := false
 	lastDiagnosticAt := time.Time{}
@@ -572,6 +625,8 @@ func offlineExitLogArgs(machine *offlineExitMachine, state world.State, now time
 		"area_id", state.Area.ID,
 		"area", state.Area.Name,
 		"identity_valid", state.Identity.Valid,
+		"map_seed", state.Identity.MapSeed,
+		"map_seed_valid", state.Identity.MapSeed != 0,
 		"player_x", state.Player.Position.X,
 		"player_y", state.Player.Position.Y,
 		"inventory_open", state.UI.InventoryOpen,

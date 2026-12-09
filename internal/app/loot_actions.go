@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"image"
 	"log/slog"
 	"strings"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/crafting"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/loot"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/pathing"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/tasks"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/telemetry"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
@@ -421,10 +423,40 @@ func itemTelemetryKey(code string, quality world.ItemQuality, identityKind world
 func mapLootStashConfig(cfg config.LootStashConfig) loot.StashConfig {
 	return loot.StashConfig{
 		MaxRetries: cfg.MaxRetries, VerifyTimeout: time.Duration(cfg.VerifyTimeoutMs) * time.Millisecond,
-		CloseTimeout:  time.Duration(cfg.CloseTimeoutMs) * time.Millisecond,
-		InventoryLeft: cfg.InventoryLeft, InventoryTop: cfg.InventoryTop,
-		InventoryCellW: cfg.InventoryCellW, InventoryCellH: cfg.InventoryCellH,
+		CloseTimeout: time.Duration(cfg.CloseTimeoutMs) * time.Millisecond,
+		Geometry:     inventoryGeometrySet(cfg),
 	}
+}
+
+// inventoryGeometrySet baut die auflösungsgebundene Inventargeometrie aus der
+// Konfiguration. Nicht kalibrierte Auflösungen fehlen bewusst und werden zur
+// Laufzeit vor jeder Eingabe fail-closed abgelehnt.
+func inventoryGeometrySet(cfg config.LootStashConfig) loot.InventoryGeometrySet {
+	set := make(loot.InventoryGeometrySet, len(cfg.InventoryGeometry))
+	for _, profile := range screen.Supported() {
+		geometry, ok := cfg.GeometryFor(profile.Size.X, profile.Size.Y)
+		if !ok {
+			continue
+		}
+		set[profile.Size] = loot.InventoryGeometry{
+			Left: geometry.Left, Top: geometry.Top, CellW: geometry.CellWidth, CellH: geometry.CellHeight,
+		}
+	}
+	return set
+}
+
+// transmutePointSet baut die auflösungsgebundenen Transmute-Koordinaten aus der
+// Konfiguration. Nicht kalibrierte Auflösungen fehlen bewusst.
+func transmutePointSet(cfg config.LootCowPortalRecipeConfig) map[image.Point]image.Point {
+	points := make(map[image.Point]image.Point, len(cfg.Transmute))
+	for _, profile := range screen.Supported() {
+		point, ok := cfg.TransmuteFor(profile.Size.X, profile.Size.Y)
+		if !ok {
+			continue
+		}
+		points[profile.Size] = image.Pt(point.X, point.Y)
+	}
+	return points
 }
 
 func mapTaskLootStashResult(res loot.StashResult) tasks.LootStashResult {

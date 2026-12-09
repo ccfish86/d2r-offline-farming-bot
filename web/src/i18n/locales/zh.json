@@ -1545,7 +1545,12 @@
     "town_ui_close_failed": "无法安全关闭商店窗口。",
     "charsi_repair_resolution_invalid": "当前屏幕分辨率不适用于装备修理。",
     "charsi_repair_click_failed": "在恰西处修理装备失败。",
-    "charsi_repair_shop_closed": "恰西的商店窗口意外关闭。"
+    "charsi_repair_shop_closed": "恰西的商店窗口意外关闭。",
+    "hover_not_found": "无法安全点击目标；鼠标始终未确认该单位。",
+    "unsupported_resolution": "当前窗口尺寸不受支持。请在窗口模式下设置为 1280×720 或 1920×1080。",
+    "inventory_geometry_unavailable": "缺少当前窗口尺寸的背包标定值。请在配置中补齐。",
+    "cow_transmute_geometry_unavailable": "缺少当前窗口尺寸的 Transmute 按钮标定值。请在配置中补齐。",
+    "pre_start_exit_failed": "队列启动前无法安全退出仍在运行的游戏。"
   },
   "errors": {
     "stashFailed": "无法将物品放入储物箱。",

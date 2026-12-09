@@ -25,6 +25,19 @@ func TestRuntimeMonsterCandidateIncludesAct1TownNPCs(t *testing.T) {
 	}
 }
 
+func TestRuntimeMonsterCandidateIncludesAct3TownNPCs(t *testing.T) {
+	// cain3 plus the Kurast Docks vendors: ohne sie hat der Akt-3-Start weder
+	// einen Cain für die Identifikation noch einen Händler für den Verkauf.
+	for _, id := range []uint32{245, 253, 254, 255} {
+		if !IsRuntimeMonsterCandidate(id, 0) {
+			t.Fatalf("Act-3 town NPC %d should match", id)
+		}
+		if !isRuntimePriorityMonsterCandidate(id, 0) {
+			t.Fatalf("Act-3 town NPC %d must survive the monster reservoir", id)
+		}
+	}
+}
+
 func TestRuntimeMonsterCandidateIncludesLowerKurastHostiles(t *testing.T) {
 	want := map[uint32]string{
 		51:  "baboon4",

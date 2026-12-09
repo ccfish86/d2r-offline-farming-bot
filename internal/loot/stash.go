@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/input"
-	"github.com/Tyniann/d2r-offline-farming-bot/internal/screen"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
@@ -15,15 +14,15 @@ import (
 // bewusst im Inventar und wird nie in die Truhe übertragen.
 const cityKeyCode = "key"
 
-// StashConfig controls personal-inventory coordinates and Memory verification timeouts.
+// StashConfig controls the resolution-bound personal-inventory geometry and
+// Memory verification timeouts.
 type StashConfig struct {
-	MaxRetries     int
-	VerifyTimeout  time.Duration
-	CloseTimeout   time.Duration
-	InventoryLeft  int
-	InventoryTop   int
-	InventoryCellW int
-	InventoryCellH int
+	MaxRetries    int
+	VerifyTimeout time.Duration
+	CloseTimeout  time.Duration
+	// Geometry bindet die Inventargeometrie an exakte Client-Größen. Eine live
+	// gemessene Größe ohne Eintrag wird vor jedem Input fail-closed abgelehnt.
+	Geometry InventoryGeometrySet
 }
 
 // Validate reports settings that would make fixed-coordinate stash input unsafe.
@@ -31,8 +30,8 @@ func (c StashConfig) Validate() error {
 	if c.MaxRetries <= 0 || c.VerifyTimeout <= 0 || c.CloseTimeout <= 0 {
 		return fmt.Errorf("stash retries and timeouts must be > 0")
 	}
-	if c.InventoryLeft < 0 || c.InventoryTop < 0 || c.InventoryCellW <= 0 || c.InventoryCellH <= 0 {
-		return fmt.Errorf("stash inventory geometry is invalid")
+	if err := c.Geometry.Validate(); err != nil {
+		return fmt.Errorf("stash %w", err)
 	}
 	return nil
 }
@@ -123,9 +122,10 @@ func (e *StashExecutor) Tick(state world.State, now time.Time) StashResult {
 	if e == nil || e.filter == nil || e.input == nil {
 		return StashResult{Status: StashFailed, Done: true}
 	}
-	if !e.supportedResolution() {
+	resolved, reason := e.resolve()
+	if reason != "" {
 		e.Reset()
-		return StashResult{Status: StashUnsupportedResolution, Done: true}
+		return StashResult{Status: StashUnsupportedResolution, Reason: reason, Done: true}
 	}
 	if !state.Valid || state.Phase != world.GamePhaseInGame {
 		return StashResult{Status: StashPending}
@@ -158,7 +158,7 @@ func (e *StashExecutor) Tick(state world.State, now time.Time) StashResult {
 		if e.attempt >= e.cfg.MaxRetries {
 			return e.failActive("verify_timeout")
 		}
-		return e.transfer(item, now)
+		return e.transfer(item, now, resolved)
 	}
 
 	candidates, safe := e.candidates(state)
@@ -171,7 +171,7 @@ func (e *StashExecutor) Tick(state world.State, now time.Time) StashResult {
 	match := e.filter.evaluate(candidates[0])
 	e.active = &stashTarget{item: candidates[0], pickit: match}
 	e.attempt = 0
-	return e.transfer(candidates[0], now)
+	return e.transfer(candidates[0], now, resolved)
 }
 
 // TickClose presses Esc once and confirms that both stash and inventory UI flags close.
@@ -179,8 +179,8 @@ func (e *StashExecutor) TickClose(state world.State, now time.Time) StashResult 
 	if e == nil || e.input == nil {
 		return StashResult{Status: StashCloseFailed, Done: true}
 	}
-	if !e.supportedResolution() {
-		return StashResult{Status: StashUnsupportedResolution, Done: true}
+	if _, reason := e.resolve(); reason != "" {
+		return StashResult{Status: StashUnsupportedResolution, Reason: reason, Done: true}
 	}
 	if !state.UI.StashOpen && !state.UI.InventoryOpen {
 		e.closing = false
@@ -243,13 +243,18 @@ func (e *StashExecutor) candidates(state world.State) ([]world.Item, bool) {
 	return out, true
 }
 
-func (e *StashExecutor) transfer(item world.Item, now time.Time) StashResult {
+func (e *StashExecutor) transfer(item world.Item, now time.Time, resolved ResolvedInventoryGeometry) StashResult {
 	result := e.filter.evaluate(item)
 	if !result.Matched || result.Action != ActionKeep || (e.active != nil && (result.ProfileID != e.active.pickit.ProfileID || result.RuleID != e.active.pickit.RuleID)) {
 		return e.failActive("policy_changed")
 	}
-	x := e.cfg.InventoryLeft + item.GridX*e.cfg.InventoryCellW + e.cfg.InventoryCellW/2
-	y := e.cfg.InventoryTop + item.GridY*e.cfg.InventoryCellH + e.cfg.InventoryCellH/2
+	// Der Zellmittelpunkt muss im Client liegen. Ohne diese Prüfung würde der
+	// Input-Layer den Klick auf den Fensterrand klemmen und eine fremde Fläche
+	// treffen; deshalb wird hier kein MoveTo und kein Klick gesendet.
+	if !resolved.Geometry.CellInside(resolved.Window, item.GridX, item.GridY) {
+		return e.failGeometry(resolved, item)
+	}
+	x, y := resolved.Geometry.CellCenter(item.GridX, item.GridY)
 	if err := e.input.MoveTo(x, y); err != nil {
 		return e.failActive("move_failed")
 	}
@@ -260,6 +265,21 @@ func (e *StashExecutor) transfer(item world.Item, now time.Time) StashResult {
 	e.attemptAt = now
 	e.log.Info("stash_attempt", "unit_id", item.UnitID, "code", item.Code, "name", item.Name, "grid_x", item.GridX, "grid_y", item.GridY, "client_x", x, "client_y", y, "attempt", e.attempt, "profile_id", result.ProfileID, "rule_id", result.RuleID, "action", result.Action, "profile_revision", result.ProfileRevision, "assignment_revision", result.AssignmentRevision)
 	return StashResult{Status: StashPending, Attempted: true, UnitID: item.UnitID, Code: item.Code, Name: item.Name, Quality: item.Quality, IdentityKind: item.IdentityKind, IdentityKey: item.IdentityKey, IdentityValid: item.IdentityValid, Attempt: e.attempt, GridX: item.GridX, GridY: item.GridY, Pickit: result}
+}
+
+// failGeometry beendet den Transfer ohne jede Eingabe, weil die kalibrierte
+// Zelle außerhalb des live gemessenen Clients läge.
+func (e *StashExecutor) failGeometry(resolved ResolvedInventoryGeometry, item world.Item) StashResult {
+	result := StashResult{
+		Status: StashUnsupportedResolution, Reason: ReasonInventoryGeometryOutsideClient, Done: true,
+		UnitID: item.UnitID, Code: item.Code, Name: item.Name, GridX: item.GridX, GridY: item.GridY, Attempt: e.attempt,
+	}
+	x, y := resolved.Geometry.CellCenter(item.GridX, item.GridY)
+	e.log.Warn("stash_unsupported_resolution", "reason", result.Reason, "unit_id", item.UnitID, "code", item.Code,
+		"grid_x", item.GridX, "grid_y", item.GridY, "client_x", x, "client_y", y,
+		"client_width", resolved.Window.ClientWidth, "client_height", resolved.Window.ClientHeight)
+	e.Reset()
+	return result
 }
 
 func (e *StashExecutor) failActive(reason string) StashResult {
@@ -281,7 +301,10 @@ func (e *StashExecutor) failActive(reason string) StashResult {
 // transfer. It does not authorize recipe selection, collection counts or input.
 // Input/policy failures and unsafe inventory can never use this recovery.
 func (e *StashExecutor) AuthorizeCompaction(state world.State, target StashResult) bool {
-	if e == nil || e.filter == nil || target.Status != StashFailed || !target.Done || target.Reason != "verify_timeout" || target.UnitID == 0 || target.Attempt < e.cfg.MaxRetries || !state.Valid || !state.UI.StashOpen || !state.UI.InventoryOpen || !e.supportedResolution() {
+	if e == nil || e.filter == nil || target.Status != StashFailed || !target.Done || target.Reason != "verify_timeout" || target.UnitID == 0 || target.Attempt < e.cfg.MaxRetries || !state.Valid || !state.UI.StashOpen || !state.UI.InventoryOpen {
+		return false
+	}
+	if _, reason := e.resolve(); reason != "" {
 		return false
 	}
 	items, safe := e.candidates(state)
@@ -298,7 +321,16 @@ func (e *StashExecutor) AuthorizeCompaction(state world.State, target StashResul
 	return false
 }
 
-func (e *StashExecutor) supportedResolution() bool {
-	win, ok := e.input.Window()
-	return ok && screen.IsSupported(win.ClientWidth, win.ClientHeight)
+// resolve prüft Auflösung und Kalibrierung vor jeder Eingabe und protokolliert
+// die Diagnosedaten, die sonst nur aus der Konfiguration zu erraten wären.
+func (e *StashExecutor) resolve() (ResolvedInventoryGeometry, string) {
+	win, bound := e.input.Window()
+	resolved, reason := e.cfg.Geometry.ResolveForWindow(win, bound)
+	if reason == "" {
+		return resolved, ""
+	}
+	e.log.Warn("stash_unsupported_resolution", "reason", reason, "window_bound", bound,
+		"client_width", win.ClientWidth, "client_height", win.ClientHeight,
+		"configured_resolutions", geometryKeysText(e.cfg.Geometry.Keys()))
+	return ResolvedInventoryGeometry{}, reason
 }

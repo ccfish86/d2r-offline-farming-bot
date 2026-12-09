@@ -30,7 +30,7 @@ func (m *leftoverInputMock) PressKey(key string) error { m.keys = append(m.keys,
 func TestCowLeftoverLegDropAimsThenCtrlClicksAndClosesInventory(t *testing.T) {
 	in := &leftoverInputMock{window: input.WindowInfo{ClientWidth: 1280, ClientHeight: 720}}
 	drop, err := NewCowLeftoverLegDrop(slog.Default(), in, CowLeftoverLegConfig{
-		InventoryLeft: 847, InventoryTop: 369, InventoryCellW: 33, InventoryCellH: 33,
+		Geometry: testInventoryGeometrySet(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -93,7 +93,7 @@ func TestCowLeftoverLegDropAimsThenCtrlClicksAndClosesInventory(t *testing.T) {
 func TestCowLeftoverLegDropRejectsStashLeg(t *testing.T) {
 	in := &leftoverInputMock{window: input.WindowInfo{ClientWidth: 1280, ClientHeight: 720}}
 	drop, err := NewCowLeftoverLegDrop(slog.Default(), in, CowLeftoverLegConfig{
-		InventoryLeft: 847, InventoryTop: 369, InventoryCellW: 33, InventoryCellH: 33,
+		Geometry: testInventoryGeometrySet(),
 	})
 	if err != nil {
 		t.Fatal(err)

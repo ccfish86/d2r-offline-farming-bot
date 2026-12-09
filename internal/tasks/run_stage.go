@@ -16,8 +16,8 @@ func RunStageForStep(step string) (telemetry.HistoryStage, bool) {
 		cowStepSafeFailure, cowStepSetupComplete:
 		return telemetry.HistoryStageReturnTown, true
 	case pipelineStepPrecheck, pipelineStepApplyTownProfile, pipelineStepAcquireTownWaypoint,
-		pipelineStepOpenWaypoint, pipelineStepSelectRunWaypoint, pipelineStepWaitEntryArea,
-		pipelineStepPlayRoute:
+		pipelineStepTownIntake, pipelineStepOpenWaypoint, pipelineStepSelectRunWaypoint,
+		pipelineStepWaitEntryArea, pipelineStepPlayRoute:
 		return telemetry.HistoryStageTravel, true
 	case pipelineStepAcquireBoss, pipelineStepEngageBoss, pipelineStepClearNearbyHostiles, pipelineStepChestSweep:
 		return telemetry.HistoryStageCombat, true

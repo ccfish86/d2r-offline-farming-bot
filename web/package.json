@@ -1,7 +1,7 @@
 {
   "name": "d2r-offline-farming-bot-web",
   "private": true,
-  "version": "0.28.0",
+  "version": "0.29.0",
   "type": "module",
   "main": "dist-electron/main.js",
   "description": "Installierte Windows-App für wiederholbare D2R-Offline-Farming-Routen",
@@ -49,12 +49,16 @@
       {
         "from": "release-resources/core",
         "to": "core",
-        "filter": ["d2rbot.exe"]
+        "filter": [
+          "d2rbot.exe"
+        ]
       },
       {
         "from": "release-resources/defaults",
         "to": "defaults",
-        "filter": ["**/*"]
+        "filter": [
+          "**/*"
+        ]
       },
       {
         "from": "../docs/INSTALLATION.md",
@@ -66,7 +70,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "artifactName": "D2R-Offline-Farming-Bot-${version}-Setup.${ext}"
@@ -85,7 +91,11 @@
       "runAfterFinish": false,
       "differentialPackage": false,
       "include": "build/installer.nsh",
-      "installerLanguages": ["de_DE", "en_US", "zh_CN"],
+      "installerLanguages": [
+        "de_DE",
+        "en_US",
+        "zh_CN"
+      ],
       "displayLanguageSelector": true,
       "warningsAsErrors": true
     }

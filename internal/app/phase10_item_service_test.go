@@ -1,6 +1,7 @@
 package app
 
 import (
+	"image"
 	"testing"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/config"
@@ -9,6 +10,11 @@ import (
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/town"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
+
+// testInventoryGeometry liefert die 720p-Kalibrierung der Test-Fixtures.
+func testInventoryGeometry() loot.InventoryGeometrySet {
+	return loot.InventoryGeometrySet{image.Pt(1280, 720): {Left: 847, Top: 369, CellW: 33, CellH: 33}}
+}
 
 func TestTownPreparationClassifiesOnlyUnlockedMephistoSellCandidates(t *testing.T) {
 	pickup, err := loot.CompilePickitRules("test", []loot.PickitRuleSpec{
@@ -46,9 +52,9 @@ func TestTownPreparationClassifiesOnlyUnlockedMephistoSellCandidates(t *testing.
 
 func TestTownItemServiceInputGatesCainAkaraAndClosesUI(t *testing.T) {
 	in := &preparationInputMock{}
-	cfg := config.LootStashConfig{InventoryLeft: 847, InventoryTop: 369, InventoryCellW: 33, InventoryCellH: 33}
+	geometry := testInventoryGeometry()
 	item := world.Item{UnitID: 41, Code: "xap", Identified: false, Location: world.ItemLocationInventory, PlayerOwned: true, GridX: 2, GridY: 1}
-	service := &townItemServiceInput{controller: in, cfg: cfg}
+	service := &townItemServiceInput{controller: in, geometry: geometry}
 	service.bind(world.State{Valid: true, UI: world.UIState{NPCInteractOpen: true}, Items: []world.Item{item}})
 	if err := service.Identify(item.UnitID); err != nil || in.keys != 3 || len(in.pressed) != 3 || in.pressed[0] != "home" || in.pressed[1] != "down" || in.pressed[2] != "enter" {
 		t.Fatalf("identify err=%v keys=%v", err, in.pressed)
@@ -77,7 +83,7 @@ func TestTownItemServiceHandlerPreservesSellOrderAfterIdentify(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := config.LootStashConfig{InventoryLeft: 847, InventoryTop: 369, InventoryCellW: 33, InventoryCellH: 33}
+	geometry := testInventoryGeometry()
 	trace := &preparationTelemetryMock{}
 	handler := &townPreparationStepHandler{
 		adapter: &townPreparationAdapter{controller: in, lootFilter: loot.NewFilter(config.NewLogger("error"), lock, policy), telemetry: trace},
@@ -85,7 +91,7 @@ func TestTownItemServiceHandlerPreservesSellOrderAfterIdentify(t *testing.T) {
 			{Kind: town.ItemServiceIdentify, UnitID: 51, Code: "xap"},
 			{Kind: town.ItemServiceSell, UnitID: 51, Code: "xap"},
 		}),
-		itemInput: &townItemServiceInput{controller: in, cfg: cfg},
+		itemInput: &townItemServiceInput{controller: in, geometry: geometry},
 		stage:     "items",
 	}
 	item := world.Item{UnitID: 51, Code: "xap", Location: world.ItemLocationInventory, PlayerOwned: true, Page: 0, GridX: 4, GridY: 1}
@@ -129,7 +135,7 @@ func TestTownSellRechecksIdentityAndRevokesDriftedMatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	lock, _ := loot.NewInventoryLock([][]int{make([]int, 10), make([]int, 10), make([]int, 10), make([]int, 10)})
-	handler := &townPreparationStepHandler{adapter: &townPreparationAdapter{controller: in, lootFilter: loot.NewFilter(config.NewLogger("error"), lock, policy)}, itemOrders: orderedItemServiceOrders([]town.ItemServiceOrder{{Kind: town.ItemServiceIdentify, UnitID: 71, Code: "uap"}, {Kind: town.ItemServiceSell, UnitID: 71, Code: "uap"}}), itemInput: &townItemServiceInput{controller: in, cfg: config.LootStashConfig{InventoryLeft: 847, InventoryTop: 369, InventoryCellW: 33, InventoryCellH: 33}}, stage: "items"}
+	handler := &townPreparationStepHandler{adapter: &townPreparationAdapter{controller: in, lootFilter: loot.NewFilter(config.NewLogger("error"), lock, policy)}, itemOrders: orderedItemServiceOrders([]town.ItemServiceOrder{{Kind: town.ItemServiceIdentify, UnitID: 71, Code: "uap"}, {Kind: town.ItemServiceSell, UnitID: 71, Code: "uap"}}), itemInput: &townItemServiceInput{controller: in, geometry: testInventoryGeometry()}, stage: "items"}
 	item := world.Item{UnitID: 71, Code: "uap", Location: world.ItemLocationInventory, PlayerOwned: true, Page: 0, IdentityKind: world.ItemIdentityUnique, IdentityKey: "Harlequin Crest", IdentityAvailable: true, IdentityValid: true}
 	state := world.State{Valid: true, UI: world.UIState{NPCInteractOpen: true}, Items: []world.Item{item}}
 	if got := handler.tickItemOrders(state, town.ItemServiceIdentify, town.AnchorCain); got.Action != "item_identify" || got.ProfileRevision != 3 {
@@ -273,7 +279,7 @@ func TestTownSellTrashWithoutPickitMatch(t *testing.T) {
 		itemOrders: orderedItemServiceOrders([]town.ItemServiceOrder{
 			{Kind: town.ItemServiceSell, UnitID: 81, Code: "8ws", TrashSell: true},
 		}),
-		itemInput: &townItemServiceInput{controller: in, cfg: config.LootStashConfig{InventoryLeft: 847, InventoryTop: 369, InventoryCellW: 33, InventoryCellH: 33}},
+		itemInput: &townItemServiceInput{controller: in, geometry: testInventoryGeometry()},
 		stage:     "items",
 	}
 	state := world.State{Valid: true, UI: world.UIState{NPCShopOpen: true}, Items: []world.Item{item}}
@@ -302,7 +308,7 @@ func TestTownIdentifyThenSellTrashWithoutPickitMatch(t *testing.T) {
 			{Kind: town.ItemServiceIdentify, UnitID: 83, Code: "8ws", TrashSell: true},
 			{Kind: town.ItemServiceSell, UnitID: 83, Code: "8ws", TrashSell: true},
 		}),
-		itemInput: &townItemServiceInput{controller: in, cfg: config.LootStashConfig{InventoryLeft: 847, InventoryTop: 369, InventoryCellW: 33, InventoryCellH: 33}},
+		itemInput: &townItemServiceInput{controller: in, geometry: testInventoryGeometry()},
 		stage:     "items",
 	}
 	cain := world.State{Valid: true, UI: world.UIState{NPCInteractOpen: true}, Items: []world.Item{item}}
@@ -338,7 +344,7 @@ func TestTownSellTrashRevokesKeepOnRecheck(t *testing.T) {
 	handler := &townPreparationStepHandler{
 		adapter:    &townPreparationAdapter{controller: in, lootFilter: cowTrashTestFilter(t)},
 		itemOrders: orderedItemServiceOrders([]town.ItemServiceOrder{{Kind: town.ItemServiceSell, UnitID: 82, Code: "gpv", TrashSell: true}}),
-		itemInput:  &townItemServiceInput{controller: in, cfg: config.LootStashConfig{InventoryLeft: 847, InventoryTop: 369, InventoryCellW: 33, InventoryCellH: 33}},
+		itemInput:  &townItemServiceInput{controller: in, geometry: testInventoryGeometry()},
 		stage:      "items",
 	}
 	state := world.State{Valid: true, UI: world.UIState{NPCShopOpen: true}, Items: []world.Item{item}}
@@ -366,7 +372,7 @@ func TestTownIdentifySellRecheckDecidesByStats(t *testing.T) {
 				{Kind: town.ItemServiceIdentify, UnitID: unitID, Code: "cm1", IdentifySell: true},
 				{Kind: town.ItemServiceSell, UnitID: unitID, Code: "cm1", IdentifySell: true},
 			}),
-			itemInput: &townItemServiceInput{controller: in, cfg: config.LootStashConfig{InventoryLeft: 847, InventoryTop: 369, InventoryCellW: 33, InventoryCellH: 33}},
+			itemInput: &townItemServiceInput{controller: in, geometry: testInventoryGeometry()},
 			stage:     "items",
 		}
 	}

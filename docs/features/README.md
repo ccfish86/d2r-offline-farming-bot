@@ -36,7 +36,7 @@ Spätere Ideen (noch nicht umgesetzt): [`docs/backlog.md`](../backlog.md).
 | [Mercenary Support](mercenary-support.md) | Phase 18: fail-closed Merc-State, Combat-Heal, Akara-Heal, Kashya-Revive und `waypoint-kashya` |
 | [Route-Threat-Combat](route-threat-combat.md) | Gemeinsames Summoner-/Cow-Route-Hold mit stationärem Profil-Clear, Coverage, Ressourcen, Recovery-Guard und Cow-CE-Strategie |
 | [Cow Level / Moo Moo Farm](cow-level-run.md) | Phase 20.0–20.6: CASC-/Leichen-Grundlagen, zwei Routenrollen, Setup, Cow-Portal-Rezept, Cow-Hold-Sweep und gemeinsamer Town-Handoff |
-| [Lower-Kurast-Run](lower-kurast-run.md) | Phase 23: Supertruhen am Lagerfeuer ohne Boss, Akara-Schlüssel, Hüttengestelle, Pickit `[gems, lk-superchests]`, gemerkte Lagerfeuer als Kartenanker; Live-Gate bestanden |
+| [Lower-Kurast-Run](lower-kurast-run.md) | Phase 23: Supertruhen am Lagerfeuer ohne Boss, Akara-Schlüssel, Hüttengestelle, Pickit `[gems, lk-superchests]`, Karten-Cache je Seed (Feuer, Supertruhen, Stadt-NPCs, gelernte Reihenfolge); Live-Gate bestanden |
 
 ## Pathing, Routen und Town
 

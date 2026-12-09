@@ -61,7 +61,7 @@ func TestStorageCompactionAdapterKeepsPolicyAndPauseBudget(t *testing.T) {
 	controller := &compactionInput{status: input.Status{Enabled: true}}
 	emitter := &telemetryEmitterMock{}
 	filter := loot.NewFilter(log, lock, pickit)
-	stash, err := loot.NewStashExecutor(log, filter, controller, loot.StashConfig{MaxRetries: 1, VerifyTimeout: 100 * time.Millisecond, CloseTimeout: time.Second, InventoryLeft: 847, InventoryTop: 369, InventoryCellW: 33, InventoryCellH: 33})
+	stash, err := loot.NewStashExecutor(log, filter, controller, loot.StashConfig{MaxRetries: 1, VerifyTimeout: 100 * time.Millisecond, CloseTimeout: time.Second, Geometry: testInventoryGeometry()})
 	if err != nil {
 		t.Fatal(err)
 	}

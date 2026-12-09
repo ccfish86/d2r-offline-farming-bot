@@ -370,6 +370,36 @@ func TestRestartableFailureSkipsPortalReturnWhenAlreadyInAct1Town(t *testing.T) 
 	}
 }
 
+func TestRestartableFailureSkipsPortalReturnWhenAlreadyInForeignTown(t *testing.T) {
+	t.Parallel()
+
+	called := false
+	foreignTown := world.State{
+		Valid: true, Phase: world.GamePhaseInGame, Area: world.LookupArea(world.KurastDocks),
+		Identity: world.GameIdentity{Valid: true, CharacterName: "ws", MapSeed: 466817790},
+	}
+	got, err := restartableFailureResult(context.Background(), "mercenary_died_during_run", foreignTown, func(context.Context) error {
+		called = true
+		return errors.New("must not cast a town portal from a town")
+	})
+	if err != nil || called {
+		t.Fatalf("foreign-town retry recovered through portal return: result=%+v err=%v called=%t", got, err, called)
+	}
+	if got.Disposition != QueueRunRetryCurrent || got.Reason != "mercenary_died_during_run" || got.ExitAuthorization != ExitAuthorizationMemoryGatedCurrentArea {
+		t.Fatalf("foreign-town retry = %+v", got)
+	}
+
+	// Ohne bestätigte Identität bleibt der Retry-Rückweg die einzige Freigabe.
+	unproven := world.State{Valid: true, Phase: world.GamePhaseInGame, Area: world.LookupArea(world.KurastDocks)}
+	unprovenResult, err := restartableFailureResult(context.Background(), "mercenary_died_during_run", unproven, func(context.Context) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if unprovenResult.ExitAuthorization != ExitAuthorizationVerifiedRogueTown {
+		t.Fatalf("unproven foreign-town retry = %+v", unprovenResult)
+	}
+}
+
 func TestBossCombatNoProgressRetriesWhenConfigured(t *testing.T) {
 	t.Parallel()
 

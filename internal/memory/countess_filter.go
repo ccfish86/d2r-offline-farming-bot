@@ -17,6 +17,26 @@ func IsCountessMonsterCandidate(_ uint32, monsterTypeFlag uint8) bool {
 	return monsterTypeFlag == SuperUniqueMonsterFlag
 }
 
+// runtimeTownNPCIDs hält die städtischen NPCs, die die Startpassagen brauchen.
+// Die Cain-Einträge sind die monstats-Zeilen `cain1`…`cain6`: Welche Stadt welche
+// Variante spawnt, ist spielintern, deshalb werden alle Varianten geführt. Ohne
+// `cain3`/`ormus` bleibt `FindNPC` in Kurast Docks leer und die Akt-3-Passage
+// endet sofort mit `town_intake_cain_not_found`.
+var runtimeTownNPCIDs = map[uint32]bool{
+	146: true, // cain1
+	244: true, // cain2
+	245: true, // cain3
+	246: true, // cain4
+	265: true, // cain5
+	520: true, // cain6
+	148: true, // akara
+	150: true, // kashya
+	154: true, // charsi
+	253: true, // hratli
+	254: true, // alkor
+	255: true, // ormus
+}
+
 // IsRuntimeMonsterCandidate reports whether a living unit is required by current run or Town features.
 func IsRuntimeMonsterCandidate(id uint32, monsterTypeFlag uint8) bool {
 	if IsCountessMonsterCandidate(id, monsterTypeFlag) {
@@ -34,11 +54,7 @@ func IsRuntimeMonsterCandidate(id uint32, monsterTypeFlag uint8) bool {
 	if _, ok := runtimePhase20MonsterNPCIDs[id]; ok {
 		return true
 	}
-	switch id {
-	case 148, 150, 154, 265:
-		return true
-	}
-	return false
+	return runtimeTownNPCIDs[id]
 }
 
 func isRuntimePriorityMonsterCandidate(id uint32, monsterTypeFlag uint8) bool {
@@ -51,12 +67,7 @@ func isRuntimePriorityMonsterCandidate(id uint32, monsterTypeFlag uint8) bool {
 	if _, ok := runtimePhase20PriorityNPCIDs[id]; ok {
 		return true
 	}
-	switch id {
-	case 148, 150, 154, 265:
-		return true
-	default:
-		return false
-	}
+	return runtimeTownNPCIDs[id]
 }
 
 // IsPostBossCleanupNPCID reports whether id is a hostile base type that can

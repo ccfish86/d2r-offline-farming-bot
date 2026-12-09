@@ -58,7 +58,7 @@ Der lokale Item-Katalog enthält alle 35 Gem-/Skull-Zeilen aus `misc.txt` mit `1
 
 ### Transfer und Verifikation
 
-Das Inventory-Raster kommt aus `loot.stash.inventory_left/top/cell_width/cell_height`; die Defaults (`left=847`, `top=369`, Zellen `33×33`) gelten für `1280×720` und müssen für `1920×1080` am Client neu kalibriert werden. Pro Kandidat geschieht atomar:
+Das Inventory-Raster kommt aus `loot.stash.inventory_geometry` und ist an exakte Client-Auflösungen gebunden: je `<breite>x<höhe>` ein eigener Eintrag (`left`, `top`, `cell_width`, `cell_height`). Es wird weder skaliert noch aus einer anderen Auflösung abgeleitet. Fehlt der Eintrag für die laufende Client-Größe, endet der Schritt vor der ersten Eingabe fail-closed mit `inventory_geometry_unavailable`; eine Zelle außerhalb des Clients endet mit `inventory_geometry_outside_client`. Die gemessenen Big-Inventory-Mod-Werte sind `1280x720: left=807, top=290, 33×33` und `1920x1080: left=1216, top=440, 49×49`, jeweils mit `inventory_rows: 8`; Vanilla (4 Zeilen) und weitere Auflösungen brauchen eine eigene Kalibrierung am Client. Pro Kandidat geschieht atomar:
 
 1. Maus auf das aus `GridX/GridY` berechnete Zellzentrum bewegen.
 2. `Ctrl down → LMB down/up → Ctrl up`; Cleanup lässt `Ctrl` auch bei Fehlern nicht gedrückt.
