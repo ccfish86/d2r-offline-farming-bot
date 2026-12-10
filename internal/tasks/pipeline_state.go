@@ -202,6 +202,19 @@ type pipelineChestState struct {
 	// bevor er als besucht gilt.
 	anchorBestAt time.Time
 	anchorSettle int
+	// anchorCastFrom/anchorBlocked erkennen einen Anflug, der trotz
+	// gesendeter Teleports nicht vom Fleck kommt (Wand oder Kartenende hinter
+	// dem gekürzten Klickpunkt). Ab [anchorBlockedCasts] solchen Würfen gilt
+	// der Anker als unerreichbar; das Stau-Zeitbudget bleibt gespart.
+	anchorCastFrom    world.Position
+	anchorCastFromSet bool
+	anchorBlocked     int
+	// anchorUnreachable zählt Anker ohne Distanzgewinn in Folge;
+	// anchorSweepClosed sperrt den Anflug-Teil des Sweeps nach
+	// [anchorMaxUnreachable] solchen Ankern. Beide Felder gelten je
+	// chest_sweep-Schritt und werden beim Schritteinstieg zurückgesetzt.
+	anchorUnreachable int
+	anchorSweepClosed bool
 	// anchorOrder hält die in diesem Lauf tatsächlich angelaufene Reihenfolge.
 	// Sie ersetzt die gemerkte Route nur, wenn sie alle Anker abdeckt.
 	anchorOrder []world.Position
@@ -470,6 +483,10 @@ func (c *runPipeline) onStepEnter(step string) {
 	}
 	if step == pipelineStepPlayRoute {
 		c.resetTerminalSafe()
+	}
+	if step == pipelineStepChestSweep {
+		c.chest.anchorUnreachable = 0
+		c.chest.anchorSweepClosed = false
 	}
 }
 

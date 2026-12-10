@@ -801,7 +801,7 @@ func TestRunnerWaitStepTimeout(t *testing.T) {
 	}
 
 	res = r.Tick(context.Background(), townState(), now.Add(10*time.Millisecond))
-	if res.Outcome != RunOutcomeFailed || res.Reason != "timeout" {
+	if res.Outcome != RunOutcomeFailed || res.Reason != string(RunReasonStepTimeout) {
 		t.Fatalf("expected timeout failure, got %+v", res)
 	}
 	if !r.Terminal() {

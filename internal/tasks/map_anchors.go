@@ -25,7 +25,23 @@ const (
 	// anchorStallTimeout begrenzt einen Anflug ohne Distanzgewinn. Zeit statt
 	// Tickzahl, weil Teleport-Cooldown und blockierte Kacheln einzelne Ticks
 	// ohne Bewegung erzeugen. Danach gilt der Anker als unerreichbar.
-	anchorStallTimeout = 10 * time.Second
+	anchorStallTimeout = 6 * time.Second
+	// anchorBlockedCasts beendet einen Anflug, sobald so viele Teleports in
+	// Folge gesendet wurden, ohne den Charakter zu bewegen. Ein Ziel außerhalb
+	// des Sichtbereichs kürzt die Projektion auf den Fensterrand; liegt dort
+	// eine Wand oder das Kartenende, wiederholt der Sweep denselben Schuss ohne
+	// Fortschritt. Ein gesendeter Teleport bewegt den Charakter sofort, deshalb
+	// ist ausbleibende Bewegung ein eindeutiges Scheitern — das Stau-Zeitbudget
+	// muss dafür nicht abgewartet werden.
+	anchorBlockedCasts = 4
+	// anchorBlockedMoveTiles ist der Mindestfortschritt, den ein gesendeter
+	// Teleport für einen erfolgreichen Sprung bringen muss.
+	anchorBlockedMoveTiles float64 = 1
+	// anchorMaxUnreachable beendet den Anflug-Teil des Sweeps nach so vielen
+	// aufeinanderfolgenden unerreichbaren Ankern. Ohne diese Grenze verbraucht
+	// jeder weitere Anker sein eigenes Stau-Budget, bis das Zeitlimit des
+	// gesamten Schritts (`runs.step_timeout_ms`) den Lauf abbricht.
+	anchorMaxUnreachable = 2
 )
 
 // observedAnchors returns the positions of currently loaded camp fires and
@@ -71,7 +87,7 @@ func campFireAnchors(state world.State, anchors MapAnchors) []world.Position {
 			fires = append(fires, remembered.Position)
 		}
 	}
-	return fires
+	return withoutBlockedAnchors(fires, anchors.Blocked(state))
 }
 
 // positionInSet reports whether position lies within [anchorDedupTiles] of any
@@ -86,6 +102,22 @@ func positionInSet(position world.Position, set []world.Position) bool {
 	return false
 }
 
+// withoutBlockedAnchors entfernt Kacheln, die der Sweep im Flug nicht erreicht.
+// Die Sperre kommt aus dem Cache und überdauert den Lauf: Ohne sie würde jeder
+// Lauf dieselbe Wand erneut anfliegen, sobald die Truhe sichtbar wird.
+func withoutBlockedAnchors(candidates, blocked []world.Position) []world.Position {
+	if len(blocked) == 0 {
+		return candidates
+	}
+	kept := make([]world.Position, 0, len(candidates))
+	for _, candidate := range candidates {
+		if !positionInSet(candidate, blocked) {
+			kept = append(kept, candidate)
+		}
+	}
+	return kept
+}
+
 // mapAnchorCandidates merges live observations with remembered positions. Live
 // observations win: the engine only loads units in active rooms, so a live
 // position is more precise than the cached one written on an earlier trip.
@@ -94,8 +126,12 @@ func mapAnchorCandidates(state world.State, anchors MapAnchors) []world.Position
 	if anchors == nil {
 		return candidates
 	}
+	blocked := anchors.Blocked(state)
 	for _, remembered := range anchors.Anchors(state) {
 		if remembered.Kind != MapAnchorCampFire && remembered.Kind != MapAnchorSuperChest {
+			continue
+		}
+		if positionInSet(remembered.Position, blocked) {
 			continue
 		}
 		duplicate := false
@@ -109,7 +145,7 @@ func mapAnchorCandidates(state world.State, anchors MapAnchors) []world.Position
 			candidates = append(candidates, remembered.Position)
 		}
 	}
-	return candidates
+	return withoutBlockedAnchors(candidates, blocked)
 }
 
 // anchorKey identifies an anchor by its tile bucket. The unit ID changes with
@@ -240,10 +276,18 @@ func (c *runPipeline) tickAnchorTravel(deps pipelineTravelDeps, w world.State, n
 // camp therefore always gets scanned before the sweep moves on. A target
 // without distance gain for [anchorStallTimeout] counts as unreachable and is
 // marked visited, so a wall or the map edge cannot hold the sweep forever.
+// Ebenso endet ein Anflug nach [anchorBlockedCasts] gesendeten Teleports ohne
+// Bewegung: Der Charakter bleibt dann nicht wegen des Takts stehen, sondern weil
+// der Klickpunkt hinter einer Wand oder dem Kartenende liegt.
+// Nach [anchorMaxUnreachable] solchen Ankern in Folge beendet der Sweep seinen
+// Anflug-Teil ganz ([pipelineChestState.anchorSweepClosed]).
 // Beide Zweige halten den Schritt am Leben; erst ohne unbesuchten Anker
 // meldet die Funktion false und der Sweep darf abschließen.
 func (c *runPipeline) tickAnchorRelocate(deps pipelineChestDeps, w world.State, now time.Time) (stepResult, bool) {
 	if deps.Combat == nil {
+		return stepResult{}, false
+	}
+	if c.chest.anchorSweepClosed {
 		return stepResult{}, false
 	}
 	if deps.Anchors != nil {
@@ -261,6 +305,8 @@ func (c *runPipeline) tickAnchorRelocate(deps pipelineChestDeps, w world.State, 
 		c.chest.anchorBestDistance = distance
 		c.chest.anchorBestAt = now
 		c.chest.anchorSettle = 0
+		c.chest.anchorBlocked = 0
+		c.chest.anchorCastFromSet = false
 	}
 	if distance <= anchorArrivalTiles {
 		if c.chest.anchorSettle < anchorSettleTicks {
@@ -275,6 +321,9 @@ func (c *runPipeline) tickAnchorRelocate(deps pipelineChestDeps, w world.State, 
 		c.chest.anchorTarget = world.Position{}
 		c.chest.anchorTargetSet = false
 		c.chest.anchorSettle = 0
+		c.chest.anchorBlocked = 0
+		c.chest.anchorCastFromSet = false
+		c.chest.anchorUnreachable = 0
 		return stepResult{}, true
 	}
 	if distance < c.chest.anchorBestDistance-1 {
@@ -282,14 +331,49 @@ func (c *runPipeline) tickAnchorRelocate(deps pipelineChestDeps, w world.State, 
 		c.chest.anchorBestAt = now
 	}
 	if !c.chest.anchorBestAt.IsZero() && now.Sub(c.chest.anchorBestAt) > anchorStallTimeout {
-		c.markAnchorVisited(target)
-		c.chest.anchorTarget = world.Position{}
-		c.chest.anchorTargetSet = false
-		c.chest.anchorSettle = 0
+		return c.abandonAnchorTarget(deps, w, target)
+	}
+	sent, err := deps.Combat.TeleportToward(now, w.Player, target, anchorStopTiles)
+	if err != nil {
+		return stepResult{failed: true, reason: "map_anchor_teleport_failed"}, true
+	}
+	if !sent {
 		return stepResult{}, true
 	}
-	if _, err := deps.Combat.TeleportToward(now, w.Player, target, anchorStopTiles); err != nil {
-		return stepResult{failed: true, reason: "map_anchor_teleport_failed"}, true
+	if c.chest.anchorCastFromSet && world.Distance(w.Player.Position, c.chest.anchorCastFrom) <= anchorBlockedMoveTiles {
+		c.chest.anchorBlocked++
+	} else {
+		c.chest.anchorBlocked = 0
+	}
+	c.chest.anchorCastFrom = w.Player.Position
+	c.chest.anchorCastFromSet = true
+	if c.chest.anchorBlocked >= anchorBlockedCasts {
+		return c.abandonAnchorTarget(deps, w, target)
+	}
+	return stepResult{}, true
+}
+
+// abandonAnchorTarget verbucht einen Anker ohne Fortschritt als unerreichbar und
+// meldet die Kachel dem Karten-Cache. Dort bleibt sie gesperrt, damit weder die
+// nächste Fahrt noch ein späteres Sichtbarwerden der Truhe den Anflug
+// wiederholt. Nach [anchorMaxUnreachable] solchen Ankern in Folge beendet der
+// Sweep seinen Anflug-Teil: Weitere Anker wären voraussichtlich ebenso
+// unerreichbar und würden nur das Zeitlimit des Schritts aufbrauchen. Nicht
+// geöffnete Supertruhen bleiben als offene Anker für die nächste Fahrt erhalten.
+func (c *runPipeline) abandonAnchorTarget(deps pipelineChestDeps, w world.State, target world.Position) (stepResult, bool) {
+	c.markAnchorVisited(target)
+	if deps.Anchors != nil {
+		deps.Anchors.MarkBlocked(w, target)
+	}
+	c.chest.anchorTarget = world.Position{}
+	c.chest.anchorTargetSet = false
+	c.chest.anchorSettle = 0
+	c.chest.anchorBlocked = 0
+	c.chest.anchorCastFromSet = false
+	c.chest.anchorUnreachable++
+	if c.chest.anchorUnreachable >= anchorMaxUnreachable {
+		c.chest.anchorSweepClosed = true
+		return stepResult{}, false
 	}
 	return stepResult{}, true
 }

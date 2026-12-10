@@ -136,6 +136,8 @@ Telekinese (`Telekinesis`, Skill-ID 43) ist kein Start-Gate: Der Truhen-Adapter 
 
 Derselbe Adapter (`app.remoteTelekinesis`) hängt seit der Wegpunkt-Erweiterung auch an `pathing.WaypointActions` (`SetCaster`). Liegt der Stadt-Wegpunkt jenseits von `pathing.waypoint.max_click_distance`, aber innerhalb von `pathing.chest.telekinesis_distance_tiles`, bestätigt der Executor erst den Hover und triggert das Menü dann per Rechtsklick-Skill statt hinzulaufen. Solange die Skill-Auswahl noch läuft, bleibt der Hover bestehen und es wird kein Klick gesendet; der erste fehlgeschlagene Cast lässt den Executor einmalig auf Hinlaufen plus Hover-Linksklick zurückfallen (Feld `casterMissed`, von `Reset()` gelöscht).
 
+Bleibt der Anlauf zum Stadt-Wegpunkt hängen — etwa am Beckenrand der Kurast-Docks, wo Force Move wiederholt auf dieselbe unpassierbare Stelle zeigt —, endet der Schritt nicht mehr sofort mit `too_far`: Der Executor tippt einmalig das sichtbare Wegpunkt-Objekt ohne Distanz-Gate an (Felder `farClickTried`/`farClickAt`). Ein Objektklick lässt den Charakter zum Wegpunkt laufen und ihn ansprechen; die anschließenden Ticks warten über `town_walk.settle_timeout_ms` auf stabile Memory-Positionen und öffnen das Menü danach im normalen Hover-Gate. Erst wenn der Klick den Charakter nachweislich nicht in Klick-Reichweite bringt (`town waypoint walk-to-object click did not arrive`), bleibt `too_far` der Abschluss.
+
 ## Operator / CLI
 
 ```powershell

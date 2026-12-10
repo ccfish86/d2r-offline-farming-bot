@@ -433,7 +433,7 @@ func (c *runPipeline) timeoutReason(step string) string {
 	if step == pipelineStepWaitOriginTown {
 		return string(RunReasonTownPortalDestinationTimeout)
 	}
-	return "timeout"
+	return string(RunReasonStepTimeout)
 }
 
 func (c *runPipeline) allowsNonInputTick(step string) bool {

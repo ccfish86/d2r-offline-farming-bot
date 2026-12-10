@@ -3,6 +3,7 @@ package loot
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -42,6 +43,44 @@ func TestValuableStatsAreWellFormed(t *testing.T) {
 				t.Fatalf("%s: itemstatcost-ID %d ohne Zeilenschlüssel", entry.Key, id.ID)
 			}
 		}
+	}
+}
+
+// TestStatFixedPointShiftMatchesItemStatCost belegt die Festkomma-Tabelle gegen
+// den lokalen CASC-Extrakt: Jede Zeile mit `ValShift > 0` muss exakt mit
+// demselben Schiebewert in [statFixedPointShift] stehen. Ohne Extrakt bleibt
+// der Test aus, damit die Tabelle nicht heimlich aus fremden Quellen wächst.
+func TestStatFixedPointShiftMatchesItemStatCost(t *testing.T) {
+	const valShiftColumn = 17
+	path := filepath.Join("..", "..", ".tmp", "d2r-excel", "itemstatcost.txt")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Skipf("itemstatcost-Extrakt fehlt (%v)", err)
+	}
+	want := map[uint16]uint8{}
+	for index, line := range strings.Split(string(raw), "\n") {
+		if index == 0 {
+			continue
+		}
+		columns := strings.Split(strings.TrimRight(line, "\r"), "\t")
+		if len(columns) <= valShiftColumn {
+			continue
+		}
+		id, convErr := strconv.ParseUint(strings.TrimSpace(columns[1]), 10, 16)
+		if convErr != nil {
+			continue
+		}
+		shift, shiftErr := strconv.ParseUint(strings.TrimSpace(columns[valShiftColumn]), 10, 8)
+		if shiftErr != nil || shift == 0 {
+			continue
+		}
+		want[uint16(id)] = uint8(shift)
+	}
+	if len(want) == 0 {
+		t.Fatal("Extrakt enthält keine Zeile mit ValShift > 0")
+	}
+	if !reflect.DeepEqual(want, statFixedPointShift) {
+		t.Fatalf("statFixedPointShift = %v, Extrakt verlangt %v", statFixedPointShift, want)
 	}
 }
 

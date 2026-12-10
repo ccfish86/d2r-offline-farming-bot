@@ -150,7 +150,7 @@ func (c *cowPipeline) timeoutReason(step string) string {
 	case cowStepCastReturnTP, cowStepEnterReturnTP, cowStepWaitRogue:
 		return "cow_return_portal_failed"
 	default:
-		return "timeout"
+		return string(RunReasonStepTimeout)
 	}
 }
 

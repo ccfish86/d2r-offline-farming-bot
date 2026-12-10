@@ -135,6 +135,23 @@ describe("semantische Presenter", () => {
     expect(presentHistoryReason("cow_leg_pickup_failed", i18n.t)).toBe("Wirt's Leg could not be picked up safely. The session saves, exits the game, and retries the same route.");
   });
 
+  it("meldet Fehlergründe ohne internen Code an den Operator", async () => {
+    const codes = [
+      "step_timeout", "town_intake_timeout", "time_budget_exhausted", "no_progress_budget_exhausted",
+      "action_budget_exhausted", "map_anchors_missing", "map_anchor_teleport_failed", "chest_approach_failed",
+      "loot_pickup_failed", "invalid_world", "not_in_game", "profile_run_strategy_unavailable",
+    ];
+    for (const code of codes) {
+      expect(presentProblem({ code }, i18n.t)).not.toContain(code);
+      expect(presentHistoryReason(code, i18n.t)).not.toContain(code);
+    }
+    // Unbekannte Codes bleiben Diagnose-Inhalt im Verlauf; der Banner bleibt verständlich.
+    expect(presentProblem({ code: "future_reason" }, i18n.t)).toBe("Unerwarteter Fehler. Details stehen im Verlauf.");
+    expect(presentHistoryReason("future_reason", i18n.t)).toBe("Reason-Code: future_reason");
+    await changeAppLanguage("en");
+    expect(presentProblem({ code: "future_reason" }, i18n.t)).toBe("Unexpected error. Details are in the history.");
+  });
+
   it("übersetzt Difficulty, Run, Klasse und eingebautes Profil", async () => {
     expect([presentClassName("sorceress", i18n.t), presentProfileName("sorceress_blizzard", "Blizzard", i18n.t)]).toEqual(["Zauberin", "Blizzard-Zauberin"]);
     expect(presentProfileName("sorceress_nova", "Nova", i18n.t)).toBe("Blitz-Nova-Zauberin");

@@ -55,7 +55,7 @@ func TestWaypointActionsTickTownWaypointFailures(t *testing.T) {
 		}
 	})
 
-	t.Run("too far walks then fails stuck", func(t *testing.T) {
+	t.Run("too far walks, clicks the object, then fails when it does not arrive", func(t *testing.T) {
 		in := newMockInput()
 		cfg := DefaultConfig()
 		cfg.Waypoint.MaxClickDistance = 1
@@ -67,10 +67,27 @@ func TestWaypointActionsTickTownWaypointFailures(t *testing.T) {
 		if res.Status != WaypointActionPending || len(in.moves) != 1 || len(in.keys) != 1 {
 			t.Fatalf("approach tick = %+v moves=%v keys=%v, want one force move", res, in.moves, in.keys)
 		}
+
+		// Der Anlauf steht: statt sofort aufzugeben, tippt der Bot das Objekt an.
 		st.At = st.At.Add(3500 * time.Millisecond)
 		res = actions.TickTownWaypoint(context.Background(), st)
+		if res.Status != WaypointActionPending || !actions.farClickTried || len(in.keys) != 1 {
+			t.Fatalf("stuck tick = %+v farClick=%v keys=%v, want a hover search on the object", res, actions.farClickTried, in.keys)
+		}
+
+		st.Hover = world.HoverInfo{IsHovered: true, UnitType: world.HoverUnitTypeObject, UnitID: 7}
+		st.At = st.At.Add(50 * time.Millisecond)
+		res = actions.TickTownWaypoint(context.Background(), st)
+		if res.Status != WaypointActionPending || actions.farClickAt.IsZero() || len(in.clicks) != 1 {
+			t.Fatalf("far click tick = %+v clicks=%v, want one object click while walking", res, in.clicks)
+		}
+
+		// Der Klick bewegte den Charakter nicht: Erst nach dem neuen Stillstand
+		// ist der Wegpunkt unerreichbar.
+		st.At = st.At.Add(cfg.TownWalk.SettleTimeout + time.Second)
+		res = actions.TickTownWaypoint(context.Background(), st)
 		if res.Status != WaypointActionTooFar || !res.Done {
-			t.Fatalf("stuck tick = %+v, want too_far", res)
+			t.Fatalf("unreached tick = %+v, want too_far", res)
 		}
 	})
 
@@ -173,6 +190,58 @@ func TestWaypointActionsWalksIntoClickRangeBeforeClicking(t *testing.T) {
 	res = actions.TickTownWaypoint(context.Background(), st)
 	if res.Status != WaypointActionClicked || !res.Done || len(in.clicks) != 1 {
 		t.Fatalf("click tick = %+v clicks=%v, want clicked", res, in.clicks)
+	}
+}
+
+// Bleibt der Anlauf vor dem Wegpunkt an Wasser oder einer Kante stehen, klickt
+// der Bot das sichtbare Objekt an, läuft mit dem Charakter hin und öffnet den
+// Wegpunkt danach aus Klick-Reichweite — statt den Lauf mit too_far zu beenden.
+func TestWaypointActionsWalksInAfterStuckApproachByClickingTheObject(t *testing.T) {
+	in := newMockInput()
+	actions := NewWaypointActions(config.NewLogger("error"), in, DefaultConfig())
+	st := waypointState()
+	st.At = time.Unix(100, 0)
+	// Versatz wie an den Kurast-Docks: 21 Kacheln schräg oberhalb. Der
+	// schräge Versatz hält die Projektion im klickbaren Bildbereich; gerade
+	// nach Osten läge der Anker unter der 0.74-Höhenlinie.
+	st.Objects[0].Position = world.Position{X: 119, Y: 91}
+
+	// 21 Kacheln: außerhalb des Gates, Anlauf mit Force Move.
+	res := actions.TickTownWaypoint(context.Background(), st)
+	if res.Status != WaypointActionPending || len(in.keys) != 1 {
+		t.Fatalf("approach tick = %+v keys=%v, want one force move", res, in.keys)
+	}
+
+	// Der Anlauf steht: Objektklick ersetzt den Abbruch.
+	st.At = st.At.Add(DefaultConfig().TownWalk.StuckTimeout + 100*time.Millisecond)
+	res = actions.TickTownWaypoint(context.Background(), st)
+	if res.Status != WaypointActionPending || !actions.farClickTried {
+		t.Fatalf("stuck tick = %+v farClick=%v, want an object click", res, actions.farClickTried)
+	}
+	st.Hover = world.HoverInfo{IsHovered: true, UnitType: world.HoverUnitTypeObject, UnitID: 7}
+	res = actions.TickTownWaypoint(context.Background(), st)
+	if res.Status != WaypointActionPending || len(in.clicks) != 1 {
+		t.Fatalf("far click tick = %+v clicks=%v, want one object click", res, in.clicks)
+	}
+
+	// Der Charakter läuft zum Wegpunkt und steht danach in Klick-Reichweite.
+	st.Player.Position = world.Position{X: 108, Y: 96}
+	st.Hover = world.HoverInfo{}
+	st.At = st.At.Add(2 * time.Second)
+	res = actions.TickTownWaypoint(context.Background(), st)
+	if res.Status != WaypointActionPending || len(in.clicks) != 1 {
+		t.Fatalf("walk-in tick = %+v clicks=%v, want pending while walking", res, in.clicks)
+	}
+
+	st.At = st.At.Add(DefaultConfig().TownWalk.SettleTimeout)
+	res = actions.TickTownWaypoint(context.Background(), st)
+	if res.Status != WaypointActionPending || len(in.moves) == 0 {
+		t.Fatalf("aim tick = %+v, want a hover probe", res)
+	}
+	st.Hover = world.HoverInfo{IsHovered: true, UnitType: world.HoverUnitTypeObject, UnitID: 7}
+	res = actions.TickTownWaypoint(context.Background(), st)
+	if res.Status != WaypointActionClicked || !res.Done {
+		t.Fatalf("click tick = %+v, want clicked", res)
 	}
 }
 

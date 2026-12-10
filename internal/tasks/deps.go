@@ -80,6 +80,13 @@ type MapAnchors interface {
 	// LearnTour übernimmt die in diesem Lauf gelaufene Reihenfolge, wenn sie
 	// alle gemerkten Anker abdeckt und günstiger ist als die gespeicherte.
 	LearnTour(state world.State, order []world.Position)
+	// Blocked liefert Truhenkacheln, die der Sweep im Flug nicht erreicht. Sie
+	// bleiben außerhalb der Sweep-Ziele, auch wenn die Truhe beim Laden des
+	// Raums wieder sichtbar wird.
+	Blocked(state world.State) []world.Position
+	// MarkBlocked merkt eine Truhenkachel als im Flug unerreichbar. Die Sperre
+	// überlebt den Lauf, damit kein weiterer Lauf dieselbe Wand anfliegt.
+	MarkBlocked(state world.State, position world.Position)
 }
 
 // ChestOperateActions is the hover-confirmed object click used by chest_sweep.

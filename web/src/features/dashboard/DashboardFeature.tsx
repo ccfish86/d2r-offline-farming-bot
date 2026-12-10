@@ -39,6 +39,8 @@ interface Props {
   commandPending: boolean;
   hotkeys: { pause: string; stopAfterRun: string; emergencyStop: string };
   startFailureText: string;
+  /** True wenn `startFailureText` das Ende eines laufenden Runs meldet. */
+  runAborted: boolean;
   queueWarning: string;
   inputNotReady: boolean;
   routeWorkflowBusy: boolean;
@@ -55,7 +57,7 @@ export function DashboardFeature(props: Props) {
   const {
     status, catalog, connection, error, selectionError, character, confirmedDifficultyLabel,
     appDifficultyLabel, selectionNeedsApply, needsFirstRoute, liveLocked, compatibilityState, selectionRuns,
-    configuredQueue, queueStartLocked, selectionApplyLocked, applying, commandPending, startFailureText,
+    configuredQueue, queueStartLocked, selectionApplyLocked, applying, commandPending, startFailureText, runAborted,
     queueWarning, inputNotReady, routeWorkflowBusy, hotkeys, onOpenRoutes, onRefresh,
     onApplySelection, onStartQueue, onResumeQueue,
   } = props;
@@ -92,22 +94,22 @@ export function DashboardFeature(props: Props) {
     {viewedFarmReadyBlocked && <StateMessage kind="error" title={t("dashboard.setup.characterNotFarmReady")}>{(viewedCatalogEntry.farm_ready_reasons ?? []).map((reason) => farmReadyReasonText(reason, t)).join(" ") || t("dashboard.setup.bindingsOrInventoryMissing")} <a href="#settings">{t("dashboard.setup.openCharacterSettings")}</a>{status && <Button variant="secondary" onClick={() => setSetupCharacter(viewedCatalogEntry.name)}>{t("dashboard.setup.configureCharacter")}</Button>}</StateMessage>}
     {setupCharacter && status && catalog && <CharacterSetupWizard character={setupCharacter} catalog={catalog} status={status} mode="dashboard" onChanged={onRefresh} />}
 
-    {startFailureText && <StateMessage kind="error" title={t("dashboard.setup.farmingStartFailed")}>{startFailureText}</StateMessage>}
+    {startFailureText && <StateMessage kind="error" title={t(runAborted ? "dashboard.setup.runInterrupted" : "dashboard.setup.farmingStartFailed")}>{startFailureText}</StateMessage>}
     {queueWarning && <StateMessage kind="error" title={t("dashboard.setup.queueNotice")}>{queueWarning}</StateMessage>}
     {inputNotReady && !startFailureText && <StateMessage kind="error" title={t("dashboard.setup.inputNotReady")}>{t("dashboard.setup.inputNotReadyDetail")}</StateMessage>}
     {routeWorkflowBusy && <StateMessage kind="error" title={t("dashboard.setup.routeWorkflowActive")}>{t("dashboard.setup.routeWorkflowActiveDetail")}</StateMessage>}
 
     <DashboardStats refreshKey={props.historyRefreshKey} character={character} difficulty={props.difficulty} runNames={Object.fromEntries((catalog?.runs ?? selectionRuns ?? []).map((run) => [run.run_id, dashboardRunName(run.run_id, t)]))} farming={<FarmingPanel
-        status={status}
-        character={character}
-        difficulty={props.difficulty}
-        queue={configuredQueue}
-        runs={selectionRuns}
-        expectedClass={viewedCatalogEntry?.expected_class}
-        startLocked={queueStartLocked}
-        commandPending={commandPending}
-        onStart={onStartQueue}
-      />} />
+      status={status}
+      character={character}
+      difficulty={props.difficulty}
+      queue={configuredQueue}
+      runs={selectionRuns}
+      expectedClass={viewedCatalogEntry?.expected_class}
+      startLocked={queueStartLocked}
+      commandPending={commandPending}
+      onStart={onStartQueue}
+    />} />
   </div>;
 }
 

@@ -135,6 +135,45 @@ func TestPickitQualityFlagsAndStats(t *testing.T) {
 	}
 }
 
+// TestPickitStatRulesDecodeFixedPointVitals deckt die 8.8-Festkomma-Zeilen
+// aus itemstatcost ab: Der Stat-Listenwert ist der 256-fache Anzeigewert, eine
+// Regel vergleicht aber den Anzeigewert. Vor der Korrektur traf
+// `[stat:7] >= 20` jeden kleinen Zauber mit mindestens 1 Leben.
+func TestPickitStatRulesDecodeFixedPointVitals(t *testing.T) {
+	p := loadPickitFromTestFile(t, "[stat:7] >= 20")
+	for _, tc := range []struct {
+		name string
+		raw  int32
+		want bool
+	}{
+		{name: "12 life stays below the threshold", raw: 12 << 8, want: false},
+		{name: "19 life stays below the threshold", raw: 19 << 8, want: false},
+		{name: "20 life reaches the threshold", raw: 20 << 8, want: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			item := world.Item{Identified: true, Stats: []world.ItemStat{{ID: 7, Value: tc.raw}}}
+			if got := p.Evaluate(item).Matched; got != tc.want {
+				t.Fatalf("Evaluate(raw %d) matched = %v, want %v", tc.raw, got, tc.want)
+			}
+		})
+	}
+
+	// Unverschobene Zeilen bleiben unveraendert: Resistenzen und MF liegen
+	// ohne ValShift in der Stat-Liste.
+	unscaled := loadPickitFromTestFile(t, "[stat:39] >= 10")
+	if !unscaled.Evaluate(world.Item{Identified: true, Stats: []world.ItemStat{{ID: 39, Value: 10}}}).Matched {
+		t.Fatal("fireresist 10 must satisfy >= 10")
+	}
+	if unscaled.Evaluate(world.Item{Identified: true, Stats: []world.ItemStat{{ID: 39, Value: 9}}}).Matched {
+		t.Fatal("fireresist 9 must not satisfy >= 10")
+	}
+	// Ein Malus bleibt negativ und wird nicht zum Treffer.
+	negative := loadPickitFromTestFile(t, "[stat:7] >= 20")
+	if negative.Evaluate(world.Item{Identified: true, Stats: []world.ItemStat{{ID: 7, Value: -5120}}}).Matched {
+		t.Fatal("negative raw life must not satisfy >= 20")
+	}
+}
+
 func TestPickitStatRulesRequireIdentification(t *testing.T) {
 	p := loadPickitFromTestFile(t, "[stat:39] >= 30")
 	item := world.Item{Identified: false, Stats: []world.ItemStat{{ID: 39, Value: 40}}}

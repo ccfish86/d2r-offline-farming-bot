@@ -478,12 +478,36 @@ func (e compareExpr) eval(item world.Item) bool {
 			return false
 		}
 		for _, stat := range item.Stats {
-			if stat.ID == e.field.statID && compareInt(int(stat.Value), e.op, e.lit.num) {
+			if stat.ID == e.field.statID && compareInt(pickitStatValue(stat), e.op, e.lit.num) {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+// statFixedPointShift enthält die itemstatcost-Zeilen, deren Wert in der
+// Stat-Liste als 8.8-Festkommazahl liegt (`ValShift = 8` in
+// `.tmp/d2r-excel/itemstatcost.txt`, Katalogstand D2R `3.2.92777`). Alle
+// übrigen Zeilen werden unverschoben verglichen. Die Tabelle wird von
+// TestStatFixedPointShiftMatchesItemStatCost gegen den lokalen Extrakt
+// belegt, damit keine ID aus fremden Quellen in den Vergleich gelangt.
+var statFixedPointShift = map[uint16]uint8{
+	6: 8, 7: 8, 8: 8, 9: 8, 10: 8, 11: 8, 216: 8, 217: 8,
+}
+
+// pickitStatValue liefert den vergleichbaren Anzeigewert eines Item-Stats.
+// Ohne diese Korrektur verglich eine Regel den 256-fachen Wert: `[stat:7] >= 20`
+// traf damit jeden kleinen Zauber mit mindestens 1 Leben, statt erst ab 20.
+// Negative Rohwerte bleiben unverändert, damit ein Malus nicht als Treffer
+// durchgeht. Dieselbe Skalierung wendet `internal/memory` für die
+// Spieler-Vitals an (`scaleVitalStat`).
+func pickitStatValue(stat world.ItemStat) int {
+	shift, shifted := statFixedPointShift[stat.ID]
+	if !shifted || stat.Value <= 0 {
+		return int(stat.Value)
+	}
+	return int(stat.Value >> shift)
 }
 
 func formatPickitExpr(expr pickitExpr, parentPrecedence int) string {

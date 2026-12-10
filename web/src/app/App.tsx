@@ -427,9 +427,13 @@ function CoreApp() {
       const run = (selectionRuns ?? []).find((entry) => entry.run_id === runID);
       return !!run && isRunStartable(run.status);
     });
-  const startFailureText = queueError || (status?.state === "stopped_error" && status.last_error && status.last_error.code !== "runtime_read_failed"
+  const runAbortText = status?.state === "stopped_error" && status.last_error && status.last_error.code !== "runtime_read_failed"
     ? presentProblem(status.last_error, t)
-    : "");
+    : "";
+  // Ein Startfehler betrifft die Queue; eine Meldung aus `last_error` ist das
+  // Ende eines bereits laufenden Runs und darf nicht als Startfehler gelten.
+  const startFailureText = queueError || runAbortText;
+  const runAborted = !queueError && runAbortText !== "";
   const queueStartLocked = !status || !catalog || !editableStates.has(status.state) || commandPending || liveLocked
     || farmReadyBlocked || inputNotReady || routeWorkflowBusy || !queueEntriesStartable || selectionRuns === null || draftDiffers;
   const effectiveSelectionLocked = selectionLocked || liveLocked || inputNotReady;
@@ -519,6 +523,7 @@ function CoreApp() {
               emergencyStop: operatorSettings?.input.emergency_stop_hotkey ?? "F11",
             }}
             startFailureText={startFailureText}
+            runAborted={runAborted}
             queueWarning={queueWarning}
             inputNotReady={inputNotReady}
             routeWorkflowBusy={routeWorkflowBusy}

@@ -16,6 +16,9 @@ type fakeMapAnchors struct {
 	// observed bildet den Store nach: Was in diesem Tick sichtbar ist, landet
 	// beim Lernen im gemerkten Satz.
 	observed []MapAnchor
+	// blocked bildet die Sperrliste des Stores nach: Anker, die der Sweep im
+	// Flug nicht erreicht und deshalb nicht mehr anfliegt.
+	blocked []world.Position
 }
 
 func (f *fakeMapAnchors) Anchors(world.State) []MapAnchor {
@@ -34,6 +37,14 @@ func (f *fakeMapAnchors) LearnAnchors(world.State) {
 
 func (f *fakeMapAnchors) LearnTour(_ world.State, order []world.Position) {
 	f.tours = append(f.tours, append([]world.Position(nil), order...))
+}
+
+func (f *fakeMapAnchors) Blocked(world.State) []world.Position {
+	return append([]world.Position(nil), f.blocked...)
+}
+
+func (f *fakeMapAnchors) MarkBlocked(_ world.State, position world.Position) {
+	f.blocked = append(f.blocked, position)
 }
 
 func anchorRun(t *testing.T) *runPipeline {
@@ -75,6 +86,38 @@ func TestMapAnchorCandidatesMergeLiveAndRememberedAnchors(t *testing.T) {
 	}
 	if got[1] != (world.Position{X: 5400, Y: 3000}) {
 		t.Fatalf("sweep anchor = %+v, want the remembered super chest", got[1])
+	}
+}
+
+func TestMapAnchorCandidatesSkipBlockedChests(t *testing.T) {
+	chest := world.Position{X: 5400, Y: 3000}
+	state := anchorState(world.Position{X: 5000, Y: 3000}, superChestAt(901, chest))
+	anchors := &fakeMapAnchors{
+		anchors: []MapAnchor{{Kind: MapAnchorSuperChest, ObjectID: world.JungleChest2ID, Position: chest}},
+		blocked: []world.Position{chest},
+	}
+
+	if got := mapAnchorCandidates(state, anchors); len(got) != 0 {
+		t.Fatalf("candidates = %v, want none for a blocked chest", got)
+	}
+}
+
+func TestAnchorRelocateBlocksUnreachableAnchorInCache(t *testing.T) {
+	pipeline := anchorRun(t)
+	far := world.Position{X: 5600, Y: 3000}
+	player := world.Position{X: 5000, Y: 3000}
+	anchors := &fakeMapAnchors{anchors: []MapAnchor{
+		{Kind: MapAnchorSuperChest, ObjectID: world.JungleChest2ID, Position: far},
+	}}
+	combat := &mockCombatActions{}
+	now := time.Now()
+	// Der Charakter bleibt stehen: Jeder gesendete Teleport trifft dieselbe Wand.
+	for cast := 0; cast <= anchorBlockedCasts; cast++ {
+		now = now.Add(250 * time.Millisecond)
+		pipeline.tickAnchorRelocate(pipelineChestDeps{Combat: combat, Anchors: anchors}, anchorState(player), now)
+	}
+	if !positionInSet(far, anchors.blocked) {
+		t.Fatalf("blocked anchors = %v, want the unreachable target", anchors.blocked)
 	}
 }
 
@@ -258,6 +301,43 @@ func TestAnchorRelocateAbandonsUnreachableAnchor(t *testing.T) {
 	}
 }
 
+// Ein gesendeter Teleport bewegt den Charakter sofort. Bleibt die Bewegung aus,
+// liegt hinter dem gekürzten Klickpunkt eine Wand oder das Kartenende; der
+// Sweep darf dafür nicht das Stau-Zeitbudget abwarten, sonst kostet jeder
+// unerreichbare Anker sechs Sekunden stehender Klicks.
+func TestAnchorRelocateGivesUpAfterTeleportsWithoutMovement(t *testing.T) {
+	pipeline := anchorRun(t)
+	far := world.Position{X: 5600, Y: 3000}
+	player := world.Position{X: 5000, Y: 3000}
+	combat := &mockCombatActions{}
+	start := time.Now()
+	now := start
+
+	// Springende Anflüge: Jeder Wurf bringt Distanz, der Anker bleibt Ziel.
+	for cast := 0; cast < anchorBlockedCasts; cast++ {
+		player.X += 10
+		now = now.Add(250 * time.Millisecond)
+		if _, moved := pipeline.tickAnchorRelocate(pipelineChestDeps{Combat: combat}, anchorState(player, campFireAt(900, far)), now); !moved {
+			t.Fatal("a moving approach must keep the sweep alive")
+		}
+	}
+	if pipeline.chest.anchorVisited[anchorKey(far)] {
+		t.Fatalf("visited = %v, want the approaching anchor kept", pipeline.chest.anchorVisited)
+	}
+
+	// Stehender Charakter: Derselbe Schuss wiederholt sich ohne Fortschritt.
+	for cast := 0; cast < anchorBlockedCasts+1; cast++ {
+		now = now.Add(250 * time.Millisecond)
+		pipeline.tickAnchorRelocate(pipelineChestDeps{Combat: combat}, anchorState(player, campFireAt(900, far)), now)
+	}
+	if !pipeline.chest.anchorVisited[anchorKey(far)] {
+		t.Fatalf("visited = %v, want the anchor abandoned", pipeline.chest.anchorVisited)
+	}
+	if elapsed := now.Sub(start); elapsed >= anchorStallTimeout {
+		t.Fatalf("elapsed = %v, want the cast budget to end the approach before the stall timeout", elapsed)
+	}
+}
+
 // Der Tour-Lerner sieht nur die tatsächlich gelaufene Reihenfolge; die
 // Abdeckungsprüfung macht der Cache, nicht die Task-Ebene.
 func TestLearnAnchorTourForwardsVisitOrder(t *testing.T) {
@@ -345,6 +425,42 @@ func TestAnchorRelocateStopsTargetingCampFiresAfterFirstChest(t *testing.T) {
 	}
 	if combat.teleportCalls != 0 {
 		t.Fatalf("teleports = %d, want none", combat.teleportCalls)
+	}
+}
+
+// Zwei unerreichbare Anker in Folge beenden den Anflug-Teil des Sweeps. Ohne
+// diese Grenze verbraucht jeder weitere Anker sein eigenes Stau-Budget, bis das
+// Zeitlimit des gesamten Schritts den Lauf abbricht.
+func TestAnchorRelocateClosesSweepAfterRepeatedUnreachableAnchors(t *testing.T) {
+	pipeline := anchorRun(t)
+	start := world.Position{X: 5000, Y: 3000}
+	far1 := world.Position{X: 6000, Y: 3000}
+	far2 := world.Position{X: 7000, Y: 3000}
+	far3 := world.Position{X: 8000, Y: 3000}
+	state := anchorState(start, campFireAt(900, far1), campFireAt(901, far2), campFireAt(902, far3))
+	combat := &mockCombatActions{}
+	now := time.Now()
+
+	closed := false
+	for step := 0; step < 4*anchorMaxUnreachable; step++ {
+		now = now.Add(anchorStallTimeout / 2)
+		if _, moved := pipeline.tickAnchorRelocate(pipelineChestDeps{Combat: combat}, state, now); !moved {
+			closed = true
+			break
+		}
+	}
+	if !closed || !pipeline.chest.anchorSweepClosed {
+		t.Fatalf("closed = %t flag = %t, want the relocate phase to end", closed, pipeline.chest.anchorSweepClosed)
+	}
+	if pipeline.chest.anchorVisited[anchorKey(far3)] {
+		t.Fatalf("visited = %v, want the leftover anchor not booked", pipeline.chest.anchorVisited)
+	}
+	teleports := combat.teleportCalls
+	if _, moved := pipeline.tickAnchorRelocate(pipelineChestDeps{Combat: combat}, state, now.Add(time.Hour)); moved {
+		t.Fatal("a closed sweep must not fly on")
+	}
+	if combat.teleportCalls != teleports {
+		t.Fatal("a closed sweep must not send another teleport")
 	}
 }
 

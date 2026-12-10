@@ -34,13 +34,13 @@ describe("runReasons", () => {
     expect(queueStartErrorText(new Error("queue_entry_unavailable"), i18n.t)).toBe("Session-Befehl fehlgeschlagen");
   });
 
-  it("präsentiert bekannte Codes in Deutsch und Englisch und unbekannte Codes mit sichtbarem Fallback", async () => {
+  it("präsentiert bekannte Codes in Deutsch und Englisch und unbekannte Codes ohne interne Kennung", async () => {
     const error = new ApiError("character_selection_unconfirmed", {}, "req-4", 409);
     expect(selectionErrorText(error, i18n.t)).toBe("Die Charakterauswahl konnte nicht sicher bestätigt werden.");
-    expect(presentApiError(new ApiError("future_code", {}, "req-5", 409), i18n.t, "Fallback")).toBe("Unbekannter Fehler (future_code).");
+    expect(presentApiError(new ApiError("future_code", {}, "req-5", 409), i18n.t, "Fallback")).toBe("Unerwarteter Fehler. Details stehen im Verlauf.");
 
     await changeAppLanguage("en");
     expect(selectionErrorText(error, i18n.t)).toBe("The character selection could not be confirmed safely.");
-    expect(presentApiError(new ApiError("future_code", {}, "req-5", 409), i18n.t, "Fallback")).toBe("Unknown error (future_code).");
+    expect(presentApiError(new ApiError("future_code", {}, "req-5", 409), i18n.t, "Fallback")).toBe("Unexpected error. Details are in the history.");
   });
 });

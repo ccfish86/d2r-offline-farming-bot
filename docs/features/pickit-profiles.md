@@ -50,6 +50,10 @@ Die Entwickler-Defaults für `MrBones` lauten Countess `[gems, keys, countess-st
 
 `runs.definitions.*.loot.pickup_file`, `sell_file` und die drei alten NIP-Policy-Dateien sind entfernt. Ein altes `loot`-Run-Schema wird mit einem konkreten Migrationshinweis abgelehnt und niemals still als Fallback gelesen.
 
+### Stat-Vergleich in Regeln
+
+`[stat:<id>]` vergleicht den **angezeigten** Wert einer itemstatcost-Zeile, nicht den Rohwert der Stat-Liste. Die Zeilen mit `ValShift = 8` (`hitpoints` 6, `maxhp` 7, `mana` 8, `maxmana` 9, `stamina` 10, `maxstamina` 11, `item_hp_perlevel` 216, `item_mana_perlevel` 217) liegen im Speicher als 8.8-Festkommazahl vor und werden vor dem Vergleich um acht Bit verschoben; alle übrigen Zeilen bleiben unverändert. `[stat:7] >= 20` verlangt damit tatsächlich 20 Leben. Vor dieser Korrektur traf die Regel jeden kleinen Zauber mit mindestens 1 Leben, weil der Rohwert dem 256-fachen entsprach. Die Tabelle `statFixedPointShift` wird durch `TestStatFixedPointShiftMatchesItemStatCost` gegen `.tmp/d2r-excel/itemstatcost.txt` belegt; fehlt der Extrakt, bleibt der Test aus.
+
 ## Datenmodell
 
 | Typ | Rolle |

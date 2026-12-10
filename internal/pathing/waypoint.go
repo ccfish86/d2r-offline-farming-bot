@@ -70,6 +70,14 @@ type WaypointActions struct {
 	// versucht wurde.
 	hoverRecoveries int
 	closeIn         bool
+	// farClickTried/farClickAt tragen den Objektklick aus der Distanz: Bleibt
+	// der Anlauf vor dem Wegpunkt stehen (Wasser, Kante, fremdes Stadtteil),
+	// beendet nicht sofort too_far den Lauf, sondern ein Klick auf das sichtbare
+	// Objekt lässt den Charakter hinlaufen und den Wegpunkt ansprechen.
+	// farClickTried begrenzt den Versuch auf einen Suchlauf, farClickAt merkt
+	// den abgesetzten Klick für die anschließende Ankunftswarte.
+	farClickTried bool
+	farClickAt    time.Time
 	// menuRequestedAt is set by our hover-confirmed waypoint object click.
 	// SelectWaypointTarget must not trust sticky WaypointOpen alone: on this
 	// build the bit can stay true while the panel is still closed, and UI
@@ -129,6 +137,8 @@ func (w *WaypointActions) Reset() {
 	w.casterMissed = false
 	w.hoverRecoveries = 0
 	w.closeIn = false
+	w.farClickTried = false
+	w.farClickAt = time.Time{}
 	w.resetApproach()
 }
 
@@ -174,6 +184,10 @@ func (w *WaypointActions) TickTownWaypoint(ctx context.Context, state world.Stat
 	// Zauberreichweite öffnet stattdessen der Fernöffner den Wegpunkt, ohne
 	// dass der Charakter weiterlaufen muss.
 	distance := world.Distance(state.Player.Position, obj.Position)
+	now := state.At
+	if now.IsZero() {
+		now = time.Now()
+	}
 	// Nach einem fehlenden Hover bleibt der engere Zielabstand aktiv, bis der
 	// Klick erneut versucht wurde. Sonst würde der Bot sofort wieder aus der
 	// alten Distanz proben und den nächsten Neuversuch verbrauchen.
@@ -184,14 +198,35 @@ func (w *WaypointActions) TickTownWaypoint(ctx context.Context, state world.Stat
 		if w.castable(distance) {
 			return w.tickCast(state, obj, distance)
 		}
+		if w.farClickTried {
+			if w.farClickAt.IsZero() {
+				// Der Klick aus der Distanz läuft noch: Der Suchlauf des Klickers
+				// braucht mehrere Ticks, bis der Hover bestätigt ist.
+				return w.tickFarClick(state, obj, now)
+			}
+			// Der Klick lief und der Charakter ist wieder stehen geblieben, ohne
+			// in Klick-Reichweite zu kommen. Jetzt erst ist der Wegpunkt
+			// unerreichbar.
+			if !w.approachSettled(now, state.Player.Position) {
+				return WaypointActionResult{Status: WaypointActionPending}
+			}
+			distance = world.Distance(state.Player.Position, obj.Position)
+			w.log.Warn("town waypoint walk-to-object click did not arrive",
+				"unit_id", obj.UnitID,
+				"player_x", state.Player.Position.X,
+				"player_y", state.Player.Position.Y,
+				"waypoint_x", obj.Position.X,
+				"waypoint_y", obj.Position.Y,
+				"distance", distance,
+				"max_distance", w.cfg.Waypoint.MaxClickDistance,
+			)
+			w.Reset()
+			return WaypointActionResult{Status: WaypointActionTooFar, Reason: string(WaypointActionTooFar), Done: true}
+		}
 		return w.tickApproach(state, obj, w.cfg.Waypoint.MaxClickDistance)
 	}
 	// Force Move trägt nach; ein Klick während der Bewegung kann verschluckt
 	// werden, obwohl der Hover stimmt. Gilt nur nach einem eigenen Anlauf.
-	now := state.At
-	if now.IsZero() {
-		now = time.Now()
-	}
 	if !w.approachMoveAt.IsZero() && !w.approachSettled(now, state.Player.Position) {
 		return WaypointActionResult{Status: WaypointActionPending}
 	}
@@ -308,6 +343,50 @@ func (w *WaypointActions) tickCast(state world.State, obj world.Object, distance
 	}
 }
 
+// tickFarClick tippt den Wegpunkt an, obwohl er außerhalb des Hover-Gates
+// liegt. Ein Objektklick lässt den Charakter zum Wegpunkt laufen und ihn
+// ansprechen; die Projektion bleibt die einzige Bedingung, weil ein sichtbares
+// Objekt auch jenseits des Gates anklickbar ist. Nach dem Klick wartet
+// [WaypointActions.TickTownWaypoint] auf die Ankunft, statt den Lauf sofort mit
+// too_far zu beenden. Der Suchlauf des Klickers läuft über mehrere Ticks; erst
+// ein bestätigter Hover setzt farClickAt.
+func (w *WaypointActions) tickFarClick(state world.State, obj world.Object, now time.Time) WaypointActionResult {
+	distance := world.Distance(state.Player.Position, obj.Position)
+	target := ClickTarget{
+		UnitID:   obj.UnitID,
+		UnitType: world.HoverUnitTypeObject,
+		Position: obj.Position,
+		Name:     obj.Name,
+	}
+	res, err := w.clicker.Tick(state, target, 0)
+	if err != nil {
+		w.Reset()
+		return WaypointActionResult{Status: WaypointActionInputError, Reason: err.Error(), Done: true}
+	}
+	switch res.Status {
+	case ClickPending:
+		return WaypointActionResult{Status: WaypointActionPending}
+	case ClickHit:
+		w.farClickAt = now
+		w.approachMoveAt = now
+		w.approachProgressAt = now
+		w.approachPos = state.Player.Position
+		w.log.Info("town waypoint walk-to-object click",
+			"unit_id", obj.UnitID,
+			"distance", distance,
+		)
+		return WaypointActionResult{Status: WaypointActionPending}
+	default:
+		w.log.Warn("town waypoint walk-to-object click failed",
+			"unit_id", obj.UnitID,
+			"distance", distance,
+			"status", string(res.Status),
+		)
+		w.Reset()
+		return WaypointActionResult{Status: WaypointActionTooFar, Reason: string(WaypointActionTooFar), Done: true}
+	}
+}
+
 // tickApproach läuft mit Force Move auf den Stadt-Wegpunkt zu, bis der
 // Hover-Click wieder im erlaubten Radius liegt. Nach dem Truhen-Besuch steht
 // der Charakter in Akt 2–5 am anderen Ende des Stadtteils. Bleibt der
@@ -324,6 +403,23 @@ func (w *WaypointActions) tickApproach(state world.State, obj world.Object, stop
 	}
 	w.approachSettled(now, state.Player.Position)
 	if now.Sub(w.approachProgressAt) >= w.cfg.TownWalk.StuckTimeout {
+		if !w.farClickTried {
+			// Der Anlauf kommt nicht vom Fleck: Statt den Lauf zu beenden,
+			// tippt der Bot den sichtbaren Wegpunkt selbst an.
+			w.farClickTried = true
+			w.log.Warn("town waypoint approach stuck, clicking the object instead",
+				"unit_id", obj.UnitID,
+				"player_x", state.Player.Position.X,
+				"player_y", state.Player.Position.Y,
+				"waypoint_x", obj.Position.X,
+				"waypoint_y", obj.Position.Y,
+				"distance", world.Distance(state.Player.Position, obj.Position),
+				"max_distance", w.cfg.Waypoint.MaxClickDistance,
+			)
+			w.resetApproach()
+			w.clicker.Reset()
+			return w.tickFarClick(state, obj, now)
+		}
 		w.log.Warn("town waypoint approach stuck",
 			"unit_id", obj.UnitID,
 			"player_x", state.Player.Position.X,

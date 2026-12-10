@@ -35,6 +35,13 @@ const (
 	// Wegpunkt-Ankers. Der Seed bindet die Karte; diese Prüfung fängt nur ein
 	// neu erzeugtes Layout unter derselben Seed-Kennung ab.
 	mapCacheLayoutToleranceTiles float64 = 4
+	// mapCacheMaxChestAnchors begrenzt die Truhen-Anker je Kartenbindung. Der
+	// Anker ist nur der Anflugpunkt: Geöffnet wird jede Truhe, die beim Laden
+	// des Raums sichtbar ist. Ohne Grenze wächst der Satz mit jedem Lauf weiter
+	// (mehr Anker -> weiterer Flug -> mehr geladene Räume -> mehr gefundene
+	// Truhen der Klasse 183), und `chest_sweep` läuft ins Zeitlimit. Zwei Camps
+	// mit je zwei Hütten brauchen deutlich weniger als acht Anflugpunkte.
+	mapCacheMaxChestAnchors = 8
 )
 
 // MapCachePoint ist eine gemerkte Kachel in Weltkoordinaten.
@@ -67,6 +74,11 @@ type MapCacheMap struct {
 	Anchors       []MapCacheAnchor `yaml:"anchors,omitempty"`
 	Tour          []MapCachePoint  `yaml:"tour,omitempty"`
 	TourCost      float64          `yaml:"tour_cost,omitempty"`
+	// Blocked hält Truhenkacheln, die der Sweep im Flug nicht erreicht: Hinter
+	// dem gekürzten Klickpunkt liegt eine Wand oder das Kartenende. Die Kachel
+	// bleibt als Sperre stehen, damit derselbe sichtbare Kasten nicht in jedem
+	// Lauf erneut angeflogen wird; als Ziel wird sie nie mehr angeboten.
+	Blocked []MapCachePoint `yaml:"blocked_anchors,omitempty"`
 	// Fires liest ausschließlich eine Datei im Schema 1. Jeder Schreibvorgang
 	// lässt das Feld leer.
 	Fires     []MapCachePoint `yaml:"fires,omitempty"`
@@ -90,6 +102,9 @@ func (m MapCacheManifest) AnchorsOf(character, difficulty, gameVersion string, s
 	entry := m.Maps[index]
 	anchors := make([]tasks.MapAnchor, 0, len(entry.Anchors))
 	for _, anchor := range entry.Anchors {
+		if mapCacheAnchorBlocked(entry, anchor) {
+			continue
+		}
 		anchors = append(anchors, tasks.MapAnchor{
 			Kind: tasks.MapAnchorKind(anchor.Kind), ObjectID: anchor.ObjectID,
 			Position: world.Position{X: anchor.X, Y: anchor.Y},
@@ -141,6 +156,7 @@ func LoadMapCache(path string) (MapCacheManifest, error) {
 	default:
 		return MapCacheManifest{}, fmt.Errorf("map cache %q: schema_version must be %d", path, mapCacheSchemaVersion)
 	}
+	manifest.trimChestAnchors()
 	return manifest, nil
 }
 
@@ -172,6 +188,46 @@ func (m *MapCacheManifest) discardUnconfirmedSweepAnchors() {
 		entry.Anchors = kept
 		entry.Tour, entry.TourCost, entry.Fires = nil, 0, nil
 	}
+}
+
+// trimChestAnchors verwirft Truhen-Anker, die nicht zur Hüttenklasse
+// [world.JungleChest2ID] gehören, und kappt den Rest bei
+// [mapCacheMaxChestAnchors]. Ältere Dateien führen auch Klasse 181 als
+// Supertruhe; diese Truhen ziehen die Anflugroute in jede Ecke des Camps und
+// machen `chest_sweep` zum Zeitlimit-Fall. Die Tour bleibt als reine
+// Reihenfolge-Hilfe stehen: Punkte ohne passenden Anker werden beim Anordnen
+// übersprungen.
+func (m *MapCacheManifest) trimChestAnchors() {
+	for index := range m.Maps {
+		entry := &m.Maps[index]
+		kept := make([]MapCacheAnchor, 0, len(entry.Anchors))
+		chests := 0
+		for _, anchor := range entry.Anchors {
+			if anchor.Kind != string(tasks.MapAnchorSuperChest) {
+				kept = append(kept, anchor)
+				continue
+			}
+			if anchor.ObjectID != world.JungleChest2ID || chests >= mapCacheMaxChestAnchors {
+				continue
+			}
+			chests++
+			kept = append(kept, anchor)
+		}
+		if len(kept) != len(entry.Anchors) {
+			entry.Anchors = kept
+		}
+	}
+}
+
+// mapCacheChestAnchorCount zählt die gelernten Truhen-Anker einer Bindung.
+func mapCacheChestAnchorCount(anchors []MapCacheAnchor) int {
+	count := 0
+	for _, anchor := range anchors {
+		if anchor.Kind == string(tasks.MapAnchorSuperChest) {
+			count++
+		}
+	}
+	return count
 }
 
 // mapCacheFileLocks serialisiert mehrere Stores auf derselben Datei.
@@ -231,6 +287,77 @@ func (s *MapCacheStore) Anchors(state world.State) []tasks.MapAnchor {
 		return nil
 	}
 	return mapCacheEntryAnchors(entry)
+}
+
+// Blocked liefert die Truhenkacheln dieser Kartenbindung, die der Sweep im Flug
+// nicht erreicht. Der Sweep führt sie nicht als Ziel, auch wenn die Truhe beim
+// Laden des Raums sichtbar wird.
+func (s *MapCacheStore) Blocked(state world.State) []world.Position {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	binding, ok := mapCacheStateBinding(state, s.character, s.difficulty, s.gameVersion)
+	if !ok {
+		return nil
+	}
+	s.loadLocked()
+	if s.loadErr != nil {
+		return nil
+	}
+	index := s.manifest.find(binding.character, binding.difficulty, binding.gameVersion, &binding.seed, binding.area)
+	if index < 0 {
+		return nil
+	}
+	entry := s.manifest.Maps[index]
+	if !mapCacheLayoutMatches(entry.LayoutAnchors, state) {
+		return nil
+	}
+	points := make([]world.Position, 0, len(entry.Blocked))
+	for _, point := range entry.Blocked {
+		points = append(points, world.Position{X: point.X, Y: point.Y})
+	}
+	return points
+}
+
+// MarkBlocked merkt eine Truhenkachel als im Flug unerreichbar und entfernt sie
+// aus den gemerkten Ankern. Die Sperre bleibt bestehen, damit das Lernen
+// dieselbe Truhe nicht im nächsten Tick wieder aufnimmt; die gelernte
+// Reihenfolge bleibt als Hinweis stehen, weil das Anordnen Punkte ohne
+// passenden Anker überspringt.
+func (s *MapCacheStore) MarkBlocked(state world.State, position world.Position) {
+	binding, ok := mapCacheStateBinding(state, s.character, s.difficulty, s.gameVersion)
+	if !ok {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loadLocked()
+	if s.loadErr != nil {
+		return
+	}
+	index := s.manifest.find(binding.character, binding.difficulty, binding.gameVersion, &binding.seed, binding.area)
+	if index < 0 {
+		return
+	}
+	entry := &s.manifest.Maps[index]
+	if !mapCacheLayoutMatches(entry.LayoutAnchors, state) || mapCachePositionBlocked(entry.Blocked, position) {
+		return
+	}
+	entry.Blocked = append(entry.Blocked, MapCachePoint{X: position.X, Y: position.Y})
+	kept := make([]MapCacheAnchor, 0, len(entry.Anchors))
+	for _, anchor := range entry.Anchors {
+		if anchor.Kind == string(tasks.MapAnchorSuperChest) &&
+			world.Distance(world.Position{X: anchor.X, Y: anchor.Y}, position) <= mapCacheDedupTiles {
+			continue
+		}
+		kept = append(kept, anchor)
+	}
+	if len(kept) != len(entry.Anchors) {
+		entry.Anchors = kept
+	}
+	entry.UpdatedAt = time.Now().UTC()
+	if err := s.writeLocked(); err != nil && s.log != nil {
+		s.log.Warn("map cache not persisted", "path", s.path, "error", err)
+	}
 }
 
 // Tour returns the remembered sweep order. The order is only offered while it
@@ -305,6 +432,8 @@ func (s *MapCacheStore) LearnAnchors(state world.State) {
 	if len(entry.LayoutAnchors) > 0 && !mapCacheLayoutMatches(entry.LayoutAnchors, state) {
 		if live := mapCacheWaypointAnchors(state); len(live) > 0 {
 			entry.Anchors, entry.Tour, entry.TourCost, entry.LayoutAnchors = nil, nil, 0, nil
+			// Neues Layout, neue Geometrie: Alte Sperren gelten nicht mehr.
+			entry.Blocked = nil
 			changed = true
 		}
 	}
@@ -315,7 +444,18 @@ func (s *MapCacheStore) LearnAnchors(state world.State) {
 		}
 	}
 	for _, anchor := range observed {
+		if mapCacheAnchorBlocked(*entry, anchor) {
+			// Die Truhe ist sichtbar, aber der Sweep kommt im Flug nicht an sie
+			// heran. Ohne diese Sperre lernte jeder Lauf denselben toten Anker neu.
+			continue
+		}
 		if mapCacheAnchorKnown(entry.Anchors, anchor) {
+			continue
+		}
+		if anchor.Kind == string(tasks.MapAnchorSuperChest) && mapCacheChestAnchorCount(entry.Anchors) >= mapCacheMaxChestAnchors {
+			// Über der Grenze nur die Truhen öffnen, die der Raum beim Anflug auf
+			// einen bestehenden Anker ohnehin lädt: Ein weiterer Anker verlängert
+			// die Flugroute, ohne einen zusätzlichen Runenfund zu bringen.
 			continue
 		}
 		entry.Anchors = append(entry.Anchors, anchor)
@@ -390,11 +530,12 @@ func mapCacheStateBinding(state world.State, character, difficulty, gameVersion 
 }
 
 // mapCacheObservedAnchors liest die für den Lauf notwendigen Positionen aus dem
-// Snapshot: Lagerfeuer der aktiven Area, die vom Sweep freigegebenen Supertruhen
-// sowie die Stadt-NPCs der Passage (alle Cain-Varianten und Ormus). Gewöhnliche
-// Truhen derselben Objektklasse, Gestelle und Leichen werden im Camp geöffnet,
-// aber nie gemerkt: Sie stehen nicht über Runs hinweg stabil und zögen die
-// Anflugroute sonst mit jedem Lauf weiter aus dem Camp.
+// Snapshot: Lagerfeuer der aktiven Area, Supertruhen der Hüttenklasse
+// [world.JungleChest2ID] sowie die Stadt-NPCs der Passage (alle Cain-Varianten
+// und Ormus). Nur die Klasse 183 bildet einen Truhen-Anker: Klasse 181 und
+// gewöhnliche Truhen werden im Camp geöffnet, stehen aber nicht über Runs
+// hinweg stabil und zögen die Anflugroute sonst mit jedem Lauf weiter aus dem
+// Camp.
 func mapCacheObservedAnchors(state world.State) []MapCacheAnchor {
 	var anchors []MapCacheAnchor
 	objects := make([]world.Object, 0, len(state.Objects))
@@ -411,6 +552,9 @@ func mapCacheObservedAnchors(state world.State) []MapCacheAnchor {
 		})
 	}
 	for _, chest := range tasks.EligibleSuperChests(objects) {
+		if chest.ID != world.JungleChest2ID {
+			continue
+		}
 		anchors = append(anchors, MapCacheAnchor{
 			Kind: string(tasks.MapAnchorSuperChest), ObjectID: chest.ID, X: chest.Position.X, Y: chest.Position.Y,
 		})
@@ -449,15 +593,41 @@ func mapCacheAnchorKnown(anchors []MapCacheAnchor, want MapCacheAnchor) bool {
 	return false
 }
 
+// mapCacheEntryAnchors liefert die fliegbaren Anker einer Bindung.
 func mapCacheEntryAnchors(entry MapCacheMap) []tasks.MapAnchor {
 	anchors := make([]tasks.MapAnchor, 0, len(entry.Anchors))
 	for _, anchor := range entry.Anchors {
+		if mapCacheAnchorBlocked(entry, anchor) {
+			continue
+		}
 		anchors = append(anchors, tasks.MapAnchor{
 			Kind: tasks.MapAnchorKind(anchor.Kind), ObjectID: anchor.ObjectID,
 			Position: world.Position{X: anchor.X, Y: anchor.Y},
 		})
 	}
 	return anchors
+}
+
+// mapCacheAnchorBlocked meldet, ob eine Truhenkachel als im Flug unerreichbar
+// gilt. Nur Truhen-Anker können sperren: Lagerfeuer und Stadt-NPCs liegen weit
+// genug entfernt, und ihre Bedeutung hängt nicht am Anflug auf die Hütte.
+func mapCacheAnchorBlocked(entry MapCacheMap, anchor MapCacheAnchor) bool {
+	if anchor.Kind != string(tasks.MapAnchorSuperChest) {
+		return false
+	}
+	return mapCachePositionBlocked(entry.Blocked, world.Position{X: anchor.X, Y: anchor.Y})
+}
+
+// mapCachePositionBlocked prueft eine Position gegen die Sperrliste derselben
+// Kartenbindung. Der Radius entspricht der Anker-Toleranz: Dieselbe Truhe wird
+// über Läufe hinweg als dieselbe Kachel gelesen.
+func mapCachePositionBlocked(blocked []MapCachePoint, position world.Position) bool {
+	for _, point := range blocked {
+		if world.Distance(position, world.Position{X: point.X, Y: point.Y}) <= mapCacheDedupTiles {
+			return true
+		}
+	}
+	return false
 }
 
 // mapCacheTourCovers meldet, ob die gespeicherte Reihenfolge noch jeden Anker

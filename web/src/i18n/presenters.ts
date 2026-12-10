@@ -278,7 +278,9 @@ export function presentProblem(problem: ProblemDTO, t: AppTranslator): string {
   if (history) {
     return history;
   }
-  return presentUnknownCode(problem.code, t);
+  // Ein unbekannter Code bleibt Diagnose-Inhalt (Verlauf, Logs). Der Operator
+  // sieht hier nur eine verständliche Meldung ohne interne Kennung.
+  return t("errors.unexpectedFailure");
 }
 
 export function presentApiError(reason: unknown, t: AppTranslator, fallback: string): string {

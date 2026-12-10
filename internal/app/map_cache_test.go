@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -154,11 +155,11 @@ func mustLoadMapCache(t *testing.T, path string) MapCacheManifest {
 	return manifest
 }
 
-// Der Cache merkt nur die vom Sweep freigegebenen Supertruhen und Lagerfeuer.
-// Gewöhnliche Truhen derselben Objektklasse und Gestelle werden im Camp bedient,
-// bilden aber keinen Anker; dieselbe Kachel zählt einmal, auch wenn sie unter
-// beiden Supertruhen-Klassen gelesen wird.
-func TestMapCacheLearnsOnlyConfirmedSuperChestsAndCamps(t *testing.T) {
+// Der Cache merkt nur Supertruhen der Hüttenklasse `JungleChest2` (183) und
+// Lagerfeuer. Truhen der Klasse 181 und Gestelle werden im Camp bedient, bilden
+// aber keinen Anker: Mit ihnen wächst die Anflugroute über das ganze Camp und
+// `chest_sweep` läuft ins Zeitlimit.
+func TestMapCacheLearnsOnlyJungleChest2AndCamps(t *testing.T) {
 	cfg := mapCacheTestConfig(t)
 	store := mapCacheTestStore(t, cfg)
 	state := mapCacheTestState(42, world.LowerKurast)
@@ -166,19 +167,17 @@ func TestMapCacheLearnsOnlyConfirmedSuperChestsAndCamps(t *testing.T) {
 		mapCacheWaypointObject(5000, 3000),
 		world.Object{Kind: world.ObjectKindCampFire, ID: world.CampFireID, UnitID: 900, Position: world.Position{X: 5200, Y: 3200}},
 		mapCacheSuperChestObject(901, world.JungleChest2ID, 5400, 3000),
-		// 181 neben der Hütte: als Paar freigegeben und damit Anker.
+		// 181 neben der Hütte: wird geöffnet, aber nie Anker.
 		mapCacheSuperChestObject(902, world.JungleChestID, 5420, 3000),
-		// Dieselbe Kachel unter der anderen Klasse darf keinen zweiten Anker bilden.
+		// 181 an derselben Kachel wie eine 183 bleibt ebenfalls draußen.
 		mapCacheSuperChestObject(903, world.JungleChestID, 5400, 3000),
-		// 181 ohne Gestell in Reichweite: gewöhnliche Truhe, kein Anker.
-		mapCacheSuperChestObject(904, world.JungleChestID, 7000, 3000),
 		mapCacheSuperChestObject(905, world.JungleChest2ID, 7030, 2960),
 		mapCacheRackObject(906, 7040, 2950),
 	)
 
 	store.LearnAnchors(state)
 	anchors := store.Anchors(state)
-	wanted := []world.Position{{X: 5200, Y: 3200}, {X: 5400, Y: 3000}, {X: 5420, Y: 3000}, {X: 7030, Y: 2960}}
+	wanted := []world.Position{{X: 5200, Y: 3200}, {X: 5400, Y: 3000}, {X: 7030, Y: 2960}}
 	if len(anchors) != len(wanted) {
 		t.Fatalf("learned anchors = %+v, want %+v", anchors, wanted)
 	}
@@ -195,9 +194,112 @@ func TestMapCacheLearnsOnlyConfirmedSuperChestsAndCamps(t *testing.T) {
 		}
 	}
 	for _, anchor := range anchors {
-		if anchor.Position == (world.Position{X: 7000, Y: 3000}) || anchor.Position == (world.Position{X: 7040, Y: 2950}) {
-			t.Fatalf("ordinary chest or rack became an anchor: %+v", anchor)
+		if anchor.Position == (world.Position{X: 5420, Y: 3000}) || anchor.Position == (world.Position{X: 7040, Y: 2950}) {
+			t.Fatalf("JungleChest 181 or rack became an anchor: %+v", anchor)
 		}
+	}
+}
+
+// Lern-Ticks sehen mit jedem Anflug mehr Räume und damit mehr Truhen der Klasse
+// 183. Ohne Grenze wächst der Ankersatz mit jedem Lauf; die Flugroute wird länger
+// und `chest_sweep` läuft ins Zeitlimit.
+func TestMapCacheCapsChestAnchorsPerMap(t *testing.T) {
+	cfg := mapCacheTestConfig(t)
+	store := mapCacheTestStore(t, cfg)
+	state := mapCacheTestState(42, world.LowerKurast)
+	state.Objects = append(state.Objects, mapCacheWaypointObject(5000, 3000))
+	for index := 0; index < mapCacheMaxChestAnchors+4; index++ {
+		state.Objects = append(state.Objects, mapCacheChestObject(uint32(100+index), uint32(5400+40*index), 3000))
+	}
+
+	store.LearnAnchors(state)
+	if got := len(store.Anchors(state)); got != mapCacheMaxChestAnchors {
+		t.Fatalf("learned anchors = %d, want cap %d", got, mapCacheMaxChestAnchors)
+	}
+
+	// Ein weiterer Lauf mit demselben Satz schreibt nichts dazu.
+	store.LearnAnchors(state)
+	if got := len(store.Anchors(state)); got != mapCacheMaxChestAnchors {
+		t.Fatalf("anchors after second learn = %d, want cap %d", got, mapCacheMaxChestAnchors)
+	}
+}
+
+// Eine bereits überfüllte Datei wird beim Laden gekappt, damit der nächste Sweep
+// nicht den alten Ankersatz abfliegt.
+func TestMapCacheTrimsExcessChestAnchorsOnLoad(t *testing.T) {
+	cfg := mapCacheTestConfig(t)
+	store := mapCacheTestStore(t, cfg)
+	anchors := ""
+	for index := 0; index < mapCacheMaxChestAnchors+4; index++ {
+		anchors += fmt.Sprintf("      - {kind: super_chest, object_id: 183, x: %d, y: 3000}\n", 5400+40*index)
+	}
+	current := []byte("schema_version: 4\nmaps:\n  - character: MrBones\n    difficulty: nightmare\n    game_version: \"\"\n    map_seed: 42\n    area_id: 79\n    layout_anchors:\n      - o:237:5000,3000\n    anchors:\n" + anchors)
+	if err := os.WriteFile(store.path, current, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	manifest := mustLoadMapCache(t, store.path)
+	seed := uint32(42)
+	if got := len(manifest.AnchorsOf("MrBones", "nightmare", "", &seed, world.LowerKurast)); got != mapCacheMaxChestAnchors {
+		t.Fatalf("loaded chest anchors = %d, want cap %d", got, mapCacheMaxChestAnchors)
+	}
+}
+
+// Ältere Dateien führen auch Klasse 181 als Truhen-Anker. Das Laden verwirft sie,
+// damit ein bereits verschmutzter Cache ohne Handarbeit sauber wird.
+func TestMapCacheDropsJungleChest1AnchorsOnLoad(t *testing.T) {
+	cfg := mapCacheTestConfig(t)
+	store := mapCacheTestStore(t, cfg)
+	current := []byte("schema_version: 4\nmaps:\n  - character: MrBones\n    difficulty: nightmare\n    game_version: \"\"\n    map_seed: 42\n    area_id: 79\n    layout_anchors:\n      - o:237:5000,3000\n    anchors:\n      - {kind: super_chest, object_id: 181, x: 5400, y: 3000}\n      - {kind: super_chest, object_id: 183, x: 5420, y: 3000}\n      - {kind: camp_fire, object_id: 435, x: 5200, y: 3200}\n    tour:\n      - {x: 5420, y: 3000}\n")
+	if err := os.WriteFile(store.path, current, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	manifest := mustLoadMapCache(t, store.path)
+	seed := uint32(42)
+	anchors := manifest.AnchorsOf("MrBones", "nightmare", "", &seed, world.LowerKurast)
+	if len(anchors) != 2 {
+		t.Fatalf("loaded anchors = %+v, want 183 chest and camp fire only", anchors)
+	}
+	for _, anchor := range anchors {
+		if anchor.Kind == tasks.MapAnchorSuperChest && anchor.ObjectID != world.JungleChest2ID {
+			t.Fatalf("foreign chest anchor survived loading: %+v", anchor)
+		}
+	}
+}
+
+// Ein Truhen-Anker, den der Sweep im Flug nicht erreicht, bleibt gesperrt: Die
+// Truhe wird beim nächsten Anflug wieder sichtbar, erreichbar aber nicht.
+func TestMapCacheBlocksUnreachableChestAnchor(t *testing.T) {
+	cfg := mapCacheTestConfig(t)
+	store := mapCacheTestStore(t, cfg)
+	state := mapCacheTestState(42, world.LowerKurast)
+	state.Objects = append(state.Objects,
+		mapCacheWaypointObject(5000, 3000),
+		mapCacheChestObject(901, 5400, 3000),
+	)
+	store.LearnAnchors(state)
+	if got := store.Anchors(state); len(got) != 1 {
+		t.Fatalf("anchors = %+v, want the learned super chest", got)
+	}
+
+	store.MarkBlocked(state, world.Position{X: 5400, Y: 3000})
+	if got := store.Anchors(state); len(got) != 0 {
+		t.Fatalf("anchors = %+v, want none for a blocked chest", got)
+	}
+	if got := store.Blocked(state); len(got) != 1 {
+		t.Fatalf("blocked = %+v, want the marked tile", got)
+	}
+
+	// Die Truhe bleibt sichtbar; das Lernen darf sie nicht wieder aufnehmen.
+	store.LearnAnchors(state)
+	if got := store.Anchors(state); len(got) != 0 {
+		t.Fatalf("anchors after relearn = %+v, want the blocked chest to stay out", got)
+	}
+
+	manifest := mustLoadMapCache(t, store.path)
+	if len(manifest.Maps) != 1 || len(manifest.Maps[0].Blocked) != 1 || len(manifest.Maps[0].Anchors) != 0 {
+		t.Fatalf("manifest = %+v, want one blocked tile and no chest anchor", manifest.Maps)
 	}
 }
 

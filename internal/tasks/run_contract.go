@@ -382,6 +382,9 @@ const (
 	RunReasonCharacterProfileRunIncompatible RunReason = "character_profile_run_incompatible"
 	// RunReasonWaypointTargetUnsupported reports a target without registered UI action.
 	RunReasonWaypointTargetUnsupported RunReason = "waypoint_target_unsupported"
+	// RunReasonStepTimeout reports that a pipeline step exceeded its configured
+	// wall-clock limit without a more specific reason.
+	RunReasonStepTimeout RunReason = "step_timeout"
 	// RunReasonWaypointUIUnconfirmed reports a missing Memory-confirmed waypoint UI.
 	RunReasonWaypointUIUnconfirmed RunReason = "waypoint_ui_unconfirmed"
 	// RunReasonWaypointDestinationTimeout reports missing destination confirmation.

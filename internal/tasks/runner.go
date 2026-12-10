@@ -320,7 +320,7 @@ func (r *Runner) Tick(ctx context.Context, w world.State, now time.Time) TickRes
 		return r.finishStepComplete(now)
 	}
 	if r.tracker.timedOut(now) {
-		reason := "timeout"
+		reason := string(RunReasonStepTimeout)
 		if provider, ok := r.run.(interface{ timeoutReason(string) string }); ok {
 			reason = provider.timeoutReason(r.tracker.name)
 		}
