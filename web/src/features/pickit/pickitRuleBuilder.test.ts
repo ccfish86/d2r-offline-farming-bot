@@ -216,9 +216,9 @@ describe("wertvolle Eigenschaften", () => {
 describe("equipmentTypeOptions", () => {
   it("verwendet nur Typcodes, die der API-Katalog liefert", () => {
     const catalogTypes = [
-      "abow", "ashd", "aspe", "axe", "bow", "circ", "club", "grim", "h2h", "h2h2",
+      "abow", "amul", "ashd", "aspe", "axe", "bow", "circ", "club", "grim", "h2h", "h2h2",
       "hamm", "head", "helm", "jewl", "knif", "lcha", "mace", "mcha", "orb", "pelt", "phlm", "pole",
-      "scep", "scha", "shie", "spea", "staf", "swor", "tors", "wand", "xbow",
+      "ring", "scep", "scha", "shie", "spea", "staf", "swor", "tors", "wand", "xbow",
     ];
     const apiCatalog = {
       bases: catalogTypes.map((type, txt_file_no) => ({ txt_file_no, code: `base-${type}`, name: type, type, base_tier: "normal" })),
@@ -235,5 +235,20 @@ describe("equipmentTypeOptions", () => {
     expect(option("warlockGrimoires").codes).toEqual(["grim"]);
     expect(option("necromancerHeads").codes).toEqual(["head"]);
     expect(option("necromancerHeads").codes).not.toContain("grim");
+  });
+
+  it("behandelt Ringe und Amulette als Schmuck ohne Stufe, Sockel und Äther", () => {
+    expect(option("rings").codes).toEqual(["ring"]);
+    expect(option("amulets").codes).toEqual(["amul"]);
+    expect(option("rings").socketless).toBe(true);
+    expect(option("amulets").socketless).toBe(true);
+    expect(buildCombinedRuleExpression({
+      types: [option("rings"), option("amulets")],
+      quality: "rare",
+      tier: "elite",
+      socketsOperator: "==",
+      sockets: "4",
+      ethereal: true,
+    }).expression).toBe(`([type] == "ring" || [type] == "amul") && [quality] == "rare"`);
   });
 });

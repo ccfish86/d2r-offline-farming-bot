@@ -3,6 +3,7 @@ package pathing
 import (
 	"context"
 	"log/slog"
+	"math"
 	"time"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/input"
@@ -78,6 +79,12 @@ type WaypointActions struct {
 	// den abgesetzten Klick für die anschließende Ankunftswarte.
 	farClickTried bool
 	farClickAt    time.Time
+	// detourTried/detourTarget/detourUntil tragen den Richtungsausweichversuch:
+	// Bleibt der Force Move vor einem Hindernis stehen, wird zuerst ein
+	// senkrechter Umgehungspunkt angelaufen, bevor der weitere Klick greift.
+	detourTried  bool
+	detourTarget world.Position
+	detourUntil  time.Time
 	// menuRequestedAt is set by our hover-confirmed waypoint object click.
 	// SelectWaypointTarget must not trust sticky WaypointOpen alone: on this
 	// build the bit can stay true while the panel is still closed, and UI
@@ -96,6 +103,11 @@ const waypointMenuOpenSettle = 500 * time.Millisecond
 const (
 	waypointHoverRecoveryAttempts = 2
 	waypointCloseInTiles          = 4
+	// waypointDetourTiles ist der senkrechte Versatz zum Umgehen von Hindernissen
+	// (Wasser, Klippe) auf dem direkten Weg zum Wegpunkt.
+	waypointDetourTiles = 8
+	// waypointDetourTimeout begrenzt den Richtungsausweichversuch.
+	waypointDetourTimeout = 4 * time.Second
 )
 
 // NewWaypointActions wires waypoint actions to input and pathing config.
@@ -139,6 +151,9 @@ func (w *WaypointActions) Reset() {
 	w.closeIn = false
 	w.farClickTried = false
 	w.farClickAt = time.Time{}
+	w.detourTried = false
+	w.detourTarget = world.Position{}
+	w.detourUntil = time.Time{}
 	w.resetApproach()
 }
 
@@ -390,7 +405,8 @@ func (w *WaypointActions) tickFarClick(state world.State, obj world.Object, now 
 // tickApproach läuft mit Force Move auf den Stadt-Wegpunkt zu, bis der
 // Hover-Click wieder im erlaubten Radius liegt. Nach dem Truhen-Besuch steht
 // der Charakter in Akt 2–5 am anderen Ende des Stadtteils. Bleibt der
-// Fortschritt aus, scheitert der Schritt wie bei einem Klick außer Reichweite.
+// Fortschritt aus, weicht der Bot senkrecht aus (Detour), klickt dann das
+// sichtbare Objekt aus der Distanz und gibt erst danach too_far zurück.
 // stopDistance ist der Zielabstand, bei dem das Anlaufen endet.
 func (w *WaypointActions) tickApproach(state world.State, obj world.Object, stopDistance float64) WaypointActionResult {
 	w.clicker.Reset()
@@ -401,25 +417,69 @@ func (w *WaypointActions) tickApproach(state world.State, obj world.Object, stop
 	if world.Distance(state.Player.Position, obj.Position) <= stopDistance {
 		return WaypointActionResult{Status: WaypointActionPending}
 	}
+	// Detour-Phase: eigenständiger Ablauf vor der Stuck-Erkennung, damit der
+	// Reset des Anlaufzustands die Stuck-Erkennung nicht zurücksetzt.
+	if w.detourTried && !w.farClickTried {
+		if now.Before(w.detourUntil) {
+			if !w.approachMoveAt.IsZero() && now.Sub(w.approachMoveAt) < w.cfg.TownWalk.MoveInterval {
+				return WaypointActionResult{Status: WaypointActionPending}
+			}
+			return w.forceMoveToward(state, w.detourTarget, now)
+		}
+		// Detour-Zeit abgelaufen: Übergang zum Distanzklick.
+		w.farClickTried = true
+		w.log.Warn("town waypoint detour exhausted, clicking the object instead",
+			"unit_id", obj.UnitID,
+			"player_x", state.Player.Position.X,
+			"player_y", state.Player.Position.Y,
+			"waypoint_x", obj.Position.X,
+			"waypoint_y", obj.Position.Y,
+			"distance", world.Distance(state.Player.Position, obj.Position),
+			"max_distance", w.cfg.Waypoint.MaxClickDistance,
+		)
+		w.resetApproach()
+		w.clicker.Reset()
+		return w.tickFarClick(state, obj, now)
+	}
 	w.approachSettled(now, state.Player.Position)
 	if now.Sub(w.approachProgressAt) >= w.cfg.TownWalk.StuckTimeout {
-		if !w.farClickTried {
-			// Der Anlauf kommt nicht vom Fleck: Statt den Lauf zu beenden,
-			// tippt der Bot den sichtbaren Wegpunkt selbst an.
-			w.farClickTried = true
-			w.log.Warn("town waypoint approach stuck, clicking the object instead",
+		// Stufe 1: Senkrechter Detour, um Hindernisse zu umgehen.
+		if !w.detourTried {
+			w.detourTried = true
+			dx := float64(obj.Position.X) - float64(state.Player.Position.X)
+			dy := float64(obj.Position.Y) - float64(state.Player.Position.Y)
+			dist := math.Sqrt(dx*dx + dy*dy)
+			if dist < 1 {
+				dist = 1
+			}
+			perpX := -dy / dist * waypointDetourTiles
+			perpY := dx / dist * waypointDetourTiles
+			tx := float64(state.Player.Position.X) + perpX
+			ty := float64(state.Player.Position.Y) + perpY
+			if tx < 0 {
+				tx = 0
+			}
+			if ty < 0 {
+				ty = 0
+			}
+			w.detourTarget = world.Position{
+				X: uint32(tx),
+				Y: uint32(ty),
+			}
+			w.detourUntil = now.Add(waypointDetourTimeout)
+			w.log.Warn("town waypoint approach stuck, detouring perpendicular",
 				"unit_id", obj.UnitID,
 				"player_x", state.Player.Position.X,
 				"player_y", state.Player.Position.Y,
 				"waypoint_x", obj.Position.X,
 				"waypoint_y", obj.Position.Y,
+				"detour_x", w.detourTarget.X,
+				"detour_y", w.detourTarget.Y,
 				"distance", world.Distance(state.Player.Position, obj.Position),
-				"max_distance", w.cfg.Waypoint.MaxClickDistance,
 			)
-			w.resetApproach()
-			w.clicker.Reset()
-			return w.tickFarClick(state, obj, now)
+			return w.forceMoveToward(state, w.detourTarget, now)
 		}
+		// Nach Detour + farClick aufgebraucht → too_far (Supervisor retry).
 		w.log.Warn("town waypoint approach stuck",
 			"unit_id", obj.UnitID,
 			"player_x", state.Player.Position.X,
@@ -435,12 +495,18 @@ func (w *WaypointActions) tickApproach(state world.State, obj world.Object, stop
 	if !w.approachMoveAt.IsZero() && now.Sub(w.approachMoveAt) < w.cfg.TownWalk.MoveInterval {
 		return WaypointActionResult{Status: WaypointActionPending}
 	}
+	// Normaler Anlauf: zum Wegpunkt projizieren.
+	return w.forceMoveToward(state, obj.Position, now)
+}
+
+// forceMoveToward projiziert ein Ziel und führt einen Force Move aus.
+func (w *WaypointActions) forceMoveToward(state world.State, target world.Position, now time.Time) WaypointActionResult {
 	win, ok := w.input.Window()
 	if !ok || !screen.IsSupported(win.ClientWidth, win.ClientHeight) {
 		w.Reset()
 		return WaypointActionResult{Status: WaypointActionUnsupportedResolution, Reason: string(WaypointActionUnsupportedResolution), Done: true}
 	}
-	clientX, clientY, ok := w.projector.Project(state.Player.Position, obj.Position, win)
+	clientX, clientY, ok := w.projector.Project(state.Player.Position, target, win)
 	if !ok {
 		w.Reset()
 		return WaypointActionResult{Status: WaypointActionProjectionFailed, Reason: string(WaypointActionProjectionFailed), Done: true}
@@ -456,13 +522,11 @@ func (w *WaypointActions) tickApproach(state world.State, obj world.Object, stop
 		return WaypointActionResult{Status: WaypointActionInputError, Reason: err.Error(), Done: true}
 	}
 	w.approachMoveAt = now
-	w.log.Debug("town waypoint approach force move",
-		"unit_id", obj.UnitID,
+	w.log.Debug("town waypoint force move",
 		"player_x", state.Player.Position.X,
 		"player_y", state.Player.Position.Y,
-		"waypoint_x", obj.Position.X,
-		"waypoint_y", obj.Position.Y,
-		"distance", world.Distance(state.Player.Position, obj.Position),
+		"target_x", target.X,
+		"target_y", target.Y,
 		"client_x", clientX,
 		"client_y", clientY,
 	)

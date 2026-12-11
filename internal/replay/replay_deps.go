@@ -451,7 +451,7 @@ func replayCallError(call DependencyCall) error {
 		pathing.ErrRouteCharacterMismatch, pathing.ErrRouteGameVersionMismatch, pathing.ErrRouteLayoutUnverified, pathing.ErrRouteLayoutMismatch,
 		pathing.ErrRouteStartMismatch, pathing.ErrRouteNotFound, pathing.ErrRouteHardStuck, pathing.ErrRouteDriftExceeded,
 		pathing.ErrRouteTransitionFailed, pathing.ErrRouteSegmentTimeout, pathing.ErrRouteUnexpectedArea, pathing.ErrNavigatorNotWired,
-		pathing.ErrGameIdentityUnavailable,
+		pathing.ErrGameIdentityUnavailable, pathing.ErrMapSeedUnavailable,
 	}
 	for _, candidate := range known {
 		if strings.Contains(call.Error, candidate.Error()) {

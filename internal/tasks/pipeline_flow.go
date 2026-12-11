@@ -86,6 +86,11 @@ const (
 	// an internal route contract violation. No input is allowed during this
 	// grace; sustained unavailability still fails closed.
 	routeProgressUnavailableGrace = 2 * time.Second
+	// Der Map-Seed-Reader liefert direkt nach einem Arealwechsel für wenige
+	// Ticks keinen Wert. Ein unbekannter Seed beweist keine fremde Welt, deshalb
+	// wartet der Route-Start ohne Eingabe begrenzt zu; nach der Frist bleibt er
+	// fail-closed.
+	routeStartSeedGrace = 5 * time.Second
 	// Memory exposes integer world positions. A one-tile diagonal input can
 	// therefore resolve to a much smaller positive projection onto the sent
 	// command vector. Any unambiguous forward component is objective progress;

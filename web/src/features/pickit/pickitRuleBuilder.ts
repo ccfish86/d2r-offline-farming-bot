@@ -1,6 +1,7 @@
 import type { AppTranslator } from "../../i18n/presenters";
 
 const equipmentTypeTranslationKeys = {
+  amulets: "pickit.equipmentTypes.amulets",
   crossbows: "pickit.equipmentTypes.crossbows",
   axes: "pickit.equipmentTypes.axes",
   bows: "pickit.equipmentTypes.bows",
@@ -19,6 +20,7 @@ const equipmentTypeTranslationKeys = {
   bodyArmor: "pickit.equipmentTypes.bodyArmor",
   sorceressOrbs: "pickit.equipmentTypes.sorceressOrbs",
   grandCharms: "pickit.equipmentTypes.grandCharms",
+  rings: "pickit.equipmentTypes.rings",
   shields: "pickit.equipmentTypes.shields",
   warlockGrimoires: "pickit.equipmentTypes.warlockGrimoires",
   necromancerHeads: "pickit.equipmentTypes.necromancerHeads",
@@ -38,13 +40,14 @@ export type EquipmentTypeID = keyof typeof equipmentTypeTranslationKeys;
 export interface EquipmentTypeOption {
   id: EquipmentTypeID;
   codes: readonly string[];
-  // Charms belegen Inventarflächen, haben aber weder Sockel noch eine
-  // Gegenstandsstufe; die Sockel-/Stufenfilter des Kombinationsbauers sagen
-  // für sie nichts aus.
+  // Zauber, Juwelen, Ringe und Amulette haben weder Sockel noch eine
+  // Gegenstandsstufe und können nicht ätherisch sein; die Sockel-, Stufen- und
+  // Ätherfilter des Kombinationsbauers sagen für sie nichts aus.
   socketless?: boolean;
 }
 
 export const equipmentTypeOptions: readonly EquipmentTypeOption[] = [
+  { id: "amulets", codes: ["amul"], socketless: true },
   { id: "crossbows", codes: ["xbow"] },
   { id: "axes", codes: ["axe"] },
   { id: "bows", codes: ["bow"] },
@@ -63,6 +66,7 @@ export const equipmentTypeOptions: readonly EquipmentTypeOption[] = [
   { id: "bodyArmor", codes: ["tors"] },
   { id: "sorceressOrbs", codes: ["orb"] },
   { id: "grandCharms", codes: ["lcha"], socketless: true },
+  { id: "rings", codes: ["ring"], socketless: true },
   { id: "shields", codes: ["shie"] },
   { id: "warlockGrimoires", codes: ["grim"] },
   { id: "necromancerHeads", codes: ["head"] },

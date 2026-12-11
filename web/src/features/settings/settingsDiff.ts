@@ -5,6 +5,7 @@ const fieldLabels: Array<{ pattern: RegExp; label: (match: RegExpMatchArray) => 
   { pattern: /^characters\.([^.]+)\.queue$/, label: (m) => i18n.t("settings.fieldQueue", { character: m[1] }) },
   { pattern: /^characters\.([^.]+)\.last_difficulty$/, label: (m) => i18n.t("settings.fieldDifficulty", { character: m[1] }) },
   { pattern: /^characters\.([^.]+)\.players$/, label: (m) => i18n.t("settings.fieldPlayers", { character: m[1] }) },
+  { pattern: /^characters\.([^.]+)\.adjust_players$/, label: (m) => i18n.t("settings.fieldAdjustPlayers", { character: m[1] }) },
   { pattern: /^characters\.([^.]+)\.profile_bindings$/, label: (m) => i18n.t("settings.fieldBindings", { character: m[1] }) },
   { pattern: /^characters\.([^.]+)\.inventory_lock$/, label: (m) => i18n.t("settings.fieldInventory", { character: m[1] }) },
   { pattern: /^budgets\.max_runs$/, label: () => i18n.t("settings.maxRuns") },
@@ -57,13 +58,15 @@ export function collectLocalDiffPaths(saved: OperatorSettingsDTO, draft: Operato
     }
     if (character.last_difficulty !== baseline.last_difficulty) paths.push(`characters.${name}.last_difficulty`);
     if ((character.players ?? 1) !== (baseline.players ?? 1)) paths.push(`characters.${name}.players`);
+    if ((character.adjust_players ?? false) !== (baseline.adjust_players ?? false)) paths.push(`characters.${name}.adjust_players`);
     if (JSON.stringify(character.queue) !== JSON.stringify(baseline.queue)) paths.push(`characters.${name}.queue`);
     if (JSON.stringify(character.profile_bindings ?? {}) !== JSON.stringify(baseline.profile_bindings ?? {})) {
       paths.push(`characters.${name}.profile_bindings`);
     }
     if (JSON.stringify(character.inventory_lock ?? null) !== JSON.stringify(baseline.inventory_lock ?? null)) {
       paths.push(`characters.${name}.inventory_lock`);
-    }  }
+    }
+  }
   if (draft.budgets.max_runs !== saved.budgets.max_runs) paths.push("budgets.max_runs");
   if (draft.budgets.max_duration_ms !== saved.budgets.max_duration_ms) paths.push("budgets.max_duration_ms");
   if (draft.budgets.max_consecutive_failures !== saved.budgets.max_consecutive_failures) paths.push("budgets.max_consecutive_failures");

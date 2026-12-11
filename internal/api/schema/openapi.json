@@ -2390,6 +2390,10 @@
             "minimum": 1,
             "maximum": 8
           },
+          "adjust_players": {
+            "type": "boolean",
+            "default": false
+          },
           "profile_bindings": {
             "type": "object",
             "additionalProperties": {

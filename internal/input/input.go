@@ -192,6 +192,18 @@ func (c *Controller) Window() (WindowInfo, bool) {
 	return c.window, true
 }
 
+// boundWindowHandle returns the HWND of the bound D2R window, or 0 while no
+// window is bound. Keyboard-sensitive paths (chat IME suspension) use it to
+// address the game window itself instead of trusting the current foreground.
+func (c *Controller) boundWindowHandle() uintptr {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.bound {
+		return 0
+	}
+	return c.window.Handle
+}
+
 // Focus activates the bound D2R window and verifies that it became the
 // foreground window before a keyboard-sensitive workflow continues.
 func (c *Controller) Focus() error {

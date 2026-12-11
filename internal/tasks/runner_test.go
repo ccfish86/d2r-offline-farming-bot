@@ -1411,6 +1411,50 @@ func TestPhase17NoThreatSummonerRouteRemainsDirectPlaybackBeforeControllerWiring
 	}
 }
 
+func TestRouteStartWaitsForReadableMapSeed(t *testing.T) {
+	definition, _ := DefaultRunRegistry().Definition(RunIDSummoner)
+	base := time.Now()
+	state := areaState(world.ArcaneSanctuary)
+	state.At = base
+	newPipeline := func() *runPipeline {
+		return &runPipeline{definition: definition, phase: RunPhasePlayRoute, core: pipelineCoreState{routeID: "summoner-route"}}
+	}
+
+	t.Run("unreadable seed defers the start and never sends input", func(t *testing.T) {
+		route := &mockRoutePlayback{startErr: pathing.ErrMapSeedUnavailable}
+		pipeline := newPipeline()
+
+		result := pipeline.onTravelTick(context.Background(), Deps{Route: route}, pipelineStepPlayRoute, state, base, base)
+		if result.failed || result.complete || route.tickCalls != 0 || pipeline.travel.routeStarted {
+			t.Fatalf("first deferred start result=%+v ticks=%d started=%v", result, route.tickCalls, pipeline.travel.routeStarted)
+		}
+
+		result = pipeline.onTravelTick(context.Background(), Deps{Route: route}, pipelineStepPlayRoute, state, base.Add(routeStartSeedGrace-time.Millisecond), base)
+		if result.failed || route.tickCalls != 0 {
+			t.Fatalf("start inside grace result=%+v ticks=%d", result, route.tickCalls)
+		}
+
+		result = pipeline.onTravelTick(context.Background(), Deps{Route: route}, pipelineStepPlayRoute, state, base.Add(routeStartSeedGrace), base)
+		if !result.failed || result.reason != "route_playback_start_failed" {
+			t.Fatalf("sustained unreadable seed result=%+v, want fail-closed start failure", result)
+		}
+	})
+
+	t.Run("readable seed starts the route and clears the grace window", func(t *testing.T) {
+		route := &mockRoutePlayback{startErr: pathing.ErrMapSeedUnavailable}
+		pipeline := newPipeline()
+
+		if result := pipeline.onTravelTick(context.Background(), Deps{Route: route}, pipelineStepPlayRoute, state, base, base); result.failed {
+			t.Fatalf("deferred start result=%+v", result)
+		}
+		route.startErr = nil
+		result := pipeline.onTravelTick(context.Background(), Deps{Route: route}, pipelineStepPlayRoute, state, base.Add(100*time.Millisecond), base)
+		if result.failed || !pipeline.travel.routeStarted || !pipeline.travel.routeStartSeedUnavailableSince.IsZero() {
+			t.Fatalf("recovered start result=%+v started=%v unavailableSince=%v", result, pipeline.travel.routeStarted, pipeline.travel.routeStartSeedUnavailableSince)
+		}
+	})
+}
+
 func TestCowRouteProgressUnavailableRequiresFreshSustainedProof(t *testing.T) {
 	definition, _ := DefaultRunRegistry().Definition(RunIDCows)
 	base := time.Now()

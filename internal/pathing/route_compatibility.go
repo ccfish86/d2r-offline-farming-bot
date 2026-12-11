@@ -16,6 +16,11 @@ var (
 	ErrRouteGameVersionMismatch = errors.New("route game version mismatch")
 	// ErrRouteLayoutUnverified blocks routes when no authoritative layout proof exists.
 	ErrRouteLayoutUnverified = errors.New("route layout unverified")
+	// ErrMapSeedUnavailable blocks route start while the Act seed source is
+	// unreadable. It is retryable and must never be treated as a layout
+	// mismatch: the reader returns no seed for a few ticks after an area
+	// change, and an unknown seed is not proof of another world.
+	ErrMapSeedUnavailable = errors.New("route map seed unavailable")
 	// ErrRouteLayoutMismatch blocks routes when the active layout differs.
 	ErrRouteLayoutMismatch = errors.New("route layout mismatch")
 	// ErrRouteStartMismatch blocks routes outside their first segment area or tolerance.
@@ -54,8 +59,18 @@ func ValidateRoutePrecheck(route Route, input RoutePrecheckInput) error {
 		// whole layout derives deterministically from it), so we no longer require the
 		// load-timing-sensitive whole-snapshot Hash to match byte-for-byte. We still
 		// fail closed on a different seed/area and on a missing waypoint at the pad.
-		if route.Binding.MapSeed == nil || input.Identity.MapSeed == 0 || *route.Binding.MapSeed != input.Identity.MapSeed {
-			return fmt.Errorf("%w: map_seed route=%v active=%d", ErrRouteLayoutMismatch, route.Binding.MapSeed, input.Identity.MapSeed)
+		if route.Binding.MapSeed == nil {
+			return fmt.Errorf("%w: route has no map_seed", ErrRouteLayoutMismatch)
+		}
+		if input.Identity.MapSeed == 0 {
+			// Der Seed-Reader liefert direkt nach einem Arealwechsel für wenige
+			// Ticks keinen Wert (`reverseMapSeed` lehnt 0 als Ergebnis ab). Ein
+			// unbekannter Seed darf weder den Lauf beenden noch die Routen des
+			// Charakters invalidieren; der Aufrufer wartet begrenzt zu.
+			return ErrMapSeedUnavailable
+		}
+		if *route.Binding.MapSeed != input.Identity.MapSeed {
+			return fmt.Errorf("%w: map_seed route=%#x active=%#x", ErrRouteLayoutMismatch, *route.Binding.MapSeed, input.Identity.MapSeed)
 		}
 		if input.Layout.Version != expected.Version || input.Layout.AreaID != expected.AreaID {
 			return fmt.Errorf("%w: version/area active=%d/%d route=%d/%d", ErrRouteLayoutMismatch, input.Layout.Version, input.Layout.AreaID, expected.Version, expected.AreaID)

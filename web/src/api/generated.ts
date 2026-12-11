@@ -164,6 +164,7 @@ export interface OperatorCharacterSettingsDTO {
   last_difficulty: "normal" | "nightmare" | "hell";
   queue: Array<string>;
   players?: number;
+  adjust_players?: boolean;
   profile_bindings?: Record<string, OperatorProfileBindingsDTO>;
   inventory_lock?: OperatorInventoryLockDTO | null;
 }

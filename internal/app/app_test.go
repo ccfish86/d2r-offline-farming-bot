@@ -134,6 +134,7 @@ type mockInput struct {
 	lastStopReason   string
 	castBeltCalls    []int
 	castSkillCalls   []uint16
+	chatCalls        int
 	lastClientX      int
 	lastClientY      int
 	clickCalls       int
@@ -205,7 +206,10 @@ func (m *mockInput) ClickAtWithModifier(clientX, clientY int, _ string, _ input.
 
 func (m *mockInput) PressKey(string) error { return nil }
 
-func (m *mockInput) SendChatCommand(string) error { return nil }
+func (m *mockInput) SendChatCommand(string) error {
+	m.chatCalls++
+	return nil
+}
 
 func (m *mockInput) Focus() error {
 	m.focusCalls++

@@ -65,8 +65,11 @@ type pipelineTravelState struct {
 	fieldReadyComplete     bool
 	// routeProgressUnavailableSince guards transient read-side projection loss
 	// without letting an unavailable RoutePlayer stall the run indefinitely.
+	// routeStartSeedUnavailableSince bounds the same kind of wait for a readable
+	// map seed before route start, see [routeStartSeedGrace].
 	routeProgressUnavailableSince    time.Time
 	routeProgressUnavailableSnapshot time.Time
+	routeStartSeedUnavailableSince   time.Time
 	routeLootPointSet                bool
 	routeLootSegmentIndex            int
 	routeLootPointIndex              int
@@ -401,6 +404,7 @@ func (c *runPipeline) resetGeneration() {
 	c.travel.routeStarted = false
 	c.travel.fieldReadyComplete = false
 	c.resetRouteProgressUnavailable()
+	c.travel.routeStartSeedUnavailableSince = time.Time{}
 	c.resetEntryArrival()
 	c.travel.destinationRetryStage = entryAreaRetryIdle
 	c.travel.destinationRetryAt = time.Time{}
@@ -437,6 +441,7 @@ func (c *runPipeline) onStepEnter(step string) {
 	c.travel.navStarted = false
 	c.travel.startTownEgressStarted = false
 	c.travel.routeStarted = false
+	c.travel.routeStartSeedUnavailableSince = time.Time{}
 	c.resetRouteProgressUnavailable()
 	if step == pipelineStepWaitEntryArea {
 		c.resetEntryArrival()

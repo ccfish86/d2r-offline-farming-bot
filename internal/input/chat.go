@@ -8,7 +8,18 @@ import (
 	"unicode/utf8"
 )
 
-const chatOpenSettle = 200 * time.Millisecond
+const (
+	chatOpenSettle = 200 * time.Millisecond
+	// chatSubmitSettle separates the last typed rune from the submit Enter.
+	// D2R processes chat text on frame boundaries (~40 ms at 25 fps); an Enter
+	// that arrives within a few milliseconds of the last rune can be dropped,
+	// leaving the chat input open so later gameplay keys (e.g. the town-walk
+	// force-move key) are typed into the chat box instead of moving.
+	chatSubmitSettle = 250 * time.Millisecond
+	// chatCloseSettle gives D2R time to close the chat input and return focus
+	// to gameplay before the controller accepts the next key.
+	chatCloseSettle = 600 * time.Millisecond
+)
 
 type runeSender interface {
 	TypeRune(r rune) error
@@ -17,11 +28,21 @@ type runeSender interface {
 // SendChatCommand opens D2R chat, types an allowlisted command, and submits it.
 // The only accepted command is `/players 1` through `/players 8`. Chat text uses
 // layout-mapped virtual keys, not Unicode, because D2R ignores `KEYEVENTF_UNICODE`.
+// While the command is typed, the bound window's IME conversion is suspended and
+// then restored: an active Chinese input method would otherwise intercept the raw
+// virtual keys into a pinyin composition window, the submit Enter would only
+// commit the composition, and the open chat box would swallow all later
+// gameplay keys instead of moving the character.
 func (c *Controller) SendChatCommand(command string) error {
 	if err := validateOfflinePlayersCommand(command); err != nil {
 		return err
 	}
 	return c.withGameplayAction(func() error {
+		hwnd := c.boundWindowHandle()
+		if state, suspended := suspendIME(hwnd); suspended {
+			defer resumeIME(hwnd, state)
+			c.log.Info("chat input suspended IME conversion", "hwnd", fmt.Sprintf("0x%X", hwnd))
+		}
 		if err := c.pressKey("enter", "chat_open"); err != nil {
 			return err
 		}
@@ -29,9 +50,11 @@ func (c *Controller) SendChatCommand(command string) error {
 		if err := c.typeText(command, "chat_body"); err != nil {
 			return err
 		}
+		c.timings.sleep(chatSubmitSettle)
 		if err := c.pressKey("enter", "chat_send"); err != nil {
 			return err
 		}
+		c.timings.sleep(chatCloseSettle)
 		return nil
 	})
 }

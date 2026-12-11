@@ -16,6 +16,7 @@ describe("settingsDiff", () => {
     expect(labelChangedField("input.pause_hotkey")).toBe("Pause-Hotkey");
     expect(labelChangedField("characters.mrbones.queue")).toBe("Routenreihenfolge (mrbones)");
     expect(labelChangedField("characters.mrbones.players")).toBe("Spieleranzahl (mrbones)");
+    expect(labelChangedField("characters.mrbones.adjust_players")).toBe("Schwierigkeit anpassen (mrbones)");
     expect(summarizeChangedFields(["input.pause_hotkey", "budgets.max_runs"])).toBe("Pause-Hotkey, Maximale Routenausführungen");
   });
 
@@ -32,5 +33,12 @@ describe("settingsDiff", () => {
     const draft = structuredClone(base);
     draft.characters.mrbones.players = 8;
     expect(collectLocalDiffPaths(base, draft)).toEqual(["characters.mrbones.players"]);
+  });
+
+  it("erkennt Schwierigkeits-Diffs nur bei echtem Opt-in", () => {
+    expect(collectLocalDiffPaths(base, structuredClone(base))).toEqual([]);
+    const draft = structuredClone(base);
+    draft.characters.mrbones.adjust_players = true;
+    expect(collectLocalDiffPaths(base, draft)).toEqual(["characters.mrbones.adjust_players"]);
   });
 });

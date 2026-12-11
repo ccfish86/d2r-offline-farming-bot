@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Tyniann/d2r-offline-farming-bot/internal/config"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/process"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
@@ -33,6 +33,12 @@ func TestEffectivePlayersDefaultsMissingToOne(t *testing.T) {
 	}
 	if got := LoadoutPlayers(&CharacterLoadoutSnapshot{Players: 5}); got != 5 {
 		t.Fatalf("frozen = %d", got)
+	}
+	if LoadoutAdjustPlayers(nil) || LoadoutAdjustPlayers(&CharacterLoadoutSnapshot{Players: 5}) {
+		t.Fatal("missing opt-in must default to no players adjustment")
+	}
+	if !LoadoutAdjustPlayers(&CharacterLoadoutSnapshot{AdjustPlayers: true}) {
+		t.Fatal("frozen opt-in lost")
 	}
 }
 
@@ -104,11 +110,51 @@ func TestOfflinePlayersFadeDelayWaitsAfterNewGameOnly(t *testing.T) {
 	}
 }
 
+func TestApplyOfflinePlayersCommandSendsOncePerProcess(t *testing.T) {
+	proc := &mockProcess{status: process.Status{State: process.StateAttached, PID: 42}}
+	in := &mockInput{}
+	rt := testRuntimeWithInput(proc, &mockProbe{}, in, Options{Loadout: &CharacterLoadoutSnapshot{Players: 5, AdjustPlayers: true}})
+	rt.World.Update(validSnapshot(100))
+	if err := rt.applyOfflinePlayersCommand(); err != nil {
+		t.Fatal(err)
+	}
+	if in.chatCalls != 1 {
+		t.Fatalf("chat calls = %d, want the first game to send /players", in.chatCalls)
+	}
+	// D2R carries the value into every later game of the same process.
+	if err := rt.applyOfflinePlayersCommand(); err != nil {
+		t.Fatal(err)
+	}
+	if in.chatCalls != 1 {
+		t.Fatalf("chat calls = %d, want the second game to inherit /players", in.chatCalls)
+	}
+	// A changed loadout value must be reapplied.
+	rt.Options.Loadout = &CharacterLoadoutSnapshot{Players: 3, AdjustPlayers: true}
+	if err := rt.applyOfflinePlayersCommand(); err != nil {
+		t.Fatal(err)
+	}
+	if in.chatCalls != 2 {
+		t.Fatalf("chat calls = %d, want a resend after the value changed", in.chatCalls)
+	}
+	// A restarted client process starts without the setting again.
+	rt.Options.Loadout = &CharacterLoadoutSnapshot{Players: 3, AdjustPlayers: true}
+	proc.status = process.Status{State: process.StateAttached, PID: 43}
+	if err := rt.applyOfflinePlayersCommand(); err != nil {
+		t.Fatal(err)
+	}
+	if in.chatCalls != 3 {
+		t.Fatalf("chat calls = %d, want a resend after the process restarted", in.chatCalls)
+	}
+}
+
 func TestFinishVerifiedQueueGameCancelsDuringFadeWait(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	time.AfterFunc(10*time.Millisecond, cancel)
-	unit := &runtimeQueueUnit{runtime: &Runtime{Log: config.NewLogger("error")}}
+	proc := &mockProcess{status: process.Status{State: process.StateAttached, PID: 42}}
+	in := &mockInput{}
+	rt := testRuntimeWithInput(proc, &mockProbe{}, in, Options{Loadout: &CharacterLoadoutSnapshot{Players: 5, AdjustPlayers: true}})
+	unit := &runtimeQueueUnit{runtime: rt}
 	started := time.Now()
 	err := unit.finishVerifiedQueueGame(ctx, false)
 	if !errors.Is(err, context.Canceled) {
@@ -116,5 +162,22 @@ func TestFinishVerifiedQueueGameCancelsDuringFadeWait(t *testing.T) {
 	}
 	if elapsed := time.Since(started); elapsed >= time.Second {
 		t.Fatalf("canceled fade wait took %s", elapsed)
+	}
+}
+
+func TestFinishVerifiedQueueGameSkipsFadeWaitWithoutAdjustOptIn(t *testing.T) {
+	proc := &mockProcess{status: process.Status{State: process.StateAttached, PID: 42}}
+	in := &mockInput{}
+	rt := testRuntimeWithInput(proc, &mockProbe{}, in, Options{Loadout: &CharacterLoadoutSnapshot{Players: 5}})
+	unit := &runtimeQueueUnit{runtime: rt}
+	started := time.Now()
+	if err := unit.finishVerifiedQueueGame(context.Background(), false); err != nil {
+		t.Fatal(err)
+	}
+	if elapsed := time.Since(started); elapsed >= time.Second {
+		t.Fatalf("disabled adjustment still waited %s for the fade", elapsed)
+	}
+	if in.chatCalls != 0 {
+		t.Fatalf("chat calls = %d, want no /players without the opt-in", in.chatCalls)
 	}
 }

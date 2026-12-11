@@ -155,9 +155,22 @@ func (c *runPipeline) tickTravel(ctx context.Context, deps pipelineTravelDeps, s
 				if errors.Is(err, pathing.ErrGameIdentityUnavailable) {
 					return stepResult{}
 				}
+				if errors.Is(err, pathing.ErrMapSeedUnavailable) {
+					// Der Seed-Reader fällt direkt nach einem Arealwechsel kurz aus.
+					// Ohne lesbaren Seed darf weder der Lauf enden noch die Routen
+					// des Charakters invalidiert werden: Der Aufrufer wartet ohne
+					// Eingabe zu und bricht erst nach [routeStartSeedGrace] ab.
+					if c.travel.routeStartSeedUnavailableSince.IsZero() {
+						c.travel.routeStartSeedUnavailableSince = now
+					}
+					if now.Sub(c.travel.routeStartSeedUnavailableSince) < routeStartSeedGrace {
+						return stepResult{}
+					}
+				}
 				return stepResult{failed: true, reason: "route_playback_start_failed"}
 			}
 			c.travel.routeStarted = true
+			c.travel.routeStartSeedUnavailableSince = time.Time{}
 		}
 		if c.core.routeCombat.Enabled && c.definition.HasCapability(RunCapabilityRouteClear) {
 			if !w.Valid || w.Phase != world.GamePhaseInGame {

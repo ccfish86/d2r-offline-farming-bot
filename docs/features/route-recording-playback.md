@@ -141,7 +141,7 @@ Die Beispielkoordinaten sind nicht produktiv. Numerische Area-IDs sind die persi
 | `binding.character_name` | Erforderlich und muss exakt dem Memory-bestätigten aktiven Offline-Charakter entsprechen. |
 | `binding.character_class` | Erforderlicher Plausibilitätswert; ersetzt den Charakternamen nicht. |
 | `binding.difficulty` | Erforderliches Operator-/GUI-Label: `normal`, `nightmare` oder `hell`. Es ist keine alleinige Sicherheitsquelle. |
-| `binding.map_seed` | Diagnosewert und Same-World-Nachweis für Field-Route-Bindings mit `anchors` (Area-Geometrie folgt deterministisch aus dem Seed). Er unterscheidet weder Charakter noch Difficulty und ersetzt deshalb keinen Identitätsnachweis. |
+| `binding.map_seed` | Diagnosewert und Same-World-Nachweis für Field-Route-Bindings mit `anchors` (Area-Geometrie folgt deterministisch aus dem Seed). Er unterscheidet weder Charakter noch Difficulty und ersetzt deshalb keinen Identitätsnachweis. Ein aktiver Seed von `0` bedeutet, dass der Reader gerade keinen Wert liefert; das ist kein Layout-Mismatch, sondern eine kurzzeitige Leselücke. |
 | `binding.game_version` | Erforderlich und muss standardmäßig exakt `memory.game_version` entsprechen. |
 | `binding.profile_id` | Optionales Organisationsfeld für CLI/GUI; besitzt keine Sicherheitswirkung. |
 | `binding.layout_fingerprint` | Verpflichtender autoritativer Startlayout-Nachweis aus Phase 6.1d; Version, Area, Ankerzahl und SHA-256 werden validiert. Neuaufnahmen persistieren zusätzlich die strukturelle Ankerliste `anchors` (Waypoint und Entrances, ohne Truhen/Portale) für die tolerante Prüfung gegen `map_seed`. |
@@ -377,6 +377,7 @@ Der Countess-Adapter verwendet die generische Route-Infrastruktur ohne eigene Ro
 - anschließend delegiert er an denselben generischen `RoutePlayer` aus Phase 6.6;
 - Route-, Segment-, Transition-, Abschluss- und Fehlerereignisse werden in die bestehende Countess-Run-Telemetrie geschrieben;
 - fehlende ID, unbekannte/ungültige Route, Identity-/Layout-Mismatch oder Playback-Fehler beenden den Task fail-closed;
+- ein kurzzeitig unlesbarer Map Seed (`0`) ist kein Layout-Mismatch: `play_bound_route` wartet ohne Eingabe höchstens fünf Sekunden auf einen lesbaren Seed, invalidiert in dieser Zeit keine Route des Charakters und endet erst danach fail-closed mit `route_playback_start_failed`;
 - kein stiller Explorer-Fallback im regulären Erfolgspfad;
 - `play-route` darf nach Prozessstart nur in Act-1-Town, am verifizierten Black-Marsh-Start oder bereits auf Cellar 5 beginnen. Mittlere Route-Areas sind kein zulässiges Resume.
 

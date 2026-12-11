@@ -47,6 +47,7 @@ type OperatorCharacterSettings struct {
 	LastDifficulty  string                             `yaml:"last_difficulty" json:"last_difficulty"`
 	Queue           []string                           `yaml:"queue" json:"queue"`
 	Players         int                                `yaml:"players" json:"players"`
+	AdjustPlayers   bool                               `yaml:"adjust_players" json:"adjust_players"` // Opt-in: /players nach Spielstart senden; fehlender Wert bedeutet kein Anpassungseingriff
 	ProfileBindings map[string]OperatorProfileBindings `yaml:"profile_bindings,omitempty" json:"profile_bindings,omitempty"`
 	InventoryLock   *OperatorInventoryLock             `yaml:"inventory_lock,omitempty" json:"inventory_lock,omitempty"`
 }
@@ -498,6 +499,7 @@ func defaultOperatorCharacterSettings(difficulty string, queue []string) Operato
 		LastDifficulty: difficulty,
 		Queue:          append([]string(nil), queue...),
 		Players:        DefaultOfflinePlayers,
+		AdjustPlayers:  DefaultAdjustPlayers,
 	}
 }
 

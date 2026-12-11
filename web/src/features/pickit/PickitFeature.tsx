@@ -138,12 +138,13 @@ export function PickitFeature({ selectedCharacter: assignmentCharacter, runs, lo
     () => equipmentTypeOptions.filter((option) => selectedTypes.includes(option.id)),
     [selectedTypes],
   );
-  // Zauber haben weder Gegenstandsstufe noch Sockel; die zugehörigen Eingaben
-  // werden gesperrt, damit keine Regel entsteht, die nie greifen kann.
+  // Zauber, Juwelen, Ringe und Amulette haben weder Gegenstandsstufe noch
+  // Sockel; die zugehörigen Eingaben werden gesperrt, damit keine Regel
+  // entsteht, die nie greifen kann.
   const socketlessOnly = selectedTypeOptions.length > 0 && selectedTypeOptions.every((option) => option.socketless);
-  // Schwellen auf `[stat]` gelten nur für Zauber und Juwelen. Bei einer Mischung
-  // mit gesockelten Typen würden sie auch auf Ware angewandt, die sie nicht
-  // betreffen, deshalb erscheint die Auswahl nur bei reiner Zauber-/Juwelen-Wahl.
+  // Schwellen auf `[stat]` gelten nur für Typen ohne Sockel und Stufe. Bei einer
+  // Mischung mit gesockelten Typen würden sie auch auf Ware angewandt, die sie
+  // nicht betreffen, deshalb erscheint die Auswahl nur bei rein ungesockelter Wahl.
   const availableValuableStats = useMemo(
     () => socketlessOnly ? valuableStatsForTypes(catalog?.valuable_stats ?? [], selectedTypeOptions.flatMap((option) => option.codes)) : [],
     [catalog, selectedTypeOptions, socketlessOnly],

@@ -44,9 +44,18 @@ func (a *routePlaybackAdapter) setTelemetry(trace *telemetry.Recorder) { a.telem
 func (a *routePlaybackAdapter) Start(routeID string, state world.State, tickNow time.Time) (startErr error) {
 	a.Reset()
 	defer func() {
-		if startErr != nil && a.log != nil {
-			a.log.Warn("run route playback start failed", "route_id", routeID, "area_id", state.Area.ID, "player_x", state.Player.Position.X, "player_y", state.Player.Position.Y, "error", startErr)
+		if startErr == nil || a.log == nil {
+			return
 		}
+		attrs := []any{"route_id", routeID, "area_id", state.Area.ID, "player_x", state.Player.Position.X, "player_y", state.Player.Position.Y, "error", startErr}
+		if errors.Is(startErr, pathing.ErrMapSeedUnavailable) {
+			// Der Aufrufer wartet nach einem Arealwechsel begrenzt auf einen
+			// lesbaren Map-Seed. Der Start ist dann aufgeschoben, nicht
+			// gescheitert, und darf die Routen des Charakters nicht invalidieren.
+			a.log.Warn("run route playback start deferred", attrs...)
+			return
+		}
+		a.log.Warn("run route playback start failed", attrs...)
 	}()
 	var route pathing.Route
 	if a.lifecycle != nil {

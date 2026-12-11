@@ -78,6 +78,8 @@ type Runtime struct {
 	stopAfterRunHotkeyHandler func() error
 	runReadinessPending       bool
 	runReadinessMercSince     time.Time // first unreadable-Merc snapshot, anchors the cold-start grace
+	offlinePlayersPID         uint32    // client process that received the last `/players`; the value carries over to later games in the same process
+	offlinePlayersValue       int       // frozen `/players` value last sent successfully on that process
 	productiveRunActive       bool
 	recoveryStep              atomic.Pointer[string]
 	mercenaryDeath            mercenaryDeathGuard

@@ -111,9 +111,15 @@ export function DifficultySelect({ ctx, model }: { ctx: CharacterContext; model:
   </select>;
 }
 
+/** AdjustPlayersSwitch ist das Opt-in für den /players-Eingriff nach Spielstart. Ohne Schalter sendet der Bot keinen Chat-Befehl und die Spieleranzahl bleibt unberührt. */
+export function AdjustPlayersSwitch({ ctx, model }: { ctx: CharacterContext; model: SettingsModel }) {
+  const { t } = model;
+  return <Switch checked={ctx.adjustPlayers} disabled={!model.mutable || !ctx.settings} onChange={ctx.setAdjustPlayers} label={t("characters.adjustPlayersTitle")} />;
+}
+
 export function PlayersSelect({ ctx, model }: { ctx: CharacterContext; model: SettingsModel }) {
   const { t } = model;
-  return <select aria-label={t("characters.playersAria")} value={ctx.players} disabled={!model.mutable || !ctx.settings} onChange={(event) => ctx.setPlayers(Number(event.target.value))}>
+  return <select aria-label={t("characters.playersAria")} value={ctx.players} disabled={!model.mutable || !ctx.settings || !ctx.adjustPlayers} onChange={(event) => ctx.setPlayers(Number(event.target.value))}>
     {[1, 2, 3, 4, 5, 6, 7, 8].map((value) => <option key={value} value={value}>{value}</option>)}
   </select>;
 }

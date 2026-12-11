@@ -21,10 +21,14 @@ func TestOperatorSettingsPlayersDefaultRangeAndLoadoutFreeze(t *testing.T) {
 	if initial.Characters["mrbones"].Players != DefaultOfflinePlayers {
 		t.Fatalf("default players=%d", initial.Characters["mrbones"].Players)
 	}
+	if initial.Characters["mrbones"].AdjustPlayers != DefaultAdjustPlayers {
+		t.Fatalf("default adjust_players=%v", initial.Characters["mrbones"].AdjustPlayers)
+	}
 
 	replacement := cloneOperatorSettings(initial)
 	value := replacement.Characters["mrbones"]
 	value.Players = 8
+	value.AdjustPlayers = true
 	replacement.Characters["mrbones"] = value
 	change, err := store.Update(initial.Revision, replacement)
 	if err != nil {
@@ -32,6 +36,9 @@ func TestOperatorSettingsPlayersDefaultRangeAndLoadoutFreeze(t *testing.T) {
 	}
 	if change.Settings.Characters["mrbones"].Players != 8 {
 		t.Fatalf("persisted players=%d", change.Settings.Characters["mrbones"].Players)
+	}
+	if !change.Settings.Characters["mrbones"].AdjustPlayers {
+		t.Fatal("persisted adjust_players lost")
 	}
 
 	invalid := cloneOperatorSettings(change.Settings)
@@ -43,16 +50,20 @@ func TestOperatorSettingsPlayersDefaultRangeAndLoadoutFreeze(t *testing.T) {
 	}
 
 	body := string(mustMarshalOperatorSettings(change.Settings))
-	stripped := regexp.MustCompile(`(?m)^[ \t]*players: 8\n`).ReplaceAllString(body, "")
-	if stripped == body {
+	noPlayers := regexp.MustCompile(`(?m)^[ \t]*players: 8\n`).ReplaceAllString(body, "")
+	if noPlayers == body {
 		t.Fatal("expected players field in marshaled settings")
+	}
+	stripped := regexp.MustCompile(`(?m)^[ \t]*adjust_players: true\n`).ReplaceAllString(noPlayers, "")
+	if stripped == noPlayers {
+		t.Fatal("expected adjust_players field in marshaled settings")
 	}
 	if err = os.WriteFile(store.path, []byte(stripped), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	reloaded, err := store.Snapshot()
-	if err != nil || reloaded.Characters["mrbones"].Players != DefaultOfflinePlayers {
-		t.Fatalf("missing field players=%d err=%v", reloaded.Characters["mrbones"].Players, err)
+	if err != nil || reloaded.Characters["mrbones"].Players != DefaultOfflinePlayers || reloaded.Characters["mrbones"].AdjustPlayers != DefaultAdjustPlayers {
+		t.Fatalf("missing field players=%d adjust_players=%v err=%v", reloaded.Characters["mrbones"].Players, reloaded.Characters["mrbones"].AdjustPlayers, err)
 	}
 }
 

@@ -21,6 +21,7 @@ type CharacterLoadoutSnapshot struct {
 	InventoryConfigured bool
 	InventoryGrid       [][]int // defensive copy; nil when unconfigured
 	Players             int     // frozen /players 1–8; 0 means default 1
+	AdjustPlayers       bool    // frozen opt-in to send /players after a game start; default false
 }
 
 // CharacterLoadoutResolver resolves OperatorSettings Schema 3 into an immutable runtime snapshot.
@@ -79,6 +80,7 @@ func (r *CharacterLoadoutResolver) Resolve(character string) (CharacterLoadoutSn
 		BindingsComplete:    ProfileBindingsComplete(bindings, profile),
 		InventoryConfigured: value.InventoryLock != nil,
 		Players:             EffectivePlayers(value.Players),
+		AdjustPlayers:       value.AdjustPlayers,
 	}
 	if value.InventoryLock != nil {
 		snapshot.InventoryGrid = cloneInventoryGrid(value.InventoryLock.Grid)

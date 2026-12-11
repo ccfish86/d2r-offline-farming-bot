@@ -55,7 +55,7 @@ func TestWaypointActionsTickTownWaypointFailures(t *testing.T) {
 		}
 	})
 
-	t.Run("too far walks, clicks the object, then fails when it does not arrive", func(t *testing.T) {
+	t.Run("too far walks, detours, clicks the object, then fails when it does not arrive", func(t *testing.T) {
 		in := newMockInput()
 		cfg := DefaultConfig()
 		cfg.Waypoint.MaxClickDistance = 1
@@ -68,11 +68,18 @@ func TestWaypointActionsTickTownWaypointFailures(t *testing.T) {
 			t.Fatalf("approach tick = %+v moves=%v keys=%v, want one force move", res, in.moves, in.keys)
 		}
 
-		// Der Anlauf steht: statt sofort aufzugeben, tippt der Bot das Objekt an.
+		// Erster Stillstand: Detour wird ausgelöst, nicht direkt farClick.
 		st.At = st.At.Add(3500 * time.Millisecond)
 		res = actions.TickTownWaypoint(context.Background(), st)
-		if res.Status != WaypointActionPending || !actions.farClickTried || len(in.keys) != 1 {
-			t.Fatalf("stuck tick = %+v farClick=%v keys=%v, want a hover search on the object", res, actions.farClickTried, in.keys)
+		if res.Status != WaypointActionPending || !actions.detourTried || actions.farClickTried {
+			t.Fatalf("detour tick = %+v detour=%v farClick=%v, want detour started", res, actions.detourTried, actions.farClickTried)
+		}
+
+		// Detour-Zeitraum vergeht ohne Fortschritt: farClick wird ausgelöst.
+		st.At = st.At.Add(waypointDetourTimeout + time.Second)
+		res = actions.TickTownWaypoint(context.Background(), st)
+		if res.Status != WaypointActionPending || !actions.farClickTried {
+			t.Fatalf("stuck tick = %+v farClick=%v, want farClick after detour", res, actions.farClickTried)
 		}
 
 		st.Hover = world.HoverInfo{IsHovered: true, UnitType: world.HoverUnitTypeObject, UnitID: 7}
@@ -193,9 +200,9 @@ func TestWaypointActionsWalksIntoClickRangeBeforeClicking(t *testing.T) {
 	}
 }
 
-// Bleibt der Anlauf vor dem Wegpunkt an Wasser oder einer Kante stehen, klickt
-// der Bot das sichtbare Objekt an, läuft mit dem Charakter hin und öffnet den
-// Wegpunkt danach aus Klick-Reichweite — statt den Lauf mit too_far zu beenden.
+// Bleibt der Anlauf vor dem Wegpunkt an Wasser oder einer Kante stehen, weicht
+// der Bot senkrecht aus (Detour), klickt dann das sichtbare Objekt an und öffnet
+// den Wegpunkt danach aus Klick-Reichweite — statt den Lauf mit too_far zu beenden.
 func TestWaypointActionsWalksInAfterStuckApproachByClickingTheObject(t *testing.T) {
 	in := newMockInput()
 	actions := NewWaypointActions(config.NewLogger("error"), in, DefaultConfig())
@@ -212,8 +219,15 @@ func TestWaypointActionsWalksInAfterStuckApproachByClickingTheObject(t *testing.
 		t.Fatalf("approach tick = %+v keys=%v, want one force move", res, in.keys)
 	}
 
-	// Der Anlauf steht: Objektklick ersetzt den Abbruch.
+	// Erster Stillstand: Detour wird ausgelöst.
 	st.At = st.At.Add(DefaultConfig().TownWalk.StuckTimeout + 100*time.Millisecond)
+	res = actions.TickTownWaypoint(context.Background(), st)
+	if res.Status != WaypointActionPending || !actions.detourTried {
+		t.Fatalf("detour tick = %+v detour=%v, want detour started", res, actions.detourTried)
+	}
+
+	// Detour-Zeit vergeht: farClick wird ausgelöst.
+	st.At = st.At.Add(waypointDetourTimeout + 100*time.Millisecond)
 	res = actions.TickTownWaypoint(context.Background(), st)
 	if res.Status != WaypointActionPending || !actions.farClickTried {
 		t.Fatalf("stuck tick = %+v farClick=%v, want an object click", res, actions.farClickTried)
@@ -576,5 +590,59 @@ func TestWaypointActionsFallsBackToWalkingWhenCastHoverFails(t *testing.T) {
 	res = actions.TickTownWaypoint(context.Background(), st)
 	if res.Status != WaypointActionPending || len(in.keys) != 1 || caster.calls != 0 {
 		t.Fatalf("walk tick = %+v keys=%v cast_calls=%d", res, in.keys, caster.calls)
+	}
+}
+
+// TestWaypointActionsDetourResolvesObstacle prüft, dass der senkrechte Detour
+// den Charakter am Hindernis vorbeibringt und der Wegpunkt danach normal
+// geöffnet werden kann, ohne farClick oder too_far.
+func TestWaypointActionsDetourResolvesObstacle(t *testing.T) {
+	in := newMockInput()
+	cfg := DefaultConfig()
+	cfg.Waypoint.MaxClickDistance = 15
+	cfg.TownWalk.StuckTimeout = 3 * time.Second
+	actions := NewWaypointActions(config.NewLogger("error"), in, cfg)
+	st := waypointState()
+	st.At = time.Unix(200, 0)
+	// Wegpunkt 20 Kacheln entfernt (außerhalb Klick-Gate).
+	st.Objects[0].Position = world.Position{X: 119, Y: 91}
+
+	// Erster Force Move zum Wegpunkt.
+	res := actions.TickTownWaypoint(context.Background(), st)
+	if res.Status != WaypointActionPending || len(in.keys) != 1 {
+		t.Fatalf("approach tick = %+v keys=%v, want one force move", res, in.keys)
+	}
+
+	// Stillstand: Detour startet.
+	st.At = st.At.Add(cfg.TownWalk.StuckTimeout + 100*time.Millisecond)
+	res = actions.TickTownWaypoint(context.Background(), st)
+	if res.Status != WaypointActionPending || !actions.detourTried || actions.farClickTried {
+		t.Fatalf("detour tick = %+v detour=%v farClick=%v, want detour only", res, actions.detourTried, actions.farClickTried)
+	}
+
+	// Detour bringt Charakter näher an den Wegpunkt (Hindernis umgangen).
+	st.Player.Position = world.Position{X: 112, Y: 96}
+	st.At = st.At.Add(cfg.TownWalk.MoveInterval + time.Millisecond)
+	res = actions.TickTownWaypoint(context.Background(), st)
+	if res.Status != WaypointActionPending {
+		t.Fatalf("detour progress tick = %+v, want pending", res)
+	}
+
+	// Abwarten der Stillstand-Settling.
+	st.At = st.At.Add(cfg.TownWalk.SettleTimeout + time.Millisecond)
+	res = actions.TickTownWaypoint(context.Background(), st)
+	if res.Status != WaypointActionPending || len(in.clicks) != 0 {
+		t.Fatalf("aim tick = %+v clicks=%v, want pending hover probe", res, in.clicks)
+	}
+
+	// Hover bestätigt: Klick öffnet den Wegpunkt.
+	st.Hover = world.HoverInfo{IsHovered: true, UnitType: world.HoverUnitTypeObject, UnitID: 7}
+	res = actions.TickTownWaypoint(context.Background(), st)
+	if res.Status != WaypointActionClicked || !res.Done {
+		t.Fatalf("click tick = %+v, want clicked", res)
+	}
+	// Kein farClick wurde jemals ausgelöst.
+	if actions.farClickTried {
+		t.Fatal("farClickTried should remain false after successful detour")
 	}
 }

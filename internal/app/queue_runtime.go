@@ -750,7 +750,13 @@ func startTownNormalizationFailureReason(err error) string {
 }
 
 func (u *runtimeQueueUnit) finishVerifiedQueueGame(ctx context.Context, alreadyActive bool) error {
-	if delay := offlinePlayersFadeDelay(alreadyActive); delay > 0 {
+	// D2R carries `/players` into every later game of the same client process,
+	// so a game that inherits the value skips the fade wait entirely; only a
+	// fresh process or a changed loadout value pays it. A character without the
+	// `adjust_players` opt-in never sends the command and never waits.
+	skipPlayers := !LoadoutAdjustPlayers(u.runtime.Options.Loadout) ||
+		u.runtime.offlinePlayersAlreadyApplied(LoadoutPlayers(u.runtime.Options.Loadout))
+	if delay := offlinePlayersFadeDelay(alreadyActive); delay > 0 && !skipPlayers {
 		u.runtime.Log.Info("offline players waiting for game fade", "settle_ms", delay.Milliseconds())
 		timer := time.NewTimer(delay)
 		defer timer.Stop()
@@ -917,7 +923,9 @@ func isMandatoryControlledExit(reason string) bool {
 func isDirectCurrentAreaRetry(reason string) bool {
 	// A death already rebuilt the world on the next run: the body waits in town
 	// and the same queue index must resume there instead of stopping the session.
-	return reason == "town_portal_enter_failed" || reason == "cow_return_portal_failed" || reason == "player_died"
+	// too_far from the town waypoint means the character is in town but cannot
+	// reach the waypoint (terrain obstacle). Exit and re-enter spawns near it.
+	return reason == "town_portal_enter_failed" || reason == "cow_return_portal_failed" || reason == "player_died" || reason == "too_far"
 }
 
 // classifyFailedQueueRun maps a productive task failure onto a supervisor

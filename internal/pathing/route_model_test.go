@@ -185,6 +185,14 @@ func TestValidateRoutePrecheckStructuralAnchors(t *testing.T) {
 	if err := ValidateRoutePrecheck(route, seedMismatch); !errors.Is(err, ErrRouteLayoutMismatch) {
 		t.Fatalf("seed mismatch err = %v", err)
 	}
+	unreadableSeed := base
+	unreadableSeed.Identity.MapSeed = 0
+	if err := ValidateRoutePrecheck(route, unreadableSeed); !errors.Is(err, ErrMapSeedUnavailable) {
+		t.Fatalf("unreadable seed err = %v", err)
+	}
+	if errors.Is(ValidateRoutePrecheck(route, unreadableSeed), ErrRouteLayoutMismatch) {
+		t.Fatal("unreadable seed must not prove another world")
+	}
 	missingWaypoint := base
 	missingWaypoint.Layout.Anchors = []string{"o:267:150,150"}
 	if err := ValidateRoutePrecheck(route, missingWaypoint); !errors.Is(err, ErrRouteLayoutMismatch) {

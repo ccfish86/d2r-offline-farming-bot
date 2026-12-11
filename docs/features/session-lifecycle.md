@@ -67,7 +67,7 @@ Der aktuelle Lifecycle unterstützt:
 
 Ein übernommenes Spiel (`idle_in_game` mit gebundenem Fenster und validem In-Game-Snapshot) beginnt dort, wo der Operator stand. Die Übernahme verlangt deshalb entweder Rogue Encampment oder die Heimatstadt des ersten Queue-Eintrags (`app.QueueAdoptAreas`); nur der erste Eintrag zählt, weil alle folgenden Einträge aus einem frischen Spiel starten. Passt die gespeicherte Startposition nicht zur Spawn-Egress-Route des Runs (`ErrRouteStartMismatch`), bricht der Reise-Schritt nicht ab: Er übergibt an den Wegpunkt-Schritt derselben Stadt, der den Wegpunkt zu Fuß oder per Telekinese öffnet und das Menü aufruft.
 
-Nach bestätigtem In-Game sendet die Queue genau einmal den Offline-`/players`-Befehl des eingefrorenen Charakters. Same-Game-Folgeruns wiederholen ihn nicht. Details: [Offline-Spieleranzahl](offline-players.md).
+Nach bestätigtem In-Game sendet die Queue genau einmal den Offline-`/players`-Befehl des eingefrorenen Charakters, jedoch nur, wenn dessen `adjust_players`-Opt-in gesetzt ist; ohne Opt-in entfallen Wart und Chat vollständig. Same-Game-Folgeruns wiederholen ihn nicht. Details: [Offline-Spieleranzahl](offline-players.md).
 
 ## Vorbedingung vor dem Queue-Start
 

@@ -38,6 +38,21 @@ func TestSendChatCommandTypesPlayersAndSubmits(t *testing.T) {
 	if len(sleeps) < 2 || sleeps[1] != chatOpenSettle {
 		t.Fatalf("sleeps = %v, want chat settle after open-key delay", sleeps)
 	}
+	// A dropped submit Enter leaves the chat input open; the typed command must
+	// be separated from the send key by chatSubmitSettle, and the call must not
+	// return before chatCloseSettle handed focus back to gameplay.
+	submitSeen := false
+	for _, d := range sleeps {
+		if d == chatSubmitSettle {
+			submitSeen = true
+		}
+	}
+	if !submitSeen {
+		t.Fatalf("sleeps = %v, want chatSubmitSettle before the send Enter", sleeps)
+	}
+	if sleeps[len(sleeps)-1] != chatCloseSettle {
+		t.Fatalf("last sleep = %v, want chatCloseSettle after the send Enter", sleeps[len(sleeps)-1])
+	}
 }
 
 func TestSendChatCommandRejectsUnknownText(t *testing.T) {

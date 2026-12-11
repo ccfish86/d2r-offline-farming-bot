@@ -20,6 +20,7 @@ type OperatorCharacterSettingsDTO struct {
 	LastDifficulty  string                                `json:"last_difficulty"`
 	Queue           []string                              `json:"queue"`
 	Players         int                                   `json:"players"`
+	AdjustPlayers   bool                                  `json:"adjust_players"`
 	ProfileBindings map[string]OperatorProfileBindingsDTO `json:"profile_bindings,omitempty"`
 	InventoryLock   *OperatorInventoryLockDTO             `json:"inventory_lock"`
 }
@@ -120,7 +121,7 @@ func operatorCharacterSettingsDTO(value app.OperatorCharacterSettings) OperatorC
 	dto := OperatorCharacterSettingsDTO{
 		CharacterClass: value.CharacterClass, CombatProfile: value.CombatProfile,
 		LastDifficulty: value.LastDifficulty, Queue: append([]string(nil), value.Queue...),
-		Players: app.EffectivePlayers(value.Players),
+		Players: app.EffectivePlayers(value.Players), AdjustPlayers: value.AdjustPlayers,
 	}
 	if value.ProfileBindings != nil {
 		dto.ProfileBindings = make(map[string]OperatorProfileBindingsDTO, len(value.ProfileBindings))
@@ -160,7 +161,7 @@ func operatorCharacterSettingsFromDTO(value OperatorCharacterSettingsDTO) app.Op
 	settings := app.OperatorCharacterSettings{
 		CharacterClass: value.CharacterClass, CombatProfile: value.CombatProfile,
 		LastDifficulty: value.LastDifficulty, Queue: append([]string(nil), value.Queue...),
-		Players: app.EffectivePlayers(value.Players),
+		Players: app.EffectivePlayers(value.Players), AdjustPlayers: value.AdjustPlayers,
 	}
 	if value.ProfileBindings != nil {
 		settings.ProfileBindings = make(map[string]app.OperatorProfileBindings, len(value.ProfileBindings))

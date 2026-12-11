@@ -5,7 +5,7 @@ import { characterAvailabilityText } from "../../app/characterReasons";
 import { StateMessage, StatusBadge } from "../../app/ui";
 import { characterStatusLabel } from "../characters/characterReasonText";
 import {
-  AutostartSwitch, BindingsBlock, BudgetFields, ChangeDot, DeleteHistoryButton, DiagnosticBlock, DifficultySelect, EffectiveValues, EventsList,
+  AdjustPlayersSwitch, AutostartSwitch, BindingsBlock, BudgetFields, ChangeDot, DeleteHistoryButton, DiagnosticBlock, DifficultySelect, EffectiveValues, EventsList,
   HotkeyFields, InputSwitch, InventoryBlock, InventoryPreview, KeyCap, OnboardingRow, PlayersSelect, ProfileBadge, ProfileSwitchBlock, QueueBlock,
   ReadinessNote, ResetButton, RetentionDays, RetentionSwitch, SaveBar, SettingsNotices, SkillsBlock, UpdateActions, UpdateBadge,
 } from "./SettingsControls";
@@ -73,6 +73,8 @@ export function SettingsOverview({ model }: { model: SettingsModel }) {
         </div>
         {ctx.settings && <div className="settings-head-fields">
           <label className={changedAt(`${slugPath}.last_difficulty`) ? "settings-changed" : undefined}>{t("settings.lastDifficulty")}<DifficultySelect ctx={ctx} model={model} /></label>
+          {/* Die Spieleranzahl ist nur ein gespeicherter Wunschwert; ohne Opt-in greift der Bot nach dem Spielstart nicht in die Schwierigkeit ein und tippt nie in den Chat. */}
+          <span className={changedAt(`${slugPath}.adjust_players`) ? "settings-changed" : undefined}><AdjustPlayersSwitch ctx={ctx} model={model} /></span>
           <label className={changedAt(`${slugPath}.players`) ? "settings-changed" : undefined}>{t("characters.playersTitle")}<PlayersSelect ctx={ctx} model={model} /></label>
           {selection?.character && <p className={`settings-live-note ${liveInD2R ? "live" : "pending"}`}>{t(liveInD2R ? "sidebar.activeInD2R" : "sidebar.notActiveInD2R")}</p>}
         </div>}
