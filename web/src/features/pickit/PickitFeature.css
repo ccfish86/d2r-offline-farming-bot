@@ -391,6 +391,12 @@
   color: var(--warning);
 }
 
+.pickit-rule-number.action-drop {
+  border-color: #6d3030;
+  background: #2d1515;
+  color: #e86060;
+}
+
 .pickit-rule-copy {
   display: grid;
   gap: 3px;
@@ -428,6 +434,12 @@
   border-color: #6d582e;
   background: #2c2415;
   color: var(--warning);
+}
+
+.pickit-action-badge.action-drop {
+  border-color: #6d3030;
+  background: #2c1515;
+  color: #e86060;
 }
 
 .pickit-action-badge:disabled {

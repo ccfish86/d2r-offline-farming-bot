@@ -721,6 +721,7 @@
     },
     "keep": "Keep",
     "sell": "Identify / sell",
+    "drop": "Drop",
     "defaultProfileId": "my-profile",
     "copyIdSuffix": "copy",
     "copyIdExample": "base-copy",
@@ -891,6 +892,7 @@
       "builderEyebrow": "New rule",
       "builderTitle": "What are you looking for?",
       "sellShort": "Sell",
+      "dropShort": "Drop",
       "ruleAction": "Action for {{name}}",
       "directSearch": "Direct search",
       "quickAdd": "Frequently used",
@@ -946,6 +948,7 @@
       "ruleSummary": {
         "keepDetail": "Keep matching items",
         "sellDetail": "Sell matching items",
+        "dropDetail": "Drop matching items",
         "selectedItems": "Selected items",
         "quality": "Quality: {{quality}}",
         "tier": "Tier: {{tier}}",

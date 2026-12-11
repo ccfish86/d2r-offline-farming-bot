@@ -34,7 +34,7 @@ func (b *LiveBackend) PickitCatalog() PickitCatalogDTO {
 		types := append([]string{}, entry.Types...)
 		valuableStats = append(valuableStats, PickitValuableStatDTO{Key: entry.Key, StatIDs: ids, Min: entry.Min, Types: types})
 	}
-	return PickitCatalogDTO{SchemaVersion: app.PickitProfileSchemaVersion, CatalogVersion: world.ItemIdentityCatalogVersion(), Bases: baseDTOs, Identities: identityDTOs, Actions: []string{"keep", "sell"}, Qualities: []string{"low_quality", "normal", "superior", "magic", "set", "rare", "unique", "crafted"}, SpeedCategories: []string{"slow", "normal", "fast"}, ValuableStats: valuableStats}
+	return PickitCatalogDTO{SchemaVersion: app.PickitProfileSchemaVersion, CatalogVersion: world.ItemIdentityCatalogVersion(), Bases: baseDTOs, Identities: identityDTOs, Actions: []string{"keep", "sell", "drop"}, Qualities: []string{"low_quality", "normal", "superior", "magic", "set", "rare", "unique", "crafted"}, SpeedCategories: []string{"slow", "normal", "fast"}, ValuableStats: valuableStats}
 }
 
 func (b *LiveBackend) PickitProfiles() (PickitProfilesDTO, error) {

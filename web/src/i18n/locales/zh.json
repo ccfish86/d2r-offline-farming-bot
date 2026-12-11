@@ -721,6 +721,7 @@
     },
     "keep": "保留",
     "sell": "鉴定 / 出售",
+    "drop": "丢弃",
     "defaultProfileId": "my-profile",
     "copyIdSuffix": "copy",
     "copyIdExample": "base-copy",
@@ -891,6 +892,7 @@
       "builderEyebrow": "新建规则",
       "builderTitle": "你在找什么？",
       "sellShort": "出售",
+      "dropShort": "丢弃",
       "ruleAction": "{{name}} 的操作",
       "directSearch": "直接搜索",
       "quickAdd": "常用",
@@ -946,6 +948,7 @@
       "ruleSummary": {
         "keepDetail": "保留匹配的物品",
         "sellDetail": "出售匹配的物品",
+        "dropDetail": "丢弃匹配的物品",
         "selectedItems": "已选物品",
         "quality": "品质：{{quality}}",
         "tier": "品级：{{tier}}",

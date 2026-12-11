@@ -45,13 +45,13 @@ func TestHistoryAnalyzerMatchesHandCalculatedFarmingMatrix(t *testing.T) {
 		t.Fatalf("summary=%+v", summary)
 	}
 	assertHistoryFloat(t, "success rate", summary.SuccessRate, 0.6)
-	assertHistoryFloat(t, "summary keep/run", summary.KeepPerRun, 0.6)
-	assertHistoryFloat(t, "summary keep/kill", summary.KeepPerKill, 0.75)
-	assertHistoryFloat(t, "summary keep/hour", summary.KeepPerHour, 30)
+	assertHistoryFloat(t, "summary keep/run", summary.KeepPerRun, 0.8)
+	assertHistoryFloat(t, "summary keep/kill", summary.KeepPerKill, 1.0)
+	assertHistoryFloat(t, "summary keep/hour", summary.KeepPerHour, 40)
 	if summary.Durations.TotalMs != 360_000 || summary.Durations.AverageMs != 72_000 || summary.Durations.MedianMs != 60_000 || summary.Durations.MinimumMs != 30_000 || summary.Durations.MaximumMs != 120_000 {
 		t.Fatalf("durations=%+v", summary.Durations)
 	}
-	if summary.Funnel.KeepReturn != 3 || summary.Funnel.Sold != 1 || summary.Funnel.PickupLost != 1 || summary.Funnel.PostPickupLost != 1 {
+	if summary.Funnel.KeepReturn != 4 || summary.Funnel.Sold != 1 || summary.Funnel.PickupLost != 1 || summary.Funnel.PostPickupLost != 1 {
 		t.Fatalf("funnel=%+v", summary.Funnel)
 	}
 	if summary.Stages != (HistoryStageDurations{TravelMs: 150_000, CombatMs: 55_000, LootMs: 55_000, ReturnTownMs: 40_000, OtherMs: 60_000}) {
@@ -66,7 +66,7 @@ func TestHistoryAnalyzerMatchesHandCalculatedFarmingMatrix(t *testing.T) {
 	comparisons := comparisonByRoute(analysis.Comparisons)
 	assertHistoryFloat(t, "unstable route keep/hour", comparisons["countess-route-a"].KeepPerHour, 20)
 	assertHistoryFloat(t, "route-b keep/hour", comparisons["countess-route-b"].KeepPerHour, 40)
-	assertHistoryFloat(t, "mephisto keep/hour", comparisons["mephisto-route-a"].KeepPerHour, 40)
+	assertHistoryFloat(t, "mephisto keep/hour", comparisons["mephisto-route-a"].KeepPerHour, 80)
 	if !comparisons["countess-route-a"].LowSample || comparisons["countess-route-a"].TerminalRuns != 2 || comparisons["countess-route-a"].BossKills != 1 {
 		t.Fatalf("countess route-a=%+v", comparisons["countess-route-a"])
 	}

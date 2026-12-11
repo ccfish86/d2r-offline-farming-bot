@@ -8,9 +8,11 @@ const (
 	ActionKeep Action = "keep"
 	// ActionSell hebt ein Item auf, identifiziert es bei Bedarf und verkauft es nach erneuter Prüfung.
 	ActionSell Action = "sell"
+	// ActionDrop überspringt ein Boden-Item bewusst oder wirft ein Inventar-Item weg.
+	ActionDrop Action = "drop"
 )
 
 // Valid meldet, ob die Aktion zum verbindlichen Phase-13-Vertrag gehört.
 func (a Action) Valid() bool {
-	return a == ActionKeep || a == ActionSell
+	return a == ActionKeep || a == ActionSell || a == ActionDrop
 }

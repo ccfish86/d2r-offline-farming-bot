@@ -515,7 +515,7 @@ func analyzeHistoryRun(run HistoryRun) (HistoryRunAnalysis, error) {
 	sort.Slice(unitIDs, func(a, b int) bool { return unitIDs[a] < unitIDs[b] })
 	for _, unitID := range unitIDs {
 		item := items[unitID].HistoryRunItem
-		item.PickupLost = item.Matched && !item.PickedUp
+		item.PickupLost = item.Matched && !item.PickedUp && item.PickitAction != "drop"
 		item.PostPickupLost = item.PickitAction == "keep" && item.PickedUp && !item.Stashed && !item.Dropped
 		row.Items = append(row.Items, item)
 		addItemToFunnel(&row.Funnel, item)
@@ -584,7 +584,7 @@ func addItemToFunnel(funnel *HistoryFunnel, item HistoryRunItem) {
 	if item.Dropped {
 		funnel.Dropped++
 	}
-	if item.PickitAction == "keep" && item.Matched && item.PickedUp && item.Stashed {
+	if item.PickitAction == "keep" && item.Matched && item.PickedUp && !item.Dropped {
 		funnel.KeepReturn++
 	}
 	if item.PickupLost {

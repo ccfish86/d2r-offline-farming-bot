@@ -105,7 +105,10 @@ func TestPhase13RejectsUnknownIdentityReferencesAndRuleMetadata(t *testing.T) {
 			t.Fatalf("expression %q error = %v", expression, err)
 		}
 	}
-	if _, err := CompilePickitRules("profiles", []PickitRuleSpec{{ProfileID: "p", RuleID: "r", Action: "drop", Expression: `[name] == r01`}}); err == nil {
+	if _, err := CompilePickitRules("profiles", []PickitRuleSpec{{ProfileID: "p", RuleID: "r", Action: ActionDrop, Expression: `[name] == r01`}}); err != nil {
+		t.Fatalf("drop action rejected: %v", err)
+	}
+	if _, err := CompilePickitRules("profiles", []PickitRuleSpec{{ProfileID: "p", RuleID: "r", Action: "unknown", Expression: `[name] == r01`}}); err == nil {
 		t.Fatal("unsupported action was accepted")
 	}
 	if _, err := CompilePickitRules("profiles", []PickitRuleSpec{

@@ -721,6 +721,7 @@
     },
     "keep": "Behalten",
     "sell": "Identifizieren / verkaufen",
+    "drop": "Wegwerfen",
     "defaultProfileId": "mein-profil",
     "copyIdSuffix": "kopie",
     "copyIdExample": "basis-kopie",
@@ -891,6 +892,7 @@
       "builderEyebrow": "Neue Regel",
       "builderTitle": "Was suchst du?",
       "sellShort": "Verkaufen",
+      "dropShort": "Wegwerfen",
       "ruleAction": "Aktion für {{name}}",
       "directSearch": "Direktsuche",
       "quickAdd": "Häufig verwendet",
@@ -946,6 +948,7 @@
       "ruleSummary": {
         "keepDetail": "Gefundene Items behalten",
         "sellDetail": "Gefundene Items verkaufen",
+        "dropDetail": "Gefundene Items wegwerfen",
         "selectedItems": "Ausgewählte Items",
         "quality": "Qualität: {{quality}}",
         "tier": "Stufe: {{tier}}",

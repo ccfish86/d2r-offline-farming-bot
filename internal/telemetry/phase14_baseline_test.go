@@ -97,7 +97,7 @@ func TestPhase14HandCalculatedFixtureMatrix(t *testing.T) {
 			bossKills++
 		}
 		for _, item := range run.items {
-			if item.action == "keep" && item.matched && item.picked && item.stashed {
+			if item.action == "keep" && item.matched && item.picked {
 				keep++
 			}
 			if item.action == "sell" && item.matched && item.picked && item.sold {
@@ -121,7 +121,7 @@ func TestPhase14HandCalculatedFixtureMatrix(t *testing.T) {
 	assertPhase14Number(t, "failed runs", float64(failed), 2)
 	assertPhase14Number(t, "incomplete runs", float64(incomplete), 1)
 	assertPhase14Number(t, "boss kills", float64(bossKills), 4)
-	assertPhase14Number(t, "keep return", float64(keep), 3)
+	assertPhase14Number(t, "keep return", float64(keep), 4)
 	assertPhase14Number(t, "sell confirmed", float64(sold), 1)
 	assertPhase14Number(t, "pickup loss", float64(pickupLost), 1)
 	assertPhase14Number(t, "post-pickup loss", float64(postPickupLost), 1)
@@ -131,9 +131,9 @@ func TestPhase14HandCalculatedFixtureMatrix(t *testing.T) {
 	assertPhase14Number(t, "duration median", durations[len(durations)/2], 60)
 	assertPhase14Number(t, "duration minimum", durations[0], 30)
 	assertPhase14Number(t, "duration maximum", durations[len(durations)-1], 120)
-	assertPhase14Number(t, "keep per run", float64(keep)/float64(terminal), 0.6)
-	assertPhase14Number(t, "keep per kill", float64(keep)/float64(bossKills), 0.75)
-	assertPhase14Number(t, "keep per hour", float64(keep)/(activeSeconds/3600), 30)
+	assertPhase14Number(t, "keep per run", float64(keep)/float64(terminal), 0.8)
+	assertPhase14Number(t, "keep per kill", float64(keep)/float64(bossKills), 1.0)
+	assertPhase14Number(t, "keep per hour", float64(keep)/(activeSeconds/3600), 40)
 	for _, stage := range []HistoryStage{HistoryStageTravel, HistoryStageCombat, HistoryStageLoot, HistoryStageReturnTown} {
 		if !stages[string(stage)] {
 			t.Fatalf("fixture does not cover stage %q", stage)

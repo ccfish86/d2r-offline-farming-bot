@@ -33,6 +33,7 @@ const (
 	DecisionKindStash            DecisionKind = "stash"
 	DecisionKindIdentifyRequired DecisionKind = "identify_required"
 	DecisionKindSell             DecisionKind = "sell"
+	DecisionKindDrop             DecisionKind = "drop"
 	DecisionKindFail             DecisionKind = "fail"
 )
 
@@ -44,6 +45,10 @@ type DecisionReason string
 const (
 	DecisionReasonPickitNoMatch      DecisionReason = "pickit_no_match"
 	DecisionReasonPickitMatch        DecisionReason = "pickit_match"
+	// DecisionReasonPickitDropRule marks a matching ground item that the operator explicitly told the bot to skip.
+	DecisionReasonPickitDropRule     DecisionReason = "pickit_drop_rule"
+	// DecisionReasonDropCandidate marks an inventory item eligible for removal.
+	DecisionReasonDropCandidate      DecisionReason = "drop_candidate"
 	// DecisionReasonPickupLimitReached marks a matching ground item whose
 	// configured `max_owned` is already covered by the inventory.
 	DecisionReasonPickupLimitReached DecisionReason = "pickup_limit_reached"
@@ -123,6 +128,10 @@ func (f *Filter) Decide(state world.State) DecisionReport {
 		}
 
 		report.Decisions = append(report.Decisions, newItemDecision(item, DecisionStageClassify, DecisionKindClassifyMatch, DecisionReasonPickitMatch, result))
+		if result.Action == ActionDrop {
+			report.Decisions = append(report.Decisions, newItemDecision(item, DecisionStageClassify, DecisionKindIgnore, DecisionReasonPickitDropRule, result))
+			continue
+		}
 		if result.MaxOwned > 0 && owned[item.Code] >= result.MaxOwned {
 			report.Decisions = append(report.Decisions, newItemDecision(item, DecisionStageClassify, DecisionKindIgnore, DecisionReasonPickupLimitReached, result))
 			continue
@@ -154,6 +163,10 @@ func (f *Filter) Decide(state world.State) DecisionReport {
 	for _, item := range inventoryItems {
 		result := f.evaluate(item)
 		if !result.Matched {
+			continue
+		}
+		if result.Action == ActionDrop {
+			report.Decisions = append(report.Decisions, newItemDecision(item, DecisionStageKeep, DecisionKindDrop, DecisionReasonDropCandidate, result))
 			continue
 		}
 		if result.Action == ActionSell {
