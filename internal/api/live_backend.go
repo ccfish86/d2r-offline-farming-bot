@@ -57,6 +57,13 @@ type LiveBackend struct {
 	historyMaintenance     *telemetry.HistoryMaintenanceService
 	diagnostics            *app.DiagnosticBundleCollector
 	historyTerminalHash    [sha256.Size]byte
+	// snapshotCache 在 generation 未变时复用已克隆的 Snapshot，避免每次 API 调用深拷贝全部 events。
+	snapshotCache             *telemetry.HistorySnapshot
+	snapshotCacheGen          uint64
+	snapshotCacheActiveRunID  string
+	// analysisCache 在 generation+filter 未变时复用分析结果。
+	analysisCache             map[string]historyData
+	analysisCacheGen          uint64
 }
 
 // SetSessionSupervisor binds the single Core-owned queue state machine. The
@@ -213,6 +220,15 @@ func NewLiveBackend(cfg *config.Config, publisher *telemetry.LivePublisher) (*Li
 	if err != nil {
 		return nil, fmt.Errorf("history index: %w", err)
 	}
+	// SQLite 统计缓存：与 HistoryIndex 同目录，失败时降级为无统计不影响主流程。
+	statsStore, statsErr := telemetry.NewStatsStore(historyRoot)
+	if statsErr == nil {
+		history.AttachStatsStore(statsStore)
+		// 启动预热：异步执行首次 Refresh，让 stats.db 在 UI 查询前就绪。
+		go func() { _ = history.Refresh() }()
+	}
+	// UI 轮询节流：同一 3 秒窗口内多次查询不重复扫描文件系统。
+	history.SetRefreshThrottle(3 * time.Second)
 	maintenance, err := telemetry.NewHistoryMaintenanceService(historyRoot, history)
 	if err != nil {
 		return nil, fmt.Errorf("history maintenance: %w", err)
@@ -486,6 +502,19 @@ func equalRunProgress(left, right *RunProgressDTO) bool {
 	return reflect.DeepEqual(left, right)
 }
 
+// StatsStore 返回绑定的 SQLite 统计缓存实例，未绑定或 history 为 nil 时返回 nil。
+func (b *LiveBackend) StatsStore() *telemetry.StatsStore {
+	if b == nil {
+		return nil
+	}
+	b.historyMu.Lock()
+	defer b.historyMu.Unlock()
+	if b.history == nil {
+		return nil
+	}
+	return b.history.Stats()
+}
+
 // History refreshes JSONL and returns one defensive analyzer generation.
 func (b *LiveBackend) History(filter telemetry.HistoryFilter) (historyData, error) {
 	if b == nil || b.history == nil {
@@ -498,11 +527,39 @@ func (b *LiveBackend) History(filter telemetry.HistoryFilter) (historyData, erro
 	if err != nil {
 		return historyData{}, err
 	}
+	// 分析缓存：generation + filter 组合不变时直接返回。
+	filterKey := historyFilterCacheKey(filter)
+	b.historyMu.Lock()
+	if b.analysisCache != nil && b.analysisCacheGen == snapshot.Generation {
+		if cached, ok := b.analysisCache[filterKey]; ok {
+			b.historyMu.Unlock()
+			return cached, nil
+		}
+	}
+	b.historyMu.Unlock()
+
 	analysis, err := telemetry.AnalyzeHistory(snapshot, filter)
 	if err != nil {
 		return historyData{}, err
 	}
-	return historyData{analysis: analysis, snapshot: snapshot}, nil
+	result := historyData{analysis: analysis, snapshot: snapshot}
+
+	b.historyMu.Lock()
+	if b.analysisCacheGen != snapshot.Generation || b.analysisCache == nil {
+		b.analysisCache = make(map[string]historyData)
+		b.analysisCacheGen = snapshot.Generation
+	}
+	b.analysisCache[filterKey] = result
+	b.historyMu.Unlock()
+	return result, nil
+}
+
+// historyFilterCacheKey 生成 filter 的轻量唯一标识。
+func historyFilterCacheKey(f telemetry.HistoryFilter) string {
+	// 使用 fmt 拼接关键维度，避免序列化开销。
+	return fmt.Sprintf("%v|%v|%v|%v|%v|%v|%v|%v|%v|%s|%s",
+		f.FromUTC, f.ToUTC, f.Timezone, f.Runs, f.Characters,
+		f.Difficulties, f.Outcomes, f.Reasons, f.SessionIDs, f.Sort, f.ItemDisposition)
 }
 
 func (b *LiveBackend) refreshHistory(activeRunID string) (telemetry.HistorySnapshot, error) {
@@ -514,7 +571,18 @@ func (b *LiveBackend) refreshHistory(activeRunID string) (telemetry.HistorySnaps
 	if err := b.history.Refresh(); err != nil {
 		return telemetry.HistorySnapshot{}, fmt.Errorf("refresh history index: %w", err)
 	}
+	// 通过 generation 判断数据是否变化，未变则复用上次克隆的 snapshot。
+	currentGen := b.history.Generation()
+	if b.snapshotCache != nil && b.snapshotCacheGen == currentGen && b.snapshotCache.Runs != nil {
+		// 检查 activeRunID 是否变化（影响 outcome 标记）。
+		if b.snapshotCacheActiveRunID == activeRunID {
+			return *b.snapshotCache, nil
+		}
+	}
 	snapshot := b.history.Snapshot(activeRunID)
+	b.snapshotCache = &snapshot
+	b.snapshotCacheGen = currentGen
+	b.snapshotCacheActiveRunID = activeRunID
 	terminalHash := terminalHistoryHash(snapshot.Runs)
 	if terminalHash != b.historyTerminalHash {
 		b.historyTerminalHash = terminalHash

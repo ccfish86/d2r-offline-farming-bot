@@ -57,6 +57,12 @@ type HistoryIndex struct {
 	generation  uint64
 	updatedAt   time.Time
 	signature   string
+	// stats 是可选的 SQLite 统计缓存，Refresh 后增量导入掉落/拾取事件。
+	stats *StatsStore
+	// minRefreshInterval 控制两次扫描的最小间隔，防止 UI 轮询风暴重复读取文件系统。
+	// 设为 0 则每次调用 Refresh 都实际扫描（向后兼容默认行为）。
+	minRefreshInterval time.Duration
+	lastRefresh        time.Time
 }
 
 // NewHistoryIndex erstellt einen leeren Index ohne Hintergrunddienst oder Watcher.
@@ -68,10 +74,61 @@ func NewHistoryIndex(directory string) (*HistoryIndex, error) {
 	return &HistoryIndex{reader: reader, files: make(map[string]HistoryFile)}, nil
 }
 
+// AttachStatsStore 将 SQLite 统计缓存绑定到此索引。必须在首次 Refresh 之前调用。
+// 绑定后每次 Refresh 会自动执行增量导入，Stats() 返回该实例供查询。
+func (i *HistoryIndex) AttachStatsStore(store *StatsStore) {
+	if i == nil {
+		return
+	}
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.stats = store
+}
+
+// Stats 返回绑定的 StatsStore，未绑定时返回 nil。
+func (i *HistoryIndex) Stats() *StatsStore {
+	if i == nil {
+		return nil
+	}
+	i.mu.RLock()
+	defer i.mu.RUnlock()
+	return i.stats
+}
+
+// Generation 返回当前索引版本号，数据变化时递增。可用于外部缓存失效判断。
+func (i *HistoryIndex) Generation() uint64 {
+	if i == nil {
+		return 0
+	}
+	i.mu.RLock()
+	defer i.mu.RUnlock()
+	return i.generation
+}
+
+// SetRefreshThrottle 设置两次实际文件扫描的最小间隔。0 表示不限制。
+// 被节流跳过的 Refresh 返回 nil（缓存仍有效）。
+func (i *HistoryIndex) SetRefreshThrottle(d time.Duration) {
+	if i == nil {
+		return
+	}
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.minRefreshInterval = d
+}
+
 // Refresh scannt direkte JSONL-Dateien und ersetzt den Index atomar.
 func (i *HistoryIndex) Refresh() error {
 	if i == nil || i.reader == nil {
 		return fmt.Errorf("%s: history index is unavailable", HistoryReasonUnavailable)
+	}
+	// 节流：如果距上次扫描未到最小间隔，直接返回缓存。
+	if i.minRefreshInterval > 0 {
+		i.mu.RLock()
+		skip := !i.lastRefresh.IsZero() && time.Since(i.lastRefresh) < i.minRefreshInterval
+		i.mu.RUnlock()
+		if skip {
+			return nil
+		}
 	}
 	entries, err := os.ReadDir(i.reader.directory)
 	if err != nil {
@@ -148,6 +205,11 @@ func (i *HistoryIndex) Refresh() error {
 		i.signature = signature
 		i.updatedAt = now
 	}
+	i.lastRefresh = now
+	// 增量导入到 SQLite 统计缓存（失败不阻塞主索引）。
+	if i.stats != nil {
+		_ = i.stats.ImportRuns(runs)
+	}
 	return nil
 }
 
@@ -162,6 +224,7 @@ func (i *HistoryIndex) Rebuild() error {
 	i.diagnostics = nil
 	i.ignored = 0
 	i.signature = ""
+	i.lastRefresh = time.Time{} // 绕过节流，强制实际扫描。
 	i.mu.Unlock()
 	return i.Refresh()
 }
